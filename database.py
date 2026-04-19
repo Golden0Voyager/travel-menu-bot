@@ -1,0 +1,131 @@
+"""SQLite 用户档案存储。WAL + busy_timeout 保证小规模并发安全。"""
+import datetime
+import logging
+import sqlite3
+from contextlib import contextmanager
+from typing import Any
+
+from config import settings
+
+logger = logging.getLogger(__name__)
+
+
+@contextmanager
+def _connect():
+    conn = sqlite3.connect(settings.db_path, isolation_level=None, timeout=5.0)
+    conn.row_factory = sqlite3.Row
+    try:
+        yield conn
+    finally:
+        conn.close()
+
+
+def init_db() -> None:
+    with _connect() as conn:
+        conn.execute("PRAGMA journal_mode=WAL")
+        conn.execute("PRAGMA busy_timeout=3000")
+        conn.execute("PRAGMA foreign_keys=ON")
+        conn.execute(
+            """
+            CREATE TABLE IF NOT EXISTS user_profiles (
+                whatsapp_id TEXT PRIMARY KEY,
+                target_language TEXT DEFAULT 'zh',
+                allergen_list TEXT,
+                state TEXT DEFAULT 'idle',
+                daily_usage_count INTEGER DEFAULT 0,
+                last_reset_date DATE,
+                last_interaction TIMESTAMP
+            )
+            """
+        )
+        # 旧库迁移：补 last_reset_date 字段
+        cols = {row["name"] for row in conn.execute("PRAGMA table_info(user_profiles)")}
+        if "last_reset_date" not in cols:
+            conn.execute("ALTER TABLE user_profiles ADD COLUMN last_reset_date DATE")
+            logger.info("schema migrated: added last_reset_date column")
+
+
+def get_user_profile(whatsapp_id: str) -> dict[str, Any] | None:
+    with _connect() as conn:
+        row = conn.execute(
+            "SELECT * FROM user_profiles WHERE whatsapp_id = ?", (whatsapp_id,)
+        ).fetchone()
+        return dict(row) if row else None
+
+
+def update_user_profile(whatsapp_id: str, **kwargs: Any) -> None:
+    now = datetime.datetime.now()
+    with _connect() as conn:
+        conn.execute(
+            "INSERT OR IGNORE INTO user_profiles (whatsapp_id, last_interaction) VALUES (?, ?)",
+            (whatsapp_id, now),
+        )
+        if kwargs:
+            assignments = ", ".join(f"{k} = ?" for k in kwargs)
+            params = [*kwargs.values(), now, whatsapp_id]
+            conn.execute(
+                f"UPDATE user_profiles SET {assignments}, last_interaction = ? WHERE whatsapp_id = ?",
+                params,
+            )
+        else:
+            conn.execute(
+                "UPDATE user_profiles SET last_interaction = ? WHERE whatsapp_id = ?",
+                (now, whatsapp_id),
+            )
+
+
+def check_and_reserve_usage(whatsapp_id: str, limit: int) -> tuple[bool, int]:
+    """原子操作：跨天重置 → 判断是否超限 → 自增。
+
+    返回 (是否放行, 本日剩余额度)。
+    """
+    today = datetime.date.today()
+    now = datetime.datetime.now()
+    with _connect() as conn:
+        conn.execute("BEGIN IMMEDIATE")
+        try:
+            row = conn.execute(
+                "SELECT daily_usage_count, last_reset_date FROM user_profiles WHERE whatsapp_id = ?",
+                (whatsapp_id,),
+            ).fetchone()
+
+            if row is None:
+                conn.execute(
+                    "INSERT INTO user_profiles (whatsapp_id, daily_usage_count, last_reset_date, last_interaction) "
+                    "VALUES (?, 1, ?, ?)",
+                    (whatsapp_id, today, now),
+                )
+                conn.execute("COMMIT")
+                return True, limit - 1
+
+            count = row["daily_usage_count"] or 0
+            last_reset = row["last_reset_date"]
+            if isinstance(last_reset, str):
+                last_reset = datetime.date.fromisoformat(last_reset)
+
+            if last_reset != today:
+                count = 0  # 跨天，重置
+
+            if count >= limit:
+                conn.execute("COMMIT")
+                return False, 0
+
+            new_count = count + 1
+            conn.execute(
+                "UPDATE user_profiles SET daily_usage_count = ?, last_reset_date = ?, last_interaction = ? "
+                "WHERE whatsapp_id = ?",
+                (new_count, today, now, whatsapp_id),
+            )
+            conn.execute("COMMIT")
+            return True, limit - new_count
+        except Exception:
+            conn.execute("ROLLBACK")
+            raise
+
+
+if __name__ == "__main__":
+    from logging_conf import setup_logging
+
+    setup_logging(settings.log_level)
+    init_db()
+    print("Database initialized at", settings.db_path)

@@ -1,0 +1,16 @@
+.venv/
+__pycache__/
+*.pyc
+*.pyo
+.git/
+.gitignore
+.env
+.env.*
+!.env.example
+profiles.db
+profiles.db-shm
+profiles.db-wal
+docs/
+README.md
+.python-version
+.DS_Store
