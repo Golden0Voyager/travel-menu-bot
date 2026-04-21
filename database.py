@@ -34,15 +34,47 @@ def init_db() -> None:
                 state TEXT DEFAULT 'idle',
                 daily_usage_count INTEGER DEFAULT 0,
                 last_reset_date DATE,
-                last_interaction TIMESTAMP
+                last_interaction TIMESTAMP,
+                ui_language TEXT DEFAULT 'en',
+                home_currency TEXT DEFAULT 'USD'
             )
             """
         )
-        # 旧库迁移：补 last_reset_date 字段
+        # 旧库迁移
         cols = {row["name"] for row in conn.execute("PRAGMA table_info(user_profiles)")}
         if "last_reset_date" not in cols:
             conn.execute("ALTER TABLE user_profiles ADD COLUMN last_reset_date DATE")
             logger.info("schema migrated: added last_reset_date column")
+        if "ui_language" not in cols:
+            conn.execute("ALTER TABLE user_profiles ADD COLUMN ui_language TEXT DEFAULT 'en'")
+            logger.info("schema migrated: added ui_language column")
+        if "home_currency" not in cols:
+            conn.execute("ALTER TABLE user_profiles ADD COLUMN home_currency TEXT DEFAULT 'USD'")
+            logger.info("schema migrated: added home_currency column")
+
+        # 菜谱知识库表
+        conn.execute(
+            """
+            CREATE TABLE IF NOT EXISTS dish_knowledge (
+                id TEXT PRIMARY KEY,
+                name_local TEXT NOT NULL,
+                name_en TEXT,
+                name_zh TEXT,
+                aliases TEXT,
+                region TEXT,
+                ingredients TEXT,
+                allergens TEXT,
+                allergens_conditional TEXT,
+                is_halal INTEGER,
+                spice_level INTEGER,
+                tourist_friendly INTEGER,
+                notes TEXT
+            )
+            """
+        )
+        conn.execute(
+            "CREATE INDEX IF NOT EXISTS idx_dish_name_local ON dish_knowledge(name_local)"
+        )
 
 
 def get_user_profile(whatsapp_id: str) -> dict[str, Any] | None:
@@ -51,6 +83,12 @@ def get_user_profile(whatsapp_id: str) -> dict[str, Any] | None:
             "SELECT * FROM user_profiles WHERE whatsapp_id = ?", (whatsapp_id,)
         ).fetchone()
         return dict(row) if row else None
+
+
+def delete_user_profile(whatsapp_id: str) -> None:
+    """彻底删除用户的所有档案数据。GDPR/PDP 合规用。"""
+    with _connect() as conn:
+        conn.execute("DELETE FROM user_profiles WHERE whatsapp_id = ?", (whatsapp_id,))
 
 
 def update_user_profile(whatsapp_id: str, **kwargs: Any) -> None:

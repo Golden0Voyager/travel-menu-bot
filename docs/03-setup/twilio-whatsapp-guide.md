@@ -63,7 +63,10 @@ TWILIO_AUTH_TOKEN=你的实际值
 ## 3. 开启 WhatsApp Sandbox
 
 1. 左侧导航 **Messaging** → **Try it out** → **Send a WhatsApp message**
-2. 页面最上方会显示：
+2. **首次进入会弹"Activate Your Sandbox"同意书**
+   - 内容：WhatsApp 服务由 Meta 子公司提供，Twilio 只是通道；你同意的是 Meta 的条款（个人开发者走 WhatsApp Business Solutions Terms 即可）
+   - **直接勾选 → 点 Activate**。沙箱仅用于自己手机测试，不对外发消息，合规风险可忽略
+3. 激活后页面最上方会显示：
 
 ```
 Sandbox Number:       +1 415 523 8886

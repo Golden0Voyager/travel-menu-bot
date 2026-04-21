@@ -4,6 +4,7 @@
 """
 import io
 import logging
+import os
 
 from google import genai
 from google.genai import errors, types
@@ -13,7 +14,28 @@ from config import settings
 
 logger = logging.getLogger(__name__)
 
-_client = genai.Client(api_key=settings.gemini_api_key)
+
+def _build_http_options() -> types.HttpOptions | None:
+    """若环境里配了 HTTPS_PROXY / ALL_PROXY（大陆常见），同时把它传给 sync + async httpx client。
+
+    google-genai 的 async httpx client 不默认读 trust_env，必须显式注入 proxy。
+    """
+    proxy = (
+        os.environ.get("HTTPS_PROXY")
+        or os.environ.get("https_proxy")
+        or os.environ.get("ALL_PROXY")
+        or os.environ.get("all_proxy")
+    )
+    if not proxy:
+        return None
+    logger.info("genai client using proxy: %s", proxy.split("@")[-1])  # 隐藏可能的 user:pass
+    return types.HttpOptions(
+        client_args={"proxy": proxy},
+        async_client_args={"proxy": proxy},
+    )
+
+
+_client = genai.Client(api_key=settings.gemini_api_key, http_options=_build_http_options())
 
 _MAX_IMAGE_DIM = 1024  # 最长边像素，超过则等比缩放
 _JPEG_QUALITY = 85
@@ -36,23 +58,52 @@ def _compress_image(image_bytes: bytes) -> bytes:
     return out
 
 
-def _build_system_prompt(allergens: str, target_lang: str) -> str:
+def _build_system_prompt(
+    allergens: str,
+    target_lang: str,
+    home_currency: str | None = None,
+    exchange_rate: float | None = None,
+    grounding_context: str | None = None,
+) -> str:
+    price_instruction = ""
+    if home_currency and exchange_rate:
+        price_instruction = (
+            f"\n6. If prices are visible in the menu, append a conversion to {home_currency} "
+            f"using rate: 1 IDR = {exchange_rate:.6f} {home_currency}. "
+            f"Format: original price (≈ converted_amount {home_currency})."
+        )
+
+    grounding_block = ""
+    if grounding_context:
+        grounding_block = (
+            "\n\n=== VERIFIED RECIPE DATABASE (authoritative — use these facts) ===\n"
+            f"{grounding_context}\n"
+            "=== END DATABASE ===\n"
+            "When a dish in the menu matches one in the database above, TRUST the database "
+            "ingredients and allergen labels over your general knowledge.\n"
+        )
+
     return (
         "Role: You are a world-class Michelin Chef and Clinical Dietitian specializing "
-        "in international travel food safety.\n"
+        "in international travel food safety, especially Southeast Asian cuisine.\n"
+        f"{grounding_block}\n"
         "Task:\n"
         "1. OCR & Transcribe every dish name and description in the menu image.\n"
         f"2. Translate all identified content into language code: {target_lang}.\n"
         "3. Infer hidden ingredients from culinary knowledge (e.g., shrimp paste in Thai curry, "
         "hidden dairy, fish sauce, nut oils).\n"
         f"4. Cross-check inferred ingredients against the user's allergen list: [{allergens}].\n"
-        "5. For each dish, explicitly mark it '✅ Safe' or '⚠️ UNSAFE' plus the offending ingredient.\n\n"
+        "5. For each dish, explicitly mark it '✅ Safe' or '⚠️ UNSAFE' plus the offending ingredient."
+        f"{price_instruction}\n"
+        "7. At the END, add a *🏆 TOP 3 推荐 / TOP 3 Recommended* section listing the 3 dishes "
+        "that best balance: (a) safe for the user's allergens, (b) tourist-friendly flavor, "
+        "(c) reasonable price. For each, give 1 line: name | ✅/⚠️ safety | why recommend.\n\n"
         "WhatsApp Formatting Rules:\n"
         "- Use *bold text* for titles and warnings (e.g., *⚠️ ALLERGY WARNING*).\n"
         "- Use _italic_ for cultural background or short descriptions.\n"
         "- DO NOT use markdown headers (# or ##).\n"
         "- Put a top-level risk summary at the very beginning.\n"
-        "- Keep total length under 1500 characters if possible."
+        "- Keep total length under 1500 characters. If the menu is too large, only analyze the top 10 dishes."
     )
 
 
@@ -60,6 +111,9 @@ async def analyze_menu_with_allergens(
     image_bytes: bytes,
     allergens: str,
     target_lang: str = "zh",
+    home_currency: str | None = None,
+    exchange_rate: float | None = None,
+    grounding_context: str | None = None,
 ) -> str:
     """分析菜单图片并返回 WhatsApp 友好的结构化报告。
 
@@ -80,7 +134,9 @@ async def analyze_menu_with_allergens(
                 types.Part.from_bytes(data=compressed, mime_type="image/jpeg"),
             ],
             config=types.GenerateContentConfig(
-                system_instruction=_build_system_prompt(allergens, target_lang),
+                system_instruction=_build_system_prompt(
+                    allergens, target_lang, home_currency, exchange_rate, grounding_context,
+                ),
                 temperature=0.3,
             ),
         )

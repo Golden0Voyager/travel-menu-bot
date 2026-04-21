@@ -1,4 +1,3 @@
-# syntax=docker/dockerfile:1.7
 FROM python:3.12-slim AS base
 
 ENV PYTHONDONTWRITEBYTECODE=1 \
@@ -16,8 +15,9 @@ COPY --from=ghcr.io/astral-sh/uv:0.9 /uv /uvx /usr/local/bin/
 COPY pyproject.toml uv.lock ./
 RUN uv sync --frozen --no-install-project --no-dev
 
-# 再复制源码
+# 再复制源码和数据
 COPY *.py ./
+COPY data/ ./data/
 
 # 把 .venv 的 bin 放进 PATH
 ENV PATH="/app/.venv/bin:${PATH}"

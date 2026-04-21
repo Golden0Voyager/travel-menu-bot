@@ -21,5 +21,20 @@ class Settings(BaseSettings):
     validate_twilio_signature: bool = Field(True, description="是否校验 Twilio Webhook 签名")
     public_base_url: str | None = Field(None, description="对外暴露的 base URL，用于签名校验；留空则从请求 URL 推断")
 
+    # 多语言 & 汇率
+    supported_languages: list[str] = Field(
+        default=[
+            "en", "zh", "zh-tw", "ja", "ko",
+            "es", "de", "fr", "ru", "it", "pt", "nl", "pl", "sv", "da", "no", "fi", "cs", "hu",
+            "el", "tr", "uk", "ar", "he",
+            "hi", "vi", "th", "id", "ms", "tl",
+        ],
+        description="支持的 UI 语言代码列表",
+    )
+    exchange_rate_api_url: str = Field(
+        "https://api.frankfurter.dev/v1/latest",
+        description="汇率 API 地址（frankfurter.dev 免费无需 key）",
+    )
+
 
 settings = Settings()  # type: ignore[call-arg]
