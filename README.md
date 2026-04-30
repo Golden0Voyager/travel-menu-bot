@@ -81,4 +81,3 @@ ngrok http 8000
    - 优化了 System Prompt 确保 AI 输出更符合 WhatsApp 交互习惯。
 
 ---
-*bkit Vibecoding Kit v2.0.4 - Gemini CLI Native Edition*
