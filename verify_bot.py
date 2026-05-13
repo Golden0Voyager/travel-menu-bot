@@ -6,7 +6,8 @@
 """
 import html
 import os
-from unittest.mock import AsyncMock, MagicMock, patch
+import time
+from unittest.mock import AsyncMock, MagicMock
 
 # 测试前置：写入占位环境变量并关闭签名校验
 os.environ.setdefault("GEMINI_API_KEY", "test_key")
@@ -22,59 +23,30 @@ from twilio.request_validator import RequestValidator
 from config import settings
 from database import check_and_reserve_usage, get_user_profile, init_db, update_user_profile
 import main as main_mod
+import menu_service as menu_svc_mod
 from main import app
-
-
-def _make_fake_redis() -> MagicMock:
-    fake = MagicMock()
-    fake.enqueue_job = AsyncMock(return_value=MagicMock(job_id="job-fake"))
-    fake.close = AsyncMock()
-    return fake
-
-
-def _make_fake_rate_redis() -> MagicMock:
-    """内存字典模拟 redis.asyncio，支持 get/set/delete 语义。"""
-    store: dict[str, str] = {}
-
-    async def _get(key):
-        return store.get(key)
-
-    async def _set(key, value, ex=None, **kwargs):
-        store[key] = value
-
-    async def _delete(*keys):
-        for k in keys:
-            store.pop(k, None)
-
-    fake = MagicMock()
-    fake.get = AsyncMock(side_effect=_get)
-    fake.set = AsyncMock(side_effect=_set)
-    fake.delete = AsyncMock(side_effect=_delete)
-    fake.close = AsyncMock()
-    return fake
 
 
 @pytest.fixture
 def client(tmp_path, monkeypatch):
-    """每个测试：独立 SQLite + mocked Redis。"""
+    """每个测试：独立 SQLite + mock 掉 BackgroundTask 实际跑的核心函数。"""
     db_file = tmp_path / "test.db"
     monkeypatch.setattr(settings, "db_path", str(db_file))
     monkeypatch.setattr(settings, "validate_twilio_signature", False)
     init_db()
 
-    fake_redis = _make_fake_redis()
-    fake_rate_redis = _make_fake_rate_redis()
+    # BackgroundTask 实际会调到 menu_service 的两个函数。mock 掉它们，
+    # 既避免触网，也方便测试断言调用参数。
+    fake_analyze = AsyncMock(return_value="mock report")
+    fake_phrase = AsyncMock(return_value=None)
+    monkeypatch.setattr(menu_svc_mod, "analyze_and_reply", fake_analyze)
+    monkeypatch.setattr(menu_svc_mod, "generate_phrase_and_reply", fake_phrase)
 
-    async def fake_create_pool(*args, **kwargs):
-        return fake_redis
+    # 启动时的汇率拉取也 mock 掉避免网络调用
+    monkeypatch.setattr(main_mod, "fetch_rates_from_api", AsyncMock(return_value={}))
 
-    monkeypatch.setattr(main_mod, "create_pool", fake_create_pool)
-    monkeypatch.setattr(main_mod, "refresh_exchange_rates", AsyncMock())
-
-    # mock aioredis.from_url to return our fake rate redis
-    with patch("main.aioredis.from_url", return_value=fake_rate_redis):
-        with TestClient(app) as c:
-            yield c, fake_redis
+    with TestClient(app) as c:
+        yield c, (fake_analyze, fake_phrase)
 
 
 @pytest.fixture
@@ -86,18 +58,12 @@ def signed_client(tmp_path, monkeypatch):
     monkeypatch.setattr(settings, "public_base_url", "http://testserver")
     init_db()
 
-    fake_redis = _make_fake_redis()
-    fake_rate_redis = _make_fake_rate_redis()
+    monkeypatch.setattr(menu_svc_mod, "analyze_and_reply", AsyncMock())
+    monkeypatch.setattr(menu_svc_mod, "generate_phrase_and_reply", AsyncMock())
+    monkeypatch.setattr(main_mod, "fetch_rates_from_api", AsyncMock(return_value={}))
 
-    async def fake_create_pool(*args, **kwargs):
-        return fake_redis
-
-    monkeypatch.setattr(main_mod, "create_pool", fake_create_pool)
-    monkeypatch.setattr(main_mod, "refresh_exchange_rates", AsyncMock())
-
-    with patch("main.aioredis.from_url", return_value=fake_rate_redis):
-        with TestClient(app) as c:
-            yield c
+    with TestClient(app) as c:
+        yield c
 
 
 def _decoded(resp) -> str:
@@ -159,7 +125,7 @@ def test_empty_body_returns_204(client):
 # ========== 图片路径 ==========
 
 def test_image_webhook_enqueues_job(client):
-    c, fake_redis = client
+    c, (fake_analyze, _) = client
     user = "whatsapp:+8613800000010"
     update_user_profile(user, allergen_list="peanuts")
 
@@ -170,19 +136,18 @@ def test_image_webhook_enqueues_job(client):
     })
     text = _decoded(r)
     assert r.status_code == 200
-    fake_redis.enqueue_job.assert_awaited_once()
-    args = fake_redis.enqueue_job.await_args.args
-    assert args[0] == "analyze_menu"
-    assert args[1] == user
-    assert args[2] == "https://api.twilio.com/media/xyz.jpg"
-    assert args[3] == "peanuts"
-    # args[4] = lang ("en"), args[5] = currency ("USD")
-    assert args[4] == "en"
-    assert args[5] == "USD"
+    fake_analyze.assert_awaited_once()
+    kwargs = fake_analyze.await_args.kwargs
+    assert kwargs["whatsapp_id"] == user
+    assert kwargs["media_url"] == "https://api.twilio.com/media/xyz.jpg"
+    assert kwargs["allergens"] == "peanuts"
+    # profile 已存在（test 提前 update 过），不触发自动检测 → 用默认 ui_language='en'
+    assert kwargs["target_lang"] == "en"
+    assert kwargs["home_currency"] == "USD"
 
 
 def test_daily_limit_enforced(client):
-    c, fake_redis = client
+    c, (fake_analyze, _) = client
     user = "whatsapp:+8613800000011"
     for _ in range(settings.daily_limit):
         ok, _ = check_and_reserve_usage(user, settings.daily_limit)
@@ -196,7 +161,7 @@ def test_daily_limit_enforced(client):
     text = _decoded(r)
     assert r.status_code == 200
     assert "quota" in text.lower() or "额度" in text.lower() or str(settings.daily_limit) in text
-    fake_redis.enqueue_job.assert_not_awaited()
+    fake_analyze.assert_not_awaited()
 
 
 # ========== 签名校验 ==========
@@ -448,7 +413,7 @@ def test_set_currency_invalid(client):
 
 
 def test_image_enqueue_with_custom_lang_currency(client):
-    c, fake_redis = client
+    c, (fake_analyze, _) = client
     user = "whatsapp:+8613800000060"
     update_user_profile(user, allergen_list="shrimp", ui_language="ja", home_currency="JPY")
 
@@ -458,10 +423,10 @@ def test_image_enqueue_with_custom_lang_currency(client):
         "MediaUrl0": "https://api.twilio.com/media/abc.jpg",
     })
     assert r.status_code == 200
-    fake_redis.enqueue_job.assert_awaited_once()
-    args = fake_redis.enqueue_job.await_args.args
-    assert args[4] == "ja"
-    assert args[5] == "JPY"
+    fake_analyze.assert_awaited_once()
+    kwargs = fake_analyze.await_args.kwargs
+    assert kwargs["target_lang"] == "ja"
+    assert kwargs["home_currency"] == "JPY"
 
 
 # ========== i18n ==========
@@ -579,37 +544,29 @@ def test_order_without_recent_menu(client):
     assert "30" in text or "min" in text.lower() or "分钟" in text
 
 
-def test_order_with_menu_context_enqueues_phrase(client, monkeypatch):
-    """保存菜单上下文后，回复 'order 1,2' 应入 generate_phrase 队列。"""
-    import asyncio
-    from session_state import save_menu_context
-
-    c, fake_redis = client
+def test_order_with_menu_context_enqueues_phrase(client):
+    """保存菜单上下文后，回复 'order 1,2' 应触发 generate_phrase BackgroundTask。"""
+    c, (_, fake_phrase) = client
     user = "whatsapp:+8613800000073"
     update_user_profile(user, allergen_list="peanut", ui_language="en")
 
-    rate_redis = c.app.state.rate_redis
-    asyncio.run(save_menu_context(rate_redis, user, ["Nasi Goreng", "Rendang", "Sate Ayam"]))
+    # 直接往内存 dict 里塞菜单上下文（替代 Redis）
+    c.app.state.menu_context[user] = (time.time(), ["Nasi Goreng", "Rendang", "Sate Ayam"])
 
     r = c.post("/webhook", data={"From": user, "Body": "order 1,3", "NumMedia": "0"})
     text = _decoded(r)
     assert r.status_code == 200
-    fake_redis.enqueue_job.assert_awaited_once()
-    args = fake_redis.enqueue_job.await_args.args
-    assert args[0] == "generate_phrase"
-    assert args[1] == user
-    assert args[2] == ["Nasi Goreng", "Sate Ayam"]
-    assert args[3] == "peanut"
+    fake_phrase.assert_awaited_once()
+    kwargs = fake_phrase.await_args.kwargs
+    assert kwargs["whatsapp_id"] == user
+    assert kwargs["dish_names"] == ["Nasi Goreng", "Sate Ayam"]
+    assert kwargs["allergens"] == "peanut"
 
 
-def test_order_invalid_index(client, monkeypatch):
-    import asyncio
-    from session_state import save_menu_context
-
+def test_order_invalid_index(client):
     c, _ = client
     user = "whatsapp:+8613800000074"
-    rate_redis = c.app.state.rate_redis
-    asyncio.run(save_menu_context(rate_redis, user, ["Dish A", "Dish B"]))
+    c.app.state.menu_context[user] = (time.time(), ["Dish A", "Dish B"])
 
     r = c.post("/webhook", data={"From": user, "Body": "order 99", "NumMedia": "0"})
     text = _decoded(r)
@@ -618,25 +575,20 @@ def test_order_invalid_index(client, monkeypatch):
 
 def test_order_single_digit(client):
     """'1' 单个数字应等价于 'order 1'。"""
-    import asyncio
-    from session_state import save_menu_context
-
-    c, fake_redis = client
+    c, (_, fake_phrase) = client
     user = "whatsapp:+8613800000075"
-    rate_redis = c.app.state.rate_redis
-    asyncio.run(save_menu_context(rate_redis, user, ["Dish X", "Dish Y"]))
+    c.app.state.menu_context[user] = (time.time(), ["Dish X", "Dish Y"])
 
     r = c.post("/webhook", data={"From": user, "Body": "2", "NumMedia": "0"})
     assert r.status_code == 200
-    fake_redis.enqueue_job.assert_awaited_once()
-    args = fake_redis.enqueue_job.await_args.args
-    assert args[0] == "generate_phrase"
-    assert args[2] == ["Dish Y"]
+    fake_phrase.assert_awaited_once()
+    kwargs = fake_phrase.await_args.kwargs
+    assert kwargs["dish_names"] == ["Dish Y"]
 
 
 def test_worker_dish_extraction():
-    """_extract_dish_names 能从分析报告里抽出菜名。"""
-    from worker import _extract_dish_names
+    """extract_dish_names 能从分析报告里抽出菜名。"""
+    from menu_service import extract_dish_names
     report = """*风险总结*: ⚠️ 1 道菜含花生
 
 1. *Nasi Goreng* ✅ 安全 · 国菜
@@ -645,7 +597,7 @@ def test_worker_dish_extraction():
 
 🏆 TOP 3 推荐
 """
-    names = _extract_dish_names(report)
+    names = extract_dish_names(report)
     assert "Nasi Goreng" in names
     assert "Rendang" in names
     assert "Sate Ayam" in names
