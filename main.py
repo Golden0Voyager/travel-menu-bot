@@ -22,6 +22,7 @@ from config import settings
 from database import (
     check_and_reserve_usage,
     delete_user_profile,
+    get_remaining_quota,
     get_user_profile,
     init_db,
     update_user_profile,
@@ -29,6 +30,7 @@ from database import (
 from exchange_rate import refresh_exchange_rates
 from i18n import is_supported_language, t
 from knowledge_base import load_knowledge_base
+from language_detection import detect_initial_language
 from logging_conf import setup_logging
 from session_state import clear_menu_context, get_menu_context
 
@@ -39,6 +41,7 @@ _LANG_PREFIX = "lang:"
 _CURRENCY_PREFIX = "currency:"
 _ORDER_PREFIX = "order"
 _DELETE_PREFIX = "delete:"
+_HELP_TRIGGERS = {"help", "?", "/help", "帮助", "菜单", "命令"}
 _MAX_ALLERGY_LEN = 200
 _ALLERGEN_SANITIZE_RE = re.compile(r"[^\w\s,\u4e00-\u9fff\-\+]", re.UNICODE)
 _CURRENCY_RE = re.compile(r"^[A-Z]{3}$")
@@ -152,7 +155,16 @@ async def whatsapp_webhook(
     whatsapp_id = From
     profile = get_user_profile(whatsapp_id)
     user_allergens = (profile or {}).get("allergen_list") or "None specified"
-    lang = _user_lang(profile)
+    if profile is None:
+        # 首次交互：脚本嗅探 + 国家码启发式
+        lang = detect_initial_language(
+            whatsapp_id, Body, set(settings.supported_languages)
+        )
+        if lang != "en":
+            update_user_profile(whatsapp_id, ui_language=lang)
+            logger.info("language auto-detected user=%s lang=%s", whatsapp_id, lang)
+    else:
+        lang = _user_lang(profile)
 
     # --- 情况 1：图片 ---
     if NumMedia > 0 and MediaUrl0:
@@ -173,6 +185,23 @@ async def whatsapp_webhook(
     if Body:
         text_raw = Body.strip()
         text_lower = text_raw.lower()
+
+        # 2_help. 帮助命令（精准匹配，优先级最高，避免与其他指令冲突）
+        if text_lower in _HELP_TRIGGERS:
+            user_currency = (profile or {}).get("home_currency") or "USD"
+            remaining = get_remaining_quota(whatsapp_id, settings.daily_limit)
+            return _twiml(
+                t(
+                    "help",
+                    lang,
+                    allergens=user_allergens,
+                    lang_code=lang,
+                    currency=user_currency,
+                    remaining=remaining,
+                    limit=settings.daily_limit,
+                    supported=", ".join(settings.supported_languages),
+                )
+            )
 
         # 2a. 设置过敏原
         if text_lower.startswith(_ALLERGY_PREFIX):
@@ -243,7 +272,9 @@ async def whatsapp_webhook(
         is_new = profile is None
         greeting = t("welcome_new", lang) if is_new else t("welcome_back", lang)
         return _twiml(
-            greeting + t("guide", lang, allergens=user_allergens, limit=settings.daily_limit)
+            greeting
+            + t("guide", lang, allergens=user_allergens, limit=settings.daily_limit)
+            + t("help_hint", lang)
         )
 
     return Response(status_code=204)
