@@ -13,8 +13,8 @@ _CACHE_TTL = 90000  # 25 小时，确保跨天仍有数据
 _BASE_CURRENCY = "IDR"
 
 
-async def refresh_exchange_rates(redis) -> dict[str, float] | None:
-    """从 API 拉取最新汇率（以 IDR 为基准），缓存到 Redis。"""
+async def fetch_rates_from_api() -> dict[str, float] | None:
+    """直接调 frankfurter.dev 取最新汇率，不涉及任何缓存。基于 IDR。"""
     url = f"{settings.exchange_rate_api_url}?base={_BASE_CURRENCY}"
     try:
         async with aiohttp.ClientSession(trust_env=True) as session:
@@ -31,8 +31,15 @@ async def refresh_exchange_rates(redis) -> dict[str, float] | None:
     if not rates:
         logger.warning("exchange rate API returned empty rates")
         return None
-
     rates[_BASE_CURRENCY] = 1.0
+    return rates
+
+
+async def refresh_exchange_rates(redis) -> dict[str, float] | None:
+    """从 API 拉取最新汇率并缓存到 Redis（25h TTL）。"""
+    rates = await fetch_rates_from_api()
+    if rates is None:
+        return None
     await redis.set(_REDIS_KEY, json.dumps(rates), ex=_CACHE_TTL)
     logger.info("exchange rates cached: %d currencies", len(rates))
     return rates
