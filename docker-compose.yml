@@ -20,13 +20,8 @@ services:
     env_file: .env
     environment:
       REDIS_URL: redis://redis:6379
-      HTTP_PROXY: http://host.docker.internal:7897
-      HTTPS_PROXY: http://host.docker.internal:7897
-      NO_PROXY: localhost,127.0.0.1,redis
     volumes:
       - ./profiles.db:/app/profiles.db
-    extra_hosts:
-      - "host.docker.internal:host-gateway"
     depends_on:
       redis:
         condition: service_healthy
@@ -39,13 +34,8 @@ services:
     env_file: .env
     environment:
       REDIS_URL: redis://redis:6379
-      HTTP_PROXY: http://host.docker.internal:7897
-      HTTPS_PROXY: http://host.docker.internal:7897
-      NO_PROXY: localhost,127.0.0.1,redis
     volumes:
       - ./profiles.db:/app/profiles.db
-    extra_hosts:
-      - "host.docker.internal:host-gateway"
     depends_on:
       redis:
         condition: service_healthy
