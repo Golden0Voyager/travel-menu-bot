@@ -161,6 +161,25 @@ def check_and_reserve_usage(whatsapp_id: str, limit: int) -> tuple[bool, int]:
             raise
 
 
+def get_remaining_quota(whatsapp_id: str, limit: int) -> int:
+    """只读查询：当前用户今日剩余额度。跨天则视为未使用。"""
+    today = datetime.date.today()
+    with _connect() as conn:
+        row = conn.execute(
+            "SELECT daily_usage_count, last_reset_date FROM user_profiles WHERE whatsapp_id = ?",
+            (whatsapp_id,),
+        ).fetchone()
+        if row is None:
+            return limit
+        count = row["daily_usage_count"] or 0
+        last_reset = row["last_reset_date"]
+        if isinstance(last_reset, str):
+            last_reset = datetime.date.fromisoformat(last_reset)
+        if last_reset != today:
+            return limit
+        return max(0, limit - count)
+
+
 if __name__ == "__main__":
     from logging_conf import setup_logging
 
