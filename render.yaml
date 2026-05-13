@@ -25,9 +25,6 @@ services:
         value: "True"
       - key: PUBLIC_BASE_URL
         sync: false
-      - key: DB_PATH
-        value: /var/data/profiles.db
-    disk:
-      name: profiles-db
-      mountPath: /var/data
-      sizeGB: 1
+# ⚠️ 不挂持久盘（Render 持久盘是付费功能）。
+# profiles.db 会随容器重启/冷启动清零，用户的过敏原/语言设置和今日额度都会丢。
+# 个人 demo 可接受；真正上线需要加 disk: 或换 Postgres / Turso。
