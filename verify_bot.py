@@ -299,6 +299,133 @@ def test_set_language_affects_subsequent_responses(client):
     assert "ようこそ" in text or "こんにちは" in text
 
 
+# ========== 帮助命令 ==========
+
+def test_help_command_english(client):
+    c, _ = client
+    user = "whatsapp:+15550000050"  # 美国号 + 英文 → 默认英文
+    r = c.post("/webhook", data={"From": user, "Body": "help", "NumMedia": "0"})
+    text = _decoded(r)
+    assert r.status_code == 200
+    assert "Help" in text
+    assert "allergy:" in text
+    assert "lang:" in text
+    assert "currency:" in text
+    # 包含全部支持语言代码
+    assert "en, zh, zh-tw" in text
+
+
+def test_help_command_chinese_alias(client):
+    c, _ = client
+    user = "whatsapp:+8613800000051"
+    c.post("/webhook", data={"From": user, "Body": "lang: zh", "NumMedia": "0"})
+    r = c.post("/webhook", data={"From": user, "Body": "帮助", "NumMedia": "0"})
+    text = _decoded(r)
+    assert r.status_code == 200
+    assert "帮助菜单" in text
+    assert "今日剩余" in text
+
+
+def test_help_command_question_mark(client):
+    c, _ = client
+    user = "whatsapp:+15550000052"  # 美国号 → 默认英文
+    r = c.post("/webhook", data={"From": user, "Body": "?", "NumMedia": "0"})
+    text = _decoded(r)
+    assert r.status_code == 200
+    assert "Help" in text  # default English
+
+
+def test_help_hint_in_onboarding(client):
+    c, _ = client
+    user = "whatsapp:+8613800000053"
+    r = c.post("/webhook", data={"From": user, "Body": "hi", "NumMedia": "0"})
+    text = _decoded(r)
+    assert "`help`" in text  # hint mentions the command
+
+
+# ========== 首次交互语言自动判定 ==========
+
+def test_lang_detect_from_text_cjk():
+    from language_detection import lang_from_text
+    assert lang_from_text("你好") == "zh"
+    assert lang_from_text("こんにちは") == "ja"
+    assert lang_from_text("안녕하세요") == "ko"
+    assert lang_from_text("สวัสดี") == "th"
+    assert lang_from_text("مرحبا") == "ar"
+    assert lang_from_text("नमस्ते") == "hi"
+    assert lang_from_text("γειά") == "el"
+    assert lang_from_text("привет") == "ru"
+    # 越南语：拉丁 + 变音符
+    assert lang_from_text("Xin chào, đây là") == "vi"
+    # 纯拉丁/空 → None（交由国家码）
+    assert lang_from_text("hello") is None
+    assert lang_from_text("") is None
+    assert lang_from_text(None) is None
+
+
+def test_lang_detect_from_phone():
+    from language_detection import lang_from_phone
+    assert lang_from_phone("whatsapp:+8613812345678") == "zh"
+    assert lang_from_phone("whatsapp:+886912345678") == "zh-tw"  # 3 位前缀优先
+    assert lang_from_phone("whatsapp:+819012345678") == "ja"
+    assert lang_from_phone("whatsapp:+6281234567890") == "id"
+    assert lang_from_phone("whatsapp:+15551234567") is None  # +1 美国未映射
+    assert lang_from_phone("") is None
+
+
+def test_lang_detect_combiner_text_wins_over_phone():
+    from language_detection import detect_initial_language
+    supported = {"en", "zh", "zh-tw", "ja", "id", "es"}
+    # 中国号 + 日文文字 → ja（文字优先）
+    assert detect_initial_language("whatsapp:+8613...", "おはよう", supported) == "ja"
+
+
+def test_lang_detect_zh_tw_refinement():
+    from language_detection import detect_initial_language
+    supported = {"en", "zh", "zh-tw"}
+    # 台湾号 + 简体中文文字 → zh-tw（细粒度规则）
+    assert detect_initial_language("whatsapp:+886912345678", "你好", supported) == "zh-tw"
+    # 大陆号 + 中文文字 → zh
+    assert detect_initial_language("whatsapp:+8613...", "你好", supported) == "zh"
+
+
+def test_lang_detect_falls_back_to_phone_for_latin():
+    from language_detection import detect_initial_language
+    supported = {"en", "es", "de"}
+    # 西班牙号 + 拉丁短文 → es（脚本检测落空，用国家码）
+    assert detect_initial_language("whatsapp:+34612345678", "hola", supported) == "es"
+
+
+def test_lang_detect_final_fallback_en():
+    from language_detection import detect_initial_language
+    supported = {"en", "zh"}
+    # 美国号 + 英文 → en（脚本和国家码都落空）
+    assert detect_initial_language("whatsapp:+15551234567", "hi", supported) == "en"
+
+
+def test_webhook_first_visit_detects_lang_from_text(client):
+    c, _ = client
+    user = "whatsapp:+15551234599"  # 美国号
+    r = c.post("/webhook", data={"From": user, "Body": "你好", "NumMedia": "0"})
+    text = _decoded(r)
+    assert r.status_code == 200
+    # 应该是中文响应（脚本嗅探到 zh）
+    assert "欢迎" in text or "您好" in text
+    # 持久化到 profile
+    assert get_user_profile(user)["ui_language"] == "zh"
+
+
+def test_webhook_first_visit_detects_lang_from_phone(client):
+    c, _ = client
+    user = "whatsapp:+819012349999"  # 日本号 + 英文 body
+    r = c.post("/webhook", data={"From": user, "Body": "hi", "NumMedia": "0"})
+    text = _decoded(r)
+    assert r.status_code == 200
+    # 应该是日文响应（脚本落空，国家码 +81 → ja）
+    assert "ようこそ" in text or "こんにちは" in text
+    assert get_user_profile(user)["ui_language"] == "ja"
+
+
 # ========== 货币设置 ==========
 
 def test_set_currency(client):
