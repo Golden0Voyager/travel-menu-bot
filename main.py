@@ -3,21 +3,26 @@
 职责（必须在 15s 内返回）：
 1. 验签（RequestValidator）
 2. 查用户档案 + 限额
-3. 图片：入 arq 队列 + TwiML ACK
-4. 文本：Onboarding / 设置过敏原 / 语言 / 货币 / 帮助
+3. 图片：BackgroundTasks 异步处理 + TwiML ACK
+4. 文本：Onboarding / 设置过敏原 / 语言 / 货币 / 帮助 / 点餐话术
+
+本分支用 FastAPI BackgroundTasks 替代 arq + Redis 队列，
+单进程跑得动，适合 Render Free 等单容器免费层。
+菜单上下文和汇率缓存改用进程内内存，不再依赖 Redis。
 """
 import logging
 import re
+import time
 from contextlib import asynccontextmanager
 
-import redis.asyncio as aioredis
-from arq import create_pool
-from arq.connections import RedisSettings
-from fastapi import Depends, FastAPI, Form, HTTPException, Request
+import aiohttp
+from fastapi import BackgroundTasks, Depends, FastAPI, Form, HTTPException, Request
 from fastapi.responses import Response
 from twilio.request_validator import RequestValidator
+from twilio.rest import Client as TwilioClient
 from twilio.twiml.messaging_response import MessagingResponse
 
+import menu_service
 from config import settings
 from database import (
     check_and_reserve_usage,
@@ -27,12 +32,11 @@ from database import (
     init_db,
     update_user_profile,
 )
-from exchange_rate import refresh_exchange_rates
+from exchange_rate import fetch_rates_from_api
 from i18n import is_supported_language, t
-from knowledge_base import load_knowledge_base
+from knowledge_base import build_grounding_context, load_all_dishes, load_knowledge_base
 from language_detection import detect_initial_language
 from logging_conf import setup_logging
-from session_state import clear_menu_context, get_menu_context
 
 logger = logging.getLogger(__name__)
 
@@ -43,14 +47,14 @@ _ORDER_PREFIX = "order"
 _DELETE_PREFIX = "delete:"
 _HELP_TRIGGERS = {"help", "?", "/help", "帮助", "菜单", "命令"}
 _MAX_ALLERGY_LEN = 200
-_ALLERGEN_SANITIZE_RE = re.compile(r"[^\w\s,\u4e00-\u9fff\-\+]", re.UNICODE)
+_ALLERGEN_SANITIZE_RE = re.compile(r"[^\w\s,一-鿿\-\+]", re.UNICODE)
 _CURRENCY_RE = re.compile(r"^[A-Z]{3}$")
 _ORDER_ARGS_RE = re.compile(r"^\s*order\s+([\d,\s]+)\s*$", re.IGNORECASE)
+_MENU_CONTEXT_TTL = 1800  # 30 分钟
 
 
-# 目的地语言自动推断：UI 语言即同时为目的地语（用户在当地旅行）
-# 否则默认印尼语（主打市场）
 def _infer_destination_lang(ui_lang: str) -> str:
+    """UI 语言即同时为目的地语；非东南亚则默认印尼语。"""
     if ui_lang in {"id", "ms", "th", "vi", "tl"}:
         return ui_lang
     return "id"
@@ -68,6 +72,40 @@ def _parse_order_indices(text: str, max_index: int) -> list[int]:
     return [i for i in indices if 0 <= i < max_index]
 
 
+# --- 内存版菜单上下文（替代 Redis 的 session_state） ---
+
+def _save_menu_context(app: FastAPI, whatsapp_id: str, dishes: list[str]) -> None:
+    app.state.menu_context[whatsapp_id] = (time.time(), dishes)
+
+
+def _get_menu_context(app: FastAPI, whatsapp_id: str) -> list[str]:
+    entry = app.state.menu_context.get(whatsapp_id)
+    if not entry:
+        return []
+    ts, dishes = entry
+    if time.time() - ts > _MENU_CONTEXT_TTL:
+        app.state.menu_context.pop(whatsapp_id, None)
+        return []
+    return dishes
+
+
+def _clear_menu_context(app: FastAPI, whatsapp_id: str) -> None:
+    app.state.menu_context.pop(whatsapp_id, None)
+
+
+async def _safe_background_run(notify_twilio: TwilioClient, notify_user: str, coro, *args, **kwargs) -> None:
+    """包装 BackgroundTask：失败时给用户发友好提示。FastAPI 会吞掉 BackgroundTasks 的异常，必须自己兜底。
+
+    notify_twilio / notify_user 的名字刻意避开 menu_service 函数签名里的 twilio / whatsapp_id，
+    防止 kwargs 冲突。
+    """
+    try:
+        await coro(*args, **kwargs)
+    except Exception:
+        logger.exception("background task failed user=%s", notify_user)
+        await menu_service.notify_failure(notify_twilio, notify_user)
+
+
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     setup_logging(settings.log_level)
@@ -78,20 +116,29 @@ async def lifespan(app: FastAPI):
     except Exception:
         logger.exception("knowledge base seed failed; continuing without it")
 
-    redis_pool = await create_pool(RedisSettings.from_dsn(settings.redis_url))
-    app.state.redis = redis_pool
+    # 共享的 aiohttp 会话 + Twilio 客户端
+    app.state.http = aiohttp.ClientSession(trust_env=True)
+    app.state.twilio = TwilioClient(settings.twilio_account_sid, settings.twilio_auth_token)
 
-    # 启动时预热汇率缓存（用原始 redis 连接，arq pool 不直接暴露 get/set）
-    app.state.rate_redis = aioredis.from_url(settings.redis_url, decode_responses=True)
-    await refresh_exchange_rates(app.state.rate_redis)
+    # 内存缓存替代 Redis
+    app.state.menu_context = {}  # whatsapp_id -> (timestamp, list[str])
+    app.state.exchange_rates = await fetch_rates_from_api()
+    if app.state.exchange_rates:
+        logger.info("exchange rates loaded: %d currencies", len(app.state.exchange_rates))
 
-    logger.info("app startup: redis=%s model=%s limit=%d",
-                settings.redis_url, settings.gemini_model, settings.daily_limit)
+    # 菜库 grounding context（一次加载，常驻内存）
+    try:
+        dishes = load_all_dishes()
+        app.state.grounding = build_grounding_context(dishes) if dishes else None
+    except Exception:
+        logger.exception("grounding context load failed")
+        app.state.grounding = None
+
+    logger.info("app startup: model=%s limit=%d", settings.gemini_model, settings.daily_limit)
     try:
         yield
     finally:
-        await app.state.rate_redis.close()
-        await redis_pool.close()
+        await app.state.http.close()
         logger.info("app shutdown")
 
 
@@ -146,6 +193,7 @@ async def verify_twilio_signature(request: Request) -> None:
 @app.post("/webhook")
 async def whatsapp_webhook(
     request: Request,
+    background_tasks: BackgroundTasks,
     From: str = Form(...),
     Body: str | None = Form(None),
     NumMedia: int = Form(0),
@@ -166,6 +214,8 @@ async def whatsapp_webhook(
     else:
         lang = _user_lang(profile)
 
+    app = request.app
+
     # --- 情况 1：图片 ---
     if NumMedia > 0 and MediaUrl0:
         ok, remaining = check_and_reserve_usage(whatsapp_id, settings.daily_limit)
@@ -173,12 +223,31 @@ async def whatsapp_webhook(
             logger.info("daily limit hit user=%s", whatsapp_id)
             return _twiml(t("limit_reached", lang, limit=settings.daily_limit))
 
-        redis = request.app.state.redis
         user_currency = (profile or {}).get("home_currency") or "USD"
-        await redis.enqueue_job(
-            "analyze_menu", whatsapp_id, MediaUrl0, user_allergens, lang, user_currency,
+        exchange_rate = None
+        if user_currency != "IDR" and app.state.exchange_rates:
+            exchange_rate = app.state.exchange_rates.get(user_currency)
+
+        async def _save_dishes(wid: str, dishes: list[str]) -> None:
+            _save_menu_context(app, wid, dishes)
+
+        background_tasks.add_task(
+            _safe_background_run,
+            app.state.twilio,
+            whatsapp_id,
+            menu_service.analyze_and_reply,
+            http=app.state.http,
+            twilio=app.state.twilio,
+            whatsapp_id=whatsapp_id,
+            media_url=MediaUrl0,
+            allergens=user_allergens,
+            target_lang=lang,
+            home_currency=user_currency,
+            exchange_rate=exchange_rate,
+            grounding=app.state.grounding,
+            on_dishes_extracted=_save_dishes,
         )
-        logger.info("enqueued user=%s remaining=%d", whatsapp_id, remaining)
+        logger.info("analyze scheduled user=%s remaining=%d", whatsapp_id, remaining)
         return _twiml(t("analyzing", lang, remaining=remaining))
 
     # --- 情况 2：文本 ---
@@ -186,7 +255,7 @@ async def whatsapp_webhook(
         text_raw = Body.strip()
         text_lower = text_raw.lower()
 
-        # 2_help. 帮助命令（精准匹配，优先级最高，避免与其他指令冲突）
+        # 2_help. 帮助命令（精准匹配，优先级最高）
         if text_lower in _HELP_TRIGGERS:
             user_currency = (profile or {}).get("home_currency") or "USD"
             remaining = get_remaining_quota(whatsapp_id, settings.daily_limit)
@@ -234,11 +303,11 @@ async def whatsapp_webhook(
             logger.info("currency updated user=%s currency=%s", whatsapp_id, code)
             return _twiml(t("currency_set_ok", lang, currency=code))
 
-        # 2c2. 删除个人数据（GDPR/PDP 合规）
+        # 2c2. 删除个人数据
         if text_lower.startswith(_DELETE_PREFIX):
             arg = text_raw[len(_DELETE_PREFIX):].strip().lower()
             if arg == "all":
-                await clear_menu_context(request.app.state.rate_redis, whatsapp_id)
+                _clear_menu_context(app, whatsapp_id)
                 delete_user_profile(whatsapp_id)
                 logger.info("user data deleted user=%s", whatsapp_id)
                 return _twiml(t("data_deleted", lang))
@@ -246,25 +315,30 @@ async def whatsapp_webhook(
 
         # 2c3. 点餐话术：'order 1,3' 或单个数字 '1'
         if text_lower.startswith(_ORDER_PREFIX) or text_lower.isdigit():
-            menu_names = await get_menu_context(request.app.state.rate_redis, whatsapp_id)
+            menu_names = _get_menu_context(app, whatsapp_id)
             if not menu_names:
                 return _twiml(t("no_recent_menu", lang))
 
-            if text_lower.isdigit():
-                order_text = f"order {text_lower}"
-            else:
-                order_text = text_lower
-
+            order_text = f"order {text_lower}" if text_lower.isdigit() else text_lower
             indices = _parse_order_indices(order_text, max_index=len(menu_names))
             if not indices:
                 return _twiml(t("order_invalid", lang, max_index=len(menu_names)))
 
             selected = [menu_names[i] for i in indices]
             dest_lang = _infer_destination_lang(lang)
-            await request.app.state.redis.enqueue_job(
-                "generate_phrase", whatsapp_id, selected, user_allergens, dest_lang, lang,
+            background_tasks.add_task(
+                _safe_background_run,
+                app.state.twilio,
+                whatsapp_id,
+                menu_service.generate_phrase_and_reply,
+                twilio=app.state.twilio,
+                whatsapp_id=whatsapp_id,
+                dish_names=selected,
+                allergens=user_allergens,
+                destination_lang=dest_lang,
+                user_lang=lang,
             )
-            logger.info("phrase gen enqueued user=%s dishes=%d", whatsapp_id, len(selected))
+            logger.info("phrase scheduled user=%s dishes=%d", whatsapp_id, len(selected))
             return _twiml(t("generating_phrase", lang, count=len(selected)))
 
         # 2d. Onboarding / 帮助
