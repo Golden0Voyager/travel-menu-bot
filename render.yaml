@@ -1,0 +1,33 @@
+services:
+  - type: web
+    name: travel-menu-bot
+    runtime: docker
+    dockerfilePath: ./Dockerfile
+    plan: free
+    region: oregon
+    healthCheckPath: /healthz
+    envVars:
+      - key: GEMINI_API_KEY
+        sync: false
+      - key: TWILIO_ACCOUNT_SID
+        sync: false
+      - key: TWILIO_AUTH_TOKEN
+        sync: false
+      - key: TWILIO_NUMBER
+        sync: false
+      - key: GEMINI_MODEL
+        value: gemini-3-flash-preview
+      - key: DAILY_LIMIT
+        value: "20"
+      - key: LOG_LEVEL
+        value: INFO
+      - key: VALIDATE_TWILIO_SIGNATURE
+        value: "True"
+      - key: PUBLIC_BASE_URL
+        sync: false
+      - key: DB_PATH
+        value: /var/data/profiles.db
+    disk:
+      name: profiles-db
+      mountPath: /var/data
+      sizeGB: 1
