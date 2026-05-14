@@ -844,6 +844,37 @@ def test_renderer_emits_legend_and_disclaimer():
     assert "order" in text and "tell" in text
 
 
+def test_renderer_no_triple_consecutive_newlines():
+    """渲染输出中不应出现三个连续换行（即两个连续空行），保证 WhatsApp 视觉无断裂。"""
+    from renderer import render_menu_report
+    text = render_menu_report(_sample_menu_report(), "zh")
+    assert "\n\n\n" not in text, f"found triple newline:\n{text!r}"
+
+
+def test_renderer_warns_on_unknown_top3_seq(caplog):
+    """top3_reasons 引用不存在的 seq 时，应产生 warning 日志而非静默丢弃。"""
+    import logging
+    from ai_engine import Dish, DishSafety, MenuReport, TopPickReason
+    from renderer import render_menu_report
+
+    report = MenuReport(
+        risk_summary="test",
+        dishes=[
+            Dish(seq=1, original_name="A", translated_name="甲", safety=DishSafety.SAFE),
+        ],
+        top3_reasons=[
+            TopPickReason(seq=99, reason="不存在的菜"),  # hallucinated seq
+        ],
+    )
+    with caplog.at_level(logging.WARNING, logger="renderer"):
+        text = render_menu_report(report, "zh")
+    # 渲染本身不抛异常，且 seq=99 的不出现在输出
+    assert "不存在的菜" not in text
+    # 日志中应有 warning 提到 seq=99
+    assert any("99" in rec.message and "seq" in rec.message.lower() for rec in caplog.records), \
+        f"no warning logged, records={[r.message for r in caplog.records]}"
+
+
 if __name__ == "__main__":
     import subprocess
     import sys
