@@ -662,6 +662,68 @@ def test_photo_tips_full_mentions_key_concepts():
     assert "反光" in zh
 
 
+# ========== Pydantic schema 单元测试 ==========
+
+def test_dish_schema_minimum_fields():
+    """Dish 模型最小字段集：seq + original_name + translated_name + safety 必填，
+    其余字段都有合理默认值。"""
+    from ai_engine import Dish, DishSafety
+    d = Dish(
+        seq=1,
+        original_name="Nasi Goreng",
+        translated_name="印尼炒饭",
+        safety=DishSafety.SAFE,
+    )
+    assert d.original_number is None
+    assert d.safety_reason is None
+    assert d.attributes == []
+    assert d.allergen_emojis == ""
+    assert d.spice_level == 0
+    assert d.price_original is None
+    assert d.price_converted is None
+    assert d.is_top_pick is False
+
+
+def test_dish_schema_spice_level_bounds():
+    """spice_level 必须在 0-3 之间。"""
+    from ai_engine import Dish, DishSafety
+    from pydantic import ValidationError
+
+    Dish(seq=1, original_name="A", translated_name="A", safety=DishSafety.SAFE, spice_level=0)
+    Dish(seq=1, original_name="A", translated_name="A", safety=DishSafety.SAFE, spice_level=3)
+    with pytest.raises(ValidationError):
+        Dish(seq=1, original_name="A", translated_name="A", safety=DishSafety.SAFE, spice_level=4)
+    with pytest.raises(ValidationError):
+        Dish(seq=1, original_name="A", translated_name="A", safety=DishSafety.SAFE, spice_level=-1)
+
+
+def test_menu_report_with_top3_reasons():
+    """MenuReport 的 top3_reasons 是 list[TopPickReason]，每项有 seq + reason。"""
+    from ai_engine import Dish, DishSafety, MenuReport, TopPickReason
+    r = MenuReport(
+        risk_summary="一切安全",
+        dishes=[
+            Dish(seq=1, original_name="A", translated_name="甲", safety=DishSafety.SAFE),
+        ],
+        top3_reasons=[TopPickReason(seq=1, reason="经典首选")],
+    )
+    assert r.dishes[0].seq == 1
+    assert r.top3_reasons[0].reason == "经典首选"
+    assert r.cultural_note is None
+
+
+def test_dish_attribute_enum_values():
+    """DishAttribute 枚举字符串值必须与 spec 一致。"""
+    from ai_engine import DishAttribute
+    assert DishAttribute.VEGAN.value == "Vegan"
+    assert DishAttribute.HALAL.value == "Halal"
+    assert DishAttribute.GLUTEN_FREE.value == "GF"
+    assert DishAttribute.DAIRY_FREE.value == "DF"
+    assert DishAttribute.NUT_FREE.value == "NF"
+    assert DishAttribute.KOSHER.value == "Kosher"
+    assert DishAttribute.VEGETARIAN.value == "Vegetarian"
+
+
 if __name__ == "__main__":
     import subprocess
     import sys
