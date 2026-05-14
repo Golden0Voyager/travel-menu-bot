@@ -611,6 +611,57 @@ def test_disclaimer_template():
     assert "参考" in zh_disc
 
 
+# ========== i18n 新增 key 完整性 ==========
+
+_NEW_I18N_KEYS = [
+    "photo_tips_full",
+    "photo_tips_short",
+    "generating_lore",
+    "tell_invalid",
+    "tell_no_menu_or_invalid",
+    "dish_list_legend",
+    "risk_summary_label",
+    "top3_label",
+]
+
+_SUPPORTED_LANGS = [
+    "en", "zh", "zh-tw", "ja", "ko",
+    "es", "de", "fr", "ru", "it", "pt", "nl", "pl", "sv", "da", "no", "fi", "cs", "hu",
+    "el", "tr", "uk", "ar", "he",
+    "hi", "vi", "th", "id", "ms", "tl",
+]
+
+
+@pytest.mark.parametrize("key", _NEW_I18N_KEYS)
+@pytest.mark.parametrize("lang", _SUPPORTED_LANGS)
+def test_new_i18n_key_resolves_per_lang(key, lang):
+    """每个新增 key 在每种支持语言下都必须返回非空字符串，
+    且不能 fallback 到 'missing template' 标记。"""
+    from i18n import t
+    text = t(key, lang, dish="TEST_DISH", max_index=5)
+    assert text, f"empty text for key={key} lang={lang}"
+    assert "missing template" not in text, f"missing key={key} lang={lang}"
+
+
+def test_dish_list_legend_contains_command_hints():
+    """报告末尾说明必须提及 order 和 tell 两种命令，便于用户发现功能。"""
+    from i18n import t
+    en = t("dish_list_legend", "en")
+    zh = t("dish_list_legend", "zh")
+    assert "order" in en and "tell" in en
+    assert "order" in zh and "tell" in zh
+
+
+def test_photo_tips_full_mentions_key_concepts():
+    """详细 tips 至少包含 4 个核心关键词（整页 / 多页 / 光线 / 反光）的一种翻译变体。"""
+    from i18n import t
+    zh = t("photo_tips_full", "zh")
+    assert "整页" in zh
+    assert "多页" in zh or "多张" in zh
+    assert "光" in zh
+    assert "反光" in zh
+
+
 if __name__ == "__main__":
     import subprocess
     import sys
