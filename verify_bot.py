@@ -724,6 +724,126 @@ def test_dish_attribute_enum_values():
     assert DishAttribute.VEGETARIAN.value == "Vegetarian"
 
 
+# ========== renderer.py 单元测试 ==========
+
+def _sample_menu_report():
+    """构造覆盖 safe/caution/unsafe + 编号/无编号 + 辣度/top_pick + 价格的样本。"""
+    from ai_engine import Dish, DishSafety, DishAttribute, MenuReport, TopPickReason
+    return MenuReport(
+        risk_summary="2 dishes contain peanuts.",
+        dishes=[
+            Dish(
+                seq=1,
+                original_number="5",
+                original_name="Gado-Gado",
+                translated_name="印尼蔬菜沙拉",
+                safety=DishSafety.SAFE,
+                attributes=[DishAttribute.VEGAN, DishAttribute.GLUTEN_FREE],
+                allergen_emojis="🥜",
+                price_original="50K IDR",
+                price_converted="23 CNY",
+                is_top_pick=True,
+            ),
+            Dish(
+                seq=2,
+                original_number="7",
+                original_name="Sate Babi",
+                translated_name="猪肉沙嗲",
+                safety=DishSafety.UNSAFE,
+                safety_reason="含花生酱",
+                attributes=[DishAttribute.DAIRY_FREE],
+                allergen_emojis="🥜🥜",
+                price_original="45K IDR",
+                price_converted="21 CNY",
+            ),
+            Dish(
+                seq=3,
+                original_name="Ikan Bakar",
+                translated_name="烤鱼",
+                safety=DishSafety.CAUTION,
+                safety_reason="可能含虾酱",
+                attributes=[DishAttribute.HALAL, DishAttribute.GLUTEN_FREE],
+                spice_level=2,
+                price_original="80K IDR",
+            ),
+        ],
+        top3_reasons=[
+            TopPickReason(seq=1, reason="唯一对花生过敏者也安全的素食选项"),
+        ],
+        cultural_note="椰风海韵的标准印尼套餐组合",
+    )
+
+
+def test_renderer_safety_icons():
+    from renderer import render_menu_report
+    text = render_menu_report(_sample_menu_report(), "zh")
+    assert "✅" in text
+    assert "❌" in text
+    assert "⚠️" in text
+
+
+def test_renderer_preserves_original_dish_name():
+    from renderer import render_menu_report
+    text = render_menu_report(_sample_menu_report(), "zh")
+    assert "*Gado-Gado*" in text
+    assert "*Sate Babi*" in text
+    assert "*Ikan Bakar*" in text
+
+
+def test_renderer_emits_hash_number_for_numbered_dishes():
+    from renderer import render_menu_report
+    text = render_menu_report(_sample_menu_report(), "zh")
+    assert "#5" in text
+    assert "#7" in text
+    assert "#None" not in text
+
+
+def test_renderer_emits_attribute_labels():
+    from renderer import render_menu_report
+    text = render_menu_report(_sample_menu_report(), "zh")
+    assert "[Vegan]" in text
+    assert "[GF]" in text
+    assert "[Halal]" in text
+    assert "[DF]" in text
+
+
+def test_renderer_emits_spice_emojis():
+    from renderer import render_menu_report
+    text = render_menu_report(_sample_menu_report(), "zh")
+    assert "🌶️🌶️" in text
+    line1 = [ln for ln in text.split("\n") if ln.startswith("1.")][0]
+    assert "🌶️" not in line1
+
+
+def test_renderer_emits_top_pick_star():
+    from renderer import render_menu_report
+    text = render_menu_report(_sample_menu_report(), "zh")
+    line1 = [ln for ln in text.split("\n") if ln.startswith("1.")][0]
+    assert "🌟" in line1
+
+
+def test_renderer_emits_price_with_conversion():
+    from renderer import render_menu_report
+    text = render_menu_report(_sample_menu_report(), "zh")
+    assert "50K IDR" in text
+    assert "23 CNY" in text
+
+
+def test_renderer_emits_top3_block_with_reason():
+    from renderer import render_menu_report
+    text = render_menu_report(_sample_menu_report(), "zh")
+    assert "TOP 3" in text
+    assert "Gado-Gado" in text
+    assert "唯一对花生过敏者也安全的素食选项" in text
+
+
+def test_renderer_emits_legend_and_disclaimer():
+    from renderer import render_menu_report
+    text = render_menu_report(_sample_menu_report(), "zh")
+    assert "#N" in text
+    assert "order" in text and "tell" in text
+
+
 if __name__ == "__main__":
     import subprocess
     import sys
