@@ -1,0 +1,83 @@
+"""把 ai_engine.MenuReport 渲染成 WhatsApp 友好的 markdown 文本。
+
+WhatsApp 仅支持 *bold*、_italic_、`code`、~strike~ 四种 markdown，
+不支持 # 标题。所有「区块标题」用 *bold* 模拟。
+"""
+from __future__ import annotations
+
+from ai_engine import Dish, DishSafety, MenuReport
+from i18n import t
+
+_SAFETY_ICON = {
+    DishSafety.SAFE: "✅",
+    DishSafety.CAUTION: "⚠️",
+    DishSafety.UNSAFE: "❌",
+}
+
+
+def render_menu_report(report: MenuReport, lang: str) -> str:
+    """构造一段 WhatsApp 文本。结构：
+    1. 顶部风险总览
+    2. 菜品列表（每道 1-2 行）
+    3. TOP 3 推荐区块（如存在）
+    4. 文化注（如存在）
+    5. legend + disclaimer
+    """
+    lines: list[str] = []
+
+    lines.append(f"*⚠️ {t('risk_summary_label', lang)}*")
+    lines.append(report.risk_summary)
+    lines.append("")
+
+    for dish in report.dishes:
+        lines.append(_render_dish_line(dish))
+        price_line = _render_price_line(dish)
+        if price_line:
+            lines.append(price_line)
+
+    if report.top3_reasons:
+        lines.append("")
+        lines.append(f"*🏆 {t('top3_label', lang)}*")
+        dish_by_seq = {d.seq: d for d in report.dishes}
+        for r in report.top3_reasons:
+            d = dish_by_seq.get(r.seq)
+            if d:
+                lines.append(f"{r.seq}. {d.translated_name} — {r.reason}")
+
+    if report.cultural_note:
+        lines.append("")
+        lines.append(f"_{report.cultural_note}_")
+
+    lines.append("")
+    lines.append(t("dish_list_legend", lang))
+    lines.append(t("disclaimer", lang))
+
+    return "\n".join(lines)
+
+
+def _render_dish_line(dish: Dish) -> str:
+    parts: list[str] = [f"{dish.seq}.", _SAFETY_ICON[dish.safety]]
+    if dish.original_number:
+        parts.append(f"*#{dish.original_number}*")
+    parts.append(f"*{dish.original_name}*")
+    parts.append(f"/ {dish.translated_name}")
+    if dish.safety_reason:
+        parts.append(f"— {dish.safety_reason}")
+    if dish.attributes:
+        parts.append(" ".join(f"[{a.value}]" for a in dish.attributes))
+    if dish.allergen_emojis:
+        parts.append(dish.allergen_emojis)
+    if dish.spice_level > 0:
+        parts.append("🌶️" * dish.spice_level)
+    if dish.is_top_pick:
+        parts.append("🌟")
+    return " ".join(parts)
+
+
+def _render_price_line(dish: Dish) -> str:
+    if not dish.price_original:
+        return ""
+    price = dish.price_original
+    if dish.price_converted:
+        price = f"{price} (≈ {dish.price_converted})"
+    return f"   _{price}_"
