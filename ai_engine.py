@@ -5,14 +5,74 @@
 import io
 import logging
 import os
+from enum import Enum
 
 from google import genai
 from google.genai import errors, types
 from PIL import Image
+from pydantic import BaseModel, Field
 
 from config import settings
 
 logger = logging.getLogger(__name__)
+
+
+class DishSafety(str, Enum):
+    SAFE = "safe"
+    CAUTION = "caution"
+    UNSAFE = "unsafe"
+
+
+class DishAttribute(str, Enum):
+    VEGAN = "Vegan"
+    VEGETARIAN = "Vegetarian"
+    HALAL = "Halal"
+    KOSHER = "Kosher"
+    GLUTEN_FREE = "GF"
+    DAIRY_FREE = "DF"
+    NUT_FREE = "NF"
+
+
+class Dish(BaseModel):
+    seq: int = Field(description="List sequence starting from 1")
+    original_number: str | None = Field(
+        default=None,
+        description="Number printed on the menu, e.g. '5' or 'A12'. Omit if menu has no numbering for this dish."
+    )
+    original_name: str = Field(description="Dish name in original language, always preserved")
+    translated_name: str = Field(description="Translated dish name in target language")
+    safety: DishSafety
+    safety_reason: str | None = Field(
+        default=None,
+        description="If caution/unsafe, the offending or potentially offending ingredient(s)"
+    )
+    attributes: list[DishAttribute] = Field(default_factory=list)
+    allergen_emojis: str = Field(
+        default="",
+        description="Concatenated allergen emojis: 🥜🦐🥛🌾🐟🥚🦀 (repeat for emphasis)"
+    )
+    spice_level: int = Field(default=0, ge=0, le=3, description="0 none, 1 mild, 2 medium, 3 hot")
+    price_original: str | None = Field(default=None, description="e.g. '50K IDR'")
+    price_converted: str | None = Field(
+        default=None,
+        description="e.g. '23 CNY', shown only when home currency != IDR"
+    )
+    is_top_pick: bool = False
+
+
+class TopPickReason(BaseModel):
+    seq: int = Field(description="Refers to Dish.seq in the same MenuReport")
+    reason: str = Field(description="One-line reason why this dish is recommended")
+
+
+class MenuReport(BaseModel):
+    risk_summary: str = Field(description="One-line risk overview for the user's allergens")
+    dishes: list[Dish]
+    top3_reasons: list[TopPickReason] = Field(default_factory=list)
+    cultural_note: str | None = Field(
+        default=None,
+        description="Optional one-line cultural context for the whole menu"
+    )
 
 
 def _build_http_options() -> types.HttpOptions | None:
