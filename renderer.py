@@ -5,8 +5,12 @@ WhatsApp 仅支持 *bold*、_italic_、`code`、~strike~ 四种 markdown，
 """
 from __future__ import annotations
 
+import logging
+
 from ai_engine import Dish, DishSafety, MenuReport
 from i18n import t
+
+logger = logging.getLogger(__name__)
 
 _SAFETY_ICON = {
     DishSafety.SAFE: "✅",
@@ -43,16 +47,19 @@ def render_menu_report(report: MenuReport, lang: str) -> str:
             d = dish_by_seq.get(r.seq)
             if d:
                 lines.append(f"{r.seq}. {d.translated_name} — {r.reason}")
+            else:
+                logger.warning("renderer dropped top3 ref to unknown seq=%s", r.seq)
 
     if report.cultural_note:
         lines.append("")
         lines.append(f"_{report.cultural_note}_")
 
+    # legend / disclaimer 的 i18n 文案自带前导 \n / \n\n，直接拼接到主体后面，
+    # 避免被 "\n".join 再叠一个 \n（会导致 \n\n\n 双空行视觉断裂）。
+    # 末尾 append("") 让主体以 \n 结尾，配合 legend 的 \n 前导构成一个空行段落分隔。
     lines.append("")
-    lines.append(t("dish_list_legend", lang))
-    lines.append(t("disclaimer", lang))
-
-    return "\n".join(lines)
+    body = "\n".join(lines)
+    return body + t("dish_list_legend", lang) + t("disclaimer", lang)
 
 
 def _render_dish_line(dish: Dish) -> str:
