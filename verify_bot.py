@@ -677,7 +677,7 @@ def test_dish_schema_minimum_fields():
     assert d.original_number is None
     assert d.safety_reason is None
     assert d.attributes == []
-    assert d.allergen_emojis == ""
+    assert d.allergens == []
     assert d.spice_level == 0
     assert d.price_original is None
     assert d.price_converted is None
@@ -724,11 +724,26 @@ def test_dish_attribute_enum_values():
     assert DishAttribute.VEGETARIAN.value == "Vegetarian"
 
 
+def test_allergen_enum_values():
+    """Allergen 枚举的字符串值采用国际通用名（EU FIC Annex II / FDA Top 9 命名）。"""
+    from ai_engine import Allergen
+    assert Allergen.PEANUT.value == "Peanut"
+    assert Allergen.TREE_NUT.value == "Tree Nut"
+    assert Allergen.MILK.value == "Milk"
+    assert Allergen.EGG.value == "Egg"
+    assert Allergen.SOY.value == "Soy"
+    assert Allergen.WHEAT.value == "Wheat"
+    assert Allergen.FISH.value == "Fish"
+    assert Allergen.SHELLFISH.value == "Shellfish"
+    assert Allergen.MOLLUSK.value == "Mollusk"
+    assert Allergen.SESAME.value == "Sesame"
+
+
 # ========== renderer.py 单元测试 ==========
 
 def _sample_menu_report():
     """构造覆盖 safe/caution/unsafe + 编号/无编号 + 辣度/top_pick + 价格的样本。"""
-    from ai_engine import Dish, DishSafety, DishAttribute, MenuReport, TopPickReason
+    from ai_engine import Allergen, Dish, DishSafety, DishAttribute, MenuReport, TopPickReason
     return MenuReport(
         risk_summary="2 dishes contain peanuts.",
         dishes=[
@@ -739,7 +754,7 @@ def _sample_menu_report():
                 translated_name="印尼蔬菜沙拉",
                 safety=DishSafety.SAFE,
                 attributes=[DishAttribute.VEGAN, DishAttribute.GLUTEN_FREE],
-                allergen_emojis="🥜",
+                allergens=[Allergen.PEANUT],
                 price_original="50K IDR",
                 price_converted="23 CNY",
                 is_top_pick=True,
@@ -752,7 +767,7 @@ def _sample_menu_report():
                 safety=DishSafety.UNSAFE,
                 safety_reason="含花生酱",
                 attributes=[DishAttribute.DAIRY_FREE],
-                allergen_emojis="🥜🥜",
+                allergens=[Allergen.PEANUT],
                 price_original="45K IDR",
                 price_converted="21 CNY",
             ),
@@ -763,6 +778,7 @@ def _sample_menu_report():
                 safety=DishSafety.CAUTION,
                 safety_reason="可能含虾酱",
                 attributes=[DishAttribute.HALAL, DishAttribute.GLUTEN_FREE],
+                allergens=[Allergen.SHELLFISH, Allergen.FISH],
                 spice_level=2,
                 price_original="80K IDR",
             ),
@@ -805,6 +821,23 @@ def test_renderer_emits_attribute_labels():
     assert "[GF]" in text
     assert "[Halal]" in text
     assert "[DF]" in text
+
+
+def test_renderer_emits_allergen_text_label():
+    """过敏原用 'Contains: Peanut, Shellfish' 文字标签，不再用 emoji。"""
+    from renderer import render_menu_report
+    text = render_menu_report(_sample_menu_report(), "zh")
+    # dish 1 含 Peanut
+    line1 = [ln for ln in text.split("\n") if ln.startswith("1.")][0]
+    assert "Contains:" in line1
+    assert "Peanut" in line1
+    # dish 3 含 Shellfish + Fish
+    line3 = [ln for ln in text.split("\n") if ln.startswith("3.")][0]
+    assert "Shellfish" in line3
+    assert "Fish" in line3
+    # 不再使用过敏原 emoji
+    assert "🥜" not in text
+    assert "🦐" not in text
 
 
 def test_renderer_emits_spice_emojis():
@@ -892,7 +925,7 @@ async def test_analyze_menu_returns_menu_report_on_valid_json(monkeypatch):
           "translated_name": "印尼蔬菜沙拉",
           "safety": "safe",
           "attributes": ["Vegan", "GF"],
-          "allergen_emojis": "🥜",
+          "allergens": ["Peanut"],
           "is_top_pick": true
         }
       ],
