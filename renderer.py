@@ -72,8 +72,9 @@ def _render_dish_line(dish: Dish) -> str:
         parts.append(f"— {dish.safety_reason}")
     if dish.attributes:
         parts.append(" ".join(f"[{a.value}]" for a in dish.attributes))
-    if dish.allergen_emojis:
-        parts.append(dish.allergen_emojis)
+    if dish.allergens:
+        names = ", ".join(a.value for a in dish.allergens)
+        parts.append(f"_Contains: {names}_")
     if dish.spice_level > 0:
         parts.append("🌶️" * dish.spice_level)
     if dish.is_top_pick:
