@@ -33,6 +33,28 @@ class DishAttribute(str, Enum):
     NUT_FREE = "NF"
 
 
+class Allergen(str, Enum):
+    """国际通用过敏原标签（参照 EU FIC Annex II / FDA Top 9）。
+
+    在显示给用户的菜品行里渲染为 'Contains: Peanut, Shellfish' 等准确文字，
+    避免用单 emoji 表达多义过敏原（🦐 既是虾也可能是甲壳类总称等）。
+    """
+    PEANUT = "Peanut"
+    TREE_NUT = "Tree Nut"
+    MILK = "Milk"
+    EGG = "Egg"
+    SOY = "Soy"
+    WHEAT = "Wheat"
+    FISH = "Fish"
+    SHELLFISH = "Shellfish"
+    MOLLUSK = "Mollusk"
+    SESAME = "Sesame"
+    SULFITE = "Sulfite"
+    MUSTARD = "Mustard"
+    CELERY = "Celery"
+    LUPIN = "Lupin"
+
+
 class Dish(BaseModel):
     seq: int = Field(description="List sequence starting from 1")
     original_number: str | None = Field(
@@ -47,9 +69,11 @@ class Dish(BaseModel):
         description="If caution/unsafe, the offending or potentially offending ingredient(s)"
     )
     attributes: list[DishAttribute] = Field(default_factory=list)
-    allergen_emojis: str = Field(
-        default="",
-        description="Concatenated allergen emojis: 🥜🦐🥛🌾🐟🥚🦀 (repeat for emphasis)"
+    allergens: list[Allergen] = Field(
+        default_factory=list,
+        description="International allergen labels triggered by this dish. "
+                    "Use the canonical names from the Allergen enum (Peanut, Shellfish, ...). "
+                    "Empty when none applies."
     )
     spice_level: int = Field(default=0, ge=0, le=3, description="0 none, 1 mild, 2 medium, 3 hot")
     price_original: str | None = Field(default=None, description="e.g. '50K IDR'")
@@ -164,9 +188,12 @@ def _build_system_prompt(
         f"in {target_lang}. Empty/null when safe.\n"
         "- attributes: zero or more of Vegan / Vegetarian / Halal / Kosher / GF / DF / NF. "
         "Only include when clearly applicable from the dish composition.\n"
-        "- allergen_emojis: concatenated emojis for triggered allergen categories. "
-        "Use 🥜 (nuts), 🦐 (shellfish), 🥛 (dairy), 🌾 (gluten), 🐟 (fish), 🥚 (egg), 🦀 (crustacean). "
-        "Repeat for emphasis (🥜🥜 = strong nut content).\n"
+        "- allergens: list of canonical allergen labels actually present (or likely present) "
+        "in this dish. Choose from this fixed vocabulary (international convention, "
+        "EU FIC Annex II / FDA Top 9): Peanut, Tree Nut, Milk, Egg, Soy, Wheat, Fish, "
+        "Shellfish, Mollusk, Sesame, Sulfite, Mustard, Celery, Lupin. "
+        "Empty list when none applies. This is independent of the user's allergen list — "
+        "list everything the dish contains, the renderer will surface them as 'Contains: ...'.\n"
         "- spice_level: 0 (none) / 1 (mild) / 2 (medium) / 3 (hot). Inferred from "
         "cuisine norms even if menu doesn't say.\n"
         "- price_original: as-is from menu when visible, e.g. '50K IDR'.\n"
