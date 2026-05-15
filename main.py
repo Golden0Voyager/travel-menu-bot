@@ -44,12 +44,14 @@ _ALLERGY_PREFIX = "allergy:"
 _LANG_PREFIX = "lang:"
 _CURRENCY_PREFIX = "currency:"
 _ORDER_PREFIX = "order"
+_TELL_PREFIX = "tell"
 _DELETE_PREFIX = "delete:"
 _HELP_TRIGGERS = {"help", "?", "/help", "帮助", "菜单", "命令"}
 _MAX_ALLERGY_LEN = 200
 _ALLERGEN_SANITIZE_RE = re.compile(r"[^\w\s,一-鿿\-\+]", re.UNICODE)
 _CURRENCY_RE = re.compile(r"^[A-Z]{3}$")
 _ORDER_ARGS_RE = re.compile(r"^\s*order\s+([\d,\s]+)\s*$", re.IGNORECASE)
+_TELL_ARGS_RE = re.compile(r"^\s*tell\s+(\d+)\s*$", re.IGNORECASE)
 _MENU_CONTEXT_TTL = 1800  # 30 分钟
 
 
@@ -74,11 +76,11 @@ def _parse_order_indices(text: str, max_index: int) -> list[int]:
 
 # --- 内存版菜单上下文（替代 Redis 的 session_state） ---
 
-def _save_menu_context(app: FastAPI, whatsapp_id: str, dishes: list[str]) -> None:
+def _save_menu_context(app: FastAPI, whatsapp_id: str, dishes: list[dict]) -> None:
     app.state.menu_context[whatsapp_id] = (time.time(), dishes)
 
 
-def _get_menu_context(app: FastAPI, whatsapp_id: str) -> list[str]:
+def _get_menu_context(app: FastAPI, whatsapp_id: str) -> list[dict]:
     entry = app.state.menu_context.get(whatsapp_id)
     if not entry:
         return []
@@ -121,7 +123,7 @@ async def lifespan(app: FastAPI):
     app.state.twilio = TwilioClient(settings.twilio_account_sid, settings.twilio_auth_token)
 
     # 内存缓存替代 Redis
-    app.state.menu_context = {}  # whatsapp_id -> (timestamp, list[str])
+    app.state.menu_context = {}  # whatsapp_id -> (timestamp, list[dict])
     app.state.exchange_rates = await fetch_rates_from_api()
     if app.state.exchange_rates:
         logger.info("exchange rates loaded: %d currencies", len(app.state.exchange_rates))
@@ -202,8 +204,9 @@ async def whatsapp_webhook(
 ) -> Response:
     whatsapp_id = From
     profile = get_user_profile(whatsapp_id)
+    is_new_user = profile is None
     user_allergens = (profile or {}).get("allergen_list") or "None specified"
-    if profile is None:
+    if is_new_user:
         # 首次交互：脚本嗅探 + 国家码启发式
         lang = detect_initial_language(
             whatsapp_id, Body, set(settings.supported_languages)
@@ -228,8 +231,26 @@ async def whatsapp_webhook(
         if user_currency != "IDR" and app.state.exchange_rates:
             exchange_rate = app.state.exchange_rates.get(user_currency)
 
-        async def _save_dishes(wid: str, dishes: list[str]) -> None:
+        async def _save_dishes(wid: str, dishes: list[dict]) -> None:
             _save_menu_context(app, wid, dishes)
+
+        # 新用户首发图片：先推送 onboarding + 详细 tips，再走 analyze。
+        # 同步落 profile 防止短时间内连发多张图片重复触发 onboarding。
+        if is_new_user:
+            async def _new_user_pre_analysis(twilio_client, wid: str, ui_lang: str) -> None:
+                try:
+                    body = t("welcome_new", ui_lang) + t("photo_tips_full", ui_lang)
+                    await menu_service.send_whatsapp(twilio_client, wid, body)
+                except Exception:
+                    logger.exception("new-user onboarding send failed user=%s", wid)
+
+            background_tasks.add_task(
+                _new_user_pre_analysis,
+                app.state.twilio,
+                whatsapp_id,
+                lang,
+            )
+            update_user_profile(whatsapp_id)
 
         background_tasks.add_task(
             _safe_background_run,
@@ -247,7 +268,10 @@ async def whatsapp_webhook(
             grounding=app.state.grounding,
             on_dishes_extracted=_save_dishes,
         )
-        logger.info("analyze scheduled user=%s remaining=%d", whatsapp_id, remaining)
+        logger.info(
+            "analyze scheduled user=%s remaining=%d new=%s",
+            whatsapp_id, remaining, is_new_user,
+        )
         return _twiml(t("analyzing", lang, remaining=remaining))
 
     # --- 情况 2：文本 ---
@@ -315,16 +339,16 @@ async def whatsapp_webhook(
 
         # 2c3. 点餐话术：'order 1,3' 或单个数字 '1'
         if text_lower.startswith(_ORDER_PREFIX) or text_lower.isdigit():
-            menu_names = _get_menu_context(app, whatsapp_id)
-            if not menu_names:
+            menu_dicts = _get_menu_context(app, whatsapp_id)
+            if not menu_dicts:
                 return _twiml(t("no_recent_menu", lang))
 
             order_text = f"order {text_lower}" if text_lower.isdigit() else text_lower
-            indices = _parse_order_indices(order_text, max_index=len(menu_names))
+            indices = _parse_order_indices(order_text, max_index=len(menu_dicts))
             if not indices:
-                return _twiml(t("order_invalid", lang, max_index=len(menu_names)))
+                return _twiml(t("order_invalid", lang, max_index=len(menu_dicts)))
 
-            selected = [menu_names[i] for i in indices]
+            selected_original_names = [menu_dicts[i]["original_name"] for i in indices]
             dest_lang = _infer_destination_lang(lang)
             background_tasks.add_task(
                 _safe_background_run,
@@ -333,21 +357,55 @@ async def whatsapp_webhook(
                 menu_service.generate_phrase_and_reply,
                 twilio=app.state.twilio,
                 whatsapp_id=whatsapp_id,
-                dish_names=selected,
+                dish_names=selected_original_names,
                 allergens=user_allergens,
                 destination_lang=dest_lang,
                 user_lang=lang,
             )
-            logger.info("phrase scheduled user=%s dishes=%d", whatsapp_id, len(selected))
-            return _twiml(t("generating_phrase", lang, count=len(selected)))
+            logger.info("phrase scheduled user=%s dishes=%d", whatsapp_id, len(selected_original_names))
+            return _twiml(t("generating_phrase", lang, count=len(selected_original_names)))
+
+        # 2c4. 菜品背景介绍：'tell N'（不计入每日额度）
+        if text_lower.startswith(_TELL_PREFIX):
+            m = _TELL_ARGS_RE.match(text_raw)
+            if not m:
+                return _twiml(t("tell_invalid", lang))
+            idx = int(m.group(1)) - 1
+            menu_dicts = _get_menu_context(app, whatsapp_id)
+            if not menu_dicts or idx < 0 or idx >= len(menu_dicts):
+                return _twiml(
+                    t("tell_no_menu_or_invalid", lang, max_index=len(menu_dicts))
+                )
+            dish = menu_dicts[idx]
+            background_tasks.add_task(
+                _safe_background_run,
+                app.state.twilio,
+                whatsapp_id,
+                menu_service.generate_dish_lore_and_reply,
+                twilio=app.state.twilio,
+                whatsapp_id=whatsapp_id,
+                dish=dish,
+                user_allergens=user_allergens,
+                user_lang=lang,
+            )
+            logger.info(
+                "tell scheduled user=%s seq=%d dish=%s",
+                whatsapp_id, idx + 1, dish["original_name"],
+            )
+            return _twiml(t("generating_lore", lang, dish=dish["translated_name"]))
 
         # 2d. Onboarding / 帮助
         update_user_profile(whatsapp_id)
-        is_new = profile is None
-        greeting = t("welcome_new", lang) if is_new else t("welcome_back", lang)
+        if is_new_user:
+            greeting = t("welcome_new", lang)
+            tips = t("photo_tips_full", lang)
+        else:
+            greeting = t("welcome_back", lang)
+            tips = t("photo_tips_short", lang)
         return _twiml(
             greeting
             + t("guide", lang, allergens=user_allergens, limit=settings.daily_limit)
+            + tips
             + t("help_hint", lang)
         )
 
