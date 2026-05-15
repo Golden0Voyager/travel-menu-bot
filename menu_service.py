@@ -7,23 +7,19 @@ from __future__ import annotations
 
 import asyncio
 import logging
-import re
 from collections.abc import Awaitable, Callable
 
 import aiohttp
 from twilio.rest import Client as TwilioClient
 
+import renderer
 from ai_engine import analyze_menu_with_allergens
 from config import settings
-from i18n import t
 from phrase_generator import generate_ordering_phrases
 
 logger = logging.getLogger(__name__)
 
 _DOWNLOAD_TIMEOUT = aiohttp.ClientTimeout(total=10, connect=5)
-_DISH_LINE_RE = re.compile(r"^(?:\d+\.|[-*])\s+(.+)$", re.MULTILINE)
-_DISH_NAME_SPLIT_RE = re.compile(r"[*✅⚠️·|：:]|  ")
-_MAX_EXTRACTED_DISHES = 20
 _TWILIO_MSG_LIMIT = 1500  # Twilio 严格 1600，留点余量
 
 FRIENDLY_FAILURE = "⚠️ 菜单解析失败，请稍后再试或换一张更清晰的照片～"
@@ -62,27 +58,6 @@ async def send_whatsapp(twilio: TwilioClient, to: str, body: str) -> None:
         await asyncio.sleep(0.5)
 
 
-def extract_dish_names(report: str) -> list[str]:
-    """从菜单分析报告里抽菜名行，用于后续 'order N' 关联。"""
-    candidates: list[str] = []
-    for m in _DISH_LINE_RE.finditer(report):
-        rest = m.group(1).strip()
-        rest = re.sub(r"^\*+|\*+$", "", rest).strip()
-        parts = _DISH_NAME_SPLIT_RE.split(rest, maxsplit=1)
-        name = parts[0].strip().strip("*_ ")
-        if 2 <= len(name) <= 60:
-            candidates.append(name)
-    seen: set[str] = set()
-    unique: list[str] = []
-    for c in candidates:
-        if c.lower() not in seen:
-            seen.add(c.lower())
-            unique.append(c)
-        if len(unique) >= _MAX_EXTRACTED_DISHES:
-            break
-    return unique
-
-
 async def download_twilio_media(http: aiohttp.ClientSession, url: str) -> bytes:
     """下载 Twilio 媒体文件（需要 BasicAuth）。"""
     auth = aiohttp.BasicAuth(settings.twilio_account_sid, settings.twilio_auth_token)
@@ -104,11 +79,12 @@ async def analyze_and_reply(
     home_currency: str,
     exchange_rate: float | None,
     grounding: str | None,
-    on_dishes_extracted: Callable[[str, list[str]], Awaitable[None]] | None = None,
-) -> str:
-    """核心流程：下载图片 → Gemini 推理 → 发回用户 → 抽菜名供后续点餐用。
+    on_dishes_extracted: Callable[[str, list[dict]], Awaitable[None]] | None = None,
+) -> None:
+    """核心流程：下载图片 → Gemini 推理（schema 化）→ renderer 渲染 → 发回用户 → 存 dict 上下文。
 
-    on_dishes_extracted 回调让调用方决定菜名怎么存（Redis / 内存 dict 都行）。
+    on_dishes_extracted 收 list[dict]，每个 dict 含 seq / original_number /
+    original_name / translated_name / safety，供后续 order N 与 tell N 使用。
     """
     logger.info(
         "analyze_and_reply start user=%s lang=%s currency=%s",
@@ -116,24 +92,40 @@ async def analyze_and_reply(
     )
 
     image_bytes = await download_twilio_media(http, media_url)
-    report = await analyze_menu_with_allergens(
+    result = await analyze_menu_with_allergens(
         image_bytes, allergens, target_lang, home_currency, exchange_rate, grounding,
     )
-    report = report + t("disclaimer", target_lang)
 
-    await send_whatsapp(twilio, whatsapp_id, report)
+    # 错误路径：ai_engine 返回 str（friendly message），直接转发
+    if isinstance(result, str):
+        await send_whatsapp(twilio, whatsapp_id, result)
+        logger.info("analyze_and_reply forwarded engine error user=%s", whatsapp_id)
+        return
+
+    # 成功路径：result 是 MenuReport，渲染为 WhatsApp 文本
+    text = renderer.render_menu_report(result, target_lang)
+    await send_whatsapp(twilio, whatsapp_id, text)
 
     if on_dishes_extracted:
-        dish_names = extract_dish_names(report)
-        if dish_names:
-            try:
-                await on_dishes_extracted(whatsapp_id, dish_names)
-                logger.info("menu context saved user=%s dishes=%d", whatsapp_id, len(dish_names))
-            except Exception:
-                logger.exception("save menu context failed user=%s", whatsapp_id)
+        dishes_for_context = [
+            {
+                "seq": d.seq,
+                "original_number": d.original_number,
+                "original_name": d.original_name,
+                "translated_name": d.translated_name,
+                "safety": d.safety.value,
+            }
+            for d in result.dishes
+        ]
+        try:
+            await on_dishes_extracted(whatsapp_id, dishes_for_context)
+            logger.info(
+                "menu context saved user=%s dishes=%d", whatsapp_id, len(dishes_for_context),
+            )
+        except Exception:
+            logger.exception("save menu context failed user=%s", whatsapp_id)
 
-    logger.info("analyze_and_reply done user=%s bytes=%d", whatsapp_id, len(report))
-    return report
+    logger.info("analyze_and_reply done user=%s bytes=%d", whatsapp_id, len(text))
 
 
 async def generate_phrase_and_reply(
@@ -154,6 +146,30 @@ async def generate_phrase_and_reply(
     )
     await send_whatsapp(twilio, whatsapp_id, report)
     logger.info("generate_phrase_and_reply done user=%s", whatsapp_id)
+
+
+async def generate_dish_lore_and_reply(
+    twilio: TwilioClient,
+    whatsapp_id: str,
+    dish: dict,
+    user_allergens: str,
+    user_lang: str,
+) -> None:
+    """tell N 命令的处理：调 dish_lore 生成菜品背景介绍并回发。"""
+    from dish_lore import generate_dish_lore
+
+    logger.info(
+        "generate_dish_lore_and_reply start user=%s dish=%s lang=%s",
+        whatsapp_id, dish.get("original_name"), user_lang,
+    )
+    report = await generate_dish_lore(
+        original_name=dish["original_name"],
+        translated_name=dish["translated_name"],
+        user_lang=user_lang,
+        allergens=user_allergens,
+    )
+    await send_whatsapp(twilio, whatsapp_id, report)
+    logger.info("generate_dish_lore_and_reply done user=%s", whatsapp_id)
 
 
 async def notify_failure(twilio: TwilioClient, whatsapp_id: str) -> None:
