@@ -128,9 +128,9 @@ def _build_system_prompt(
     price_instruction = ""
     if home_currency and exchange_rate:
         price_instruction = (
-            f"\n6. If prices are visible in the menu, append a conversion to {home_currency} "
-            f"using rate: 1 IDR = {exchange_rate:.6f} {home_currency}. "
-            f"Format: original price (≈ converted_amount {home_currency})."
+            f"\nFor price_converted: convert any visible price to {home_currency} "
+            f"using rate 1 IDR = {exchange_rate:.6f} {home_currency}. "
+            f"Format as e.g. '23 {home_currency}'."
         )
 
     grounding_block = ""
@@ -139,7 +139,7 @@ def _build_system_prompt(
             "\n\n=== VERIFIED RECIPE DATABASE (authoritative — use these facts) ===\n"
             f"{grounding_context}\n"
             "=== END DATABASE ===\n"
-            "When a dish in the menu matches one in the database above, TRUST the database "
+            "When a dish on the menu matches one in the database above, TRUST the database "
             "ingredients and allergen labels over your general knowledge.\n"
         )
 
@@ -147,23 +147,41 @@ def _build_system_prompt(
         "Role: You are a world-class Michelin Chef and Clinical Dietitian specializing "
         "in international travel food safety, especially Southeast Asian cuisine.\n"
         f"{grounding_block}\n"
-        "Task:\n"
-        "1. OCR & Transcribe every dish name and description in the menu image.\n"
-        f"2. Translate all identified content into language code: {target_lang}.\n"
-        "3. Infer hidden ingredients from culinary knowledge (e.g., shrimp paste in Thai curry, "
-        "hidden dairy, fish sauce, nut oils).\n"
-        f"4. Cross-check inferred ingredients against the user's allergen list: [{allergens}].\n"
-        "5. For each dish, explicitly mark it '✅ Safe' or '⚠️ UNSAFE' plus the offending ingredient."
+        "Task: Analyze the menu image and return a JSON object conforming to MenuReport schema.\n\n"
+        "Per-dish field guidance:\n"
+        "- seq: sequential 1, 2, 3... in the order they appear on the menu\n"
+        "- original_number: if the menu has a printed number/code for this dish "
+        "(e.g. '5', 'A12', 'B-3'), include the number. Omit entirely if not numbered.\n"
+        "- original_name: ALWAYS preserve the dish name in its original language. "
+        "Do NOT translate this field.\n"
+        f"- translated_name: translate the dish name into language code: {target_lang}.\n"
+        f"- safety: classify against user's allergens [{allergens}]:\n"
+        "    * 'safe' = no conflict\n"
+        "    * 'caution' = MAY contain a hidden allergen (e.g. shrimp paste in Thai curry, "
+        "hidden dairy, fish sauce, nut oils — not visible but typical for this cuisine)\n"
+        "    * 'unsafe' = CONFIRMED contains a listed allergen\n"
+        "- safety_reason: required when caution/unsafe. One short phrase like '含花生酱' "
+        f"in {target_lang}. Empty/null when safe.\n"
+        "- attributes: zero or more of Vegan / Vegetarian / Halal / Kosher / GF / DF / NF. "
+        "Only include when clearly applicable from the dish composition.\n"
+        "- allergen_emojis: concatenated emojis for triggered allergen categories. "
+        "Use 🥜 (nuts), 🦐 (shellfish), 🥛 (dairy), 🌾 (gluten), 🐟 (fish), 🥚 (egg), 🦀 (crustacean). "
+        "Repeat for emphasis (🥜🥜 = strong nut content).\n"
+        "- spice_level: 0 (none) / 1 (mild) / 2 (medium) / 3 (hot). Inferred from "
+        "cuisine norms even if menu doesn't say.\n"
+        "- price_original: as-is from menu when visible, e.g. '50K IDR'.\n"
         f"{price_instruction}\n"
-        "7. At the END, add a *🏆 TOP 3 推荐 / TOP 3 Recommended* section listing the 3 dishes "
-        "that best balance: (a) safe for the user's allergens, (b) tourist-friendly flavor, "
-        "(c) reasonable price. For each, give 1 line: name | ✅/⚠️ safety | why recommend.\n\n"
-        "WhatsApp Formatting Rules:\n"
-        "- Use *bold text* for titles and warnings (e.g., *⚠️ ALLERGY WARNING*).\n"
-        "- Use _italic_ for cultural background or short descriptions.\n"
-        "- DO NOT use markdown headers (# or ##).\n"
-        "- Put a top-level risk summary at the very beginning.\n"
-        "- Keep total length under 1500 characters. If the menu is too large, only analyze the top 10 dishes."
+        "- is_top_pick: true for the 3 dishes you would include in TOP 3 recommendations "
+        "(safest + most tourist-friendly + reasonable price). Exactly 3 dishes should "
+        "have is_top_pick=true.\n\n"
+        "top3_reasons: list exactly 3 entries, each referencing one of the top_pick dishes "
+        f"by seq, with a single-line reason in {target_lang}.\n\n"
+        "risk_summary: one short sentence in target language summarizing total risk "
+        f"(e.g. '今日检测到 2 道含花生、1 道含虾的菜品'). Use target_lang={target_lang}.\n\n"
+        "cultural_note: optional one-line cultural framing of the entire menu in target language. "
+        "Leave null when nothing notable.\n\n"
+        "If the menu is too large, only analyze the top 10 dishes (cover the most prominent / "
+        "most likely ordered)."
     )
 
 
@@ -174,11 +192,10 @@ async def analyze_menu_with_allergens(
     home_currency: str | None = None,
     exchange_rate: float | None = None,
     grounding_context: str | None = None,
-) -> str:
-    """分析菜单图片并返回 WhatsApp 友好的结构化报告。
+) -> MenuReport | str:
+    """分析菜单图片，返回结构化 MenuReport 对象。
 
-    单次 one-pass 推理。失败时返回面向用户的友好提示（不抛异常），
-    让调用方直接转发给用户。
+    失败路径返回 str（面向用户的友好提示），调用方据 isinstance 区分。
     """
     try:
         compressed = _compress_image(image_bytes)
@@ -197,6 +214,8 @@ async def analyze_menu_with_allergens(
                 system_instruction=_build_system_prompt(
                     allergens, target_lang, home_currency, exchange_rate, grounding_context,
                 ),
+                response_mime_type="application/json",
+                response_schema=MenuReport,
                 temperature=0.3,
             ),
         )
@@ -218,7 +237,12 @@ async def analyze_menu_with_allergens(
     if not text:
         logger.warning("gemini returned empty text, candidates=%s", response.candidates)
         return "⚠️ AI 未能识别菜单内容，请换一张更清晰的照片。"
-    return text
+
+    try:
+        return MenuReport.model_validate_json(text)
+    except Exception:
+        logger.exception("gemini returned malformed json: %s", text[:500])
+        return "⚠️ AI 输出格式异常，请稍后重试。"
 
 
 if __name__ == "__main__":
@@ -236,4 +260,8 @@ if __name__ == "__main__":
     allergens = sys.argv[2] if len(sys.argv) > 2 else "peanut, shrimp"
     with open(path, "rb") as f:
         img = f.read()
-    print(asyncio.run(analyze_menu_with_allergens(img, allergens)))
+    result = asyncio.run(analyze_menu_with_allergens(img, allergens))
+    if isinstance(result, str):
+        print(result)
+    else:
+        print(result.model_dump_json(indent=2))
