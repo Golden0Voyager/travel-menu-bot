@@ -550,8 +550,15 @@ def test_order_with_menu_context_enqueues_phrase(client):
     user = "whatsapp:+8613800000073"
     update_user_profile(user, allergen_list="peanut", ui_language="en")
 
-    # 直接往内存 dict 里塞菜单上下文（替代 Redis）
-    c.app.state.menu_context[user] = (time.time(), ["Nasi Goreng", "Rendang", "Sate Ayam"])
+    # menu_context 升级为 list[dict]，order N 引用列表序号，后端从 dict 拿 original_name
+    c.app.state.menu_context[user] = (time.time(), [
+        {"seq": 1, "original_number": "5", "original_name": "Nasi Goreng",
+         "translated_name": "Fried Rice", "safety": "safe"},
+        {"seq": 2, "original_number": None, "original_name": "Rendang",
+         "translated_name": "Beef Rendang", "safety": "caution"},
+        {"seq": 3, "original_number": "7", "original_name": "Sate Ayam",
+         "translated_name": "Chicken Satay", "safety": "safe"},
+    ])
 
     r = c.post("/webhook", data={"From": user, "Body": "order 1,3", "NumMedia": "0"})
     text = _decoded(r)
@@ -566,7 +573,12 @@ def test_order_with_menu_context_enqueues_phrase(client):
 def test_order_invalid_index(client):
     c, _ = client
     user = "whatsapp:+8613800000074"
-    c.app.state.menu_context[user] = (time.time(), ["Dish A", "Dish B"])
+    c.app.state.menu_context[user] = (time.time(), [
+        {"seq": 1, "original_number": None, "original_name": "Dish A",
+         "translated_name": "甲", "safety": "safe"},
+        {"seq": 2, "original_number": None, "original_name": "Dish B",
+         "translated_name": "乙", "safety": "safe"},
+    ])
 
     r = c.post("/webhook", data={"From": user, "Body": "order 99", "NumMedia": "0"})
     text = _decoded(r)
@@ -577,30 +589,18 @@ def test_order_single_digit(client):
     """'1' 单个数字应等价于 'order 1'。"""
     c, (_, fake_phrase) = client
     user = "whatsapp:+8613800000075"
-    c.app.state.menu_context[user] = (time.time(), ["Dish X", "Dish Y"])
+    c.app.state.menu_context[user] = (time.time(), [
+        {"seq": 1, "original_number": None, "original_name": "Dish X",
+         "translated_name": "X", "safety": "safe"},
+        {"seq": 2, "original_number": None, "original_name": "Dish Y",
+         "translated_name": "Y", "safety": "safe"},
+    ])
 
     r = c.post("/webhook", data={"From": user, "Body": "2", "NumMedia": "0"})
     assert r.status_code == 200
     fake_phrase.assert_awaited_once()
     kwargs = fake_phrase.await_args.kwargs
     assert kwargs["dish_names"] == ["Dish Y"]
-
-
-def test_worker_dish_extraction():
-    """extract_dish_names 能从分析报告里抽出菜名。"""
-    from menu_service import extract_dish_names
-    report = """*风险总结*: ⚠️ 1 道菜含花生
-
-1. *Nasi Goreng* ✅ 安全 · 国菜
-2. *Rendang* ⚠️ 可能含花生
-3. *Sate Ayam* · ⚠️ 含花生酱
-
-🏆 TOP 3 推荐
-"""
-    names = extract_dish_names(report)
-    assert "Nasi Goreng" in names
-    assert "Rendang" in names
-    assert "Sate Ayam" in names
 
 
 def test_disclaimer_template():
@@ -873,6 +873,390 @@ def test_renderer_warns_on_unknown_top3_seq(caplog):
     # 日志中应有 warning 提到 seq=99
     assert any("99" in rec.message and "seq" in rec.message.lower() for rec in caplog.records), \
         f"no warning logged, records={[r.message for r in caplog.records]}"
+
+
+# ========== ai_engine response_schema 集成 ==========
+
+@pytest.mark.asyncio
+async def test_analyze_menu_returns_menu_report_on_valid_json(monkeypatch):
+    """Gemini 返回符合 schema 的 JSON 时，函数返回 MenuReport 对象（不是 str）。"""
+    import ai_engine
+    valid_json = """
+    {
+      "risk_summary": "2 dishes contain peanuts.",
+      "dishes": [
+        {
+          "seq": 1,
+          "original_number": "5",
+          "original_name": "Gado-Gado",
+          "translated_name": "印尼蔬菜沙拉",
+          "safety": "safe",
+          "attributes": ["Vegan", "GF"],
+          "allergen_emojis": "🥜",
+          "is_top_pick": true
+        }
+      ],
+      "top3_reasons": [{"seq": 1, "reason": "经典素食"}]
+    }
+    """
+
+    fake_response = MagicMock()
+    fake_response.text = valid_json
+    fake_response.candidates = []
+
+    async def fake_generate(*_args, **_kwargs):
+        return fake_response
+
+    monkeypatch.setattr(ai_engine._client.aio.models, "generate_content", fake_generate)
+    monkeypatch.setattr(ai_engine, "_compress_image", lambda b: b)
+
+    result = await ai_engine.analyze_menu_with_allergens(
+        image_bytes=b"fakeimg",
+        allergens="peanut",
+        target_lang="zh",
+    )
+    assert isinstance(result, ai_engine.MenuReport)
+    assert result.dishes[0].original_name == "Gado-Gado"
+    assert result.dishes[0].safety == ai_engine.DishSafety.SAFE
+
+
+@pytest.mark.asyncio
+async def test_analyze_menu_returns_friendly_string_on_api_error(monkeypatch):
+    """Gemini 抛 APIError (429) 时，返回面向用户的 str 提示而非异常。"""
+    import ai_engine
+    from google.genai import errors as genai_errors
+
+    async def fake_generate(*_args, **_kwargs):
+        raise genai_errors.APIError(429, {"error": {"message": "rate limit"}})
+
+    monkeypatch.setattr(ai_engine._client.aio.models, "generate_content", fake_generate)
+    monkeypatch.setattr(ai_engine, "_compress_image", lambda b: b)
+
+    result = await ai_engine.analyze_menu_with_allergens(
+        image_bytes=b"x", allergens="", target_lang="en",
+    )
+    assert isinstance(result, str)
+    assert "繁忙" in result or "busy" in result.lower() or "1 分钟" in result
+
+
+@pytest.mark.asyncio
+async def test_analyze_menu_returns_friendly_string_on_malformed_json(monkeypatch):
+    """Gemini 返回的 JSON 不符合 schema 时，返回 friendly str（不抛异常）。"""
+    import ai_engine
+
+    fake_response = MagicMock()
+    fake_response.text = "{not valid json at all}"
+    fake_response.candidates = []
+
+    async def fake_generate(*_args, **_kwargs):
+        return fake_response
+
+    monkeypatch.setattr(ai_engine._client.aio.models, "generate_content", fake_generate)
+    monkeypatch.setattr(ai_engine, "_compress_image", lambda b: b)
+
+    result = await ai_engine.analyze_menu_with_allergens(
+        image_bytes=b"x", allergens="", target_lang="zh",
+    )
+    assert isinstance(result, str)
+    assert "⚠️" in result
+
+
+# ========== Task 5: menu_service schema + dict 升级 ==========
+
+@pytest.mark.asyncio
+async def test_analyze_and_reply_uses_renderer_and_stores_dict_context(monkeypatch):
+    """analyze_and_reply 收到 MenuReport 后：调 renderer 渲染，on_dishes_extracted 收 list[dict]。"""
+    import menu_service
+    from ai_engine import Dish, DishSafety, MenuReport
+
+    fake_report = MenuReport(
+        risk_summary="all good",
+        dishes=[
+            Dish(seq=1, original_number="5", original_name="Nasi Goreng",
+                 translated_name="印尼炒饭", safety=DishSafety.SAFE),
+            Dish(seq=2, original_name="Rendang", translated_name="仁当牛肉",
+                 safety=DishSafety.CAUTION, safety_reason="可能含椰浆"),
+        ],
+    )
+
+    async def fake_analyze(*_args, **_kwargs):
+        return fake_report
+
+    async def fake_download(*_args, **_kwargs):
+        return b"img"
+
+    sent_messages: list[str] = []
+
+    async def fake_send(twilio, to, body):
+        sent_messages.append(body)
+
+    monkeypatch.setattr(menu_service, "analyze_menu_with_allergens", fake_analyze)
+    monkeypatch.setattr(menu_service, "download_twilio_media", fake_download)
+    monkeypatch.setattr(menu_service, "send_whatsapp", fake_send)
+
+    captured_dishes: list[dict] = []
+
+    async def capture_dishes(wid, dishes):
+        captured_dishes.extend(dishes)
+
+    await menu_service.analyze_and_reply(
+        http=MagicMock(),
+        twilio=MagicMock(),
+        whatsapp_id="whatsapp:+123",
+        media_url="http://example/img.jpg",
+        allergens="peanut",
+        target_lang="zh",
+        home_currency="CNY",
+        exchange_rate=0.0005,
+        grounding=None,
+        on_dishes_extracted=capture_dishes,
+    )
+
+    assert len(sent_messages) == 1
+    assert "*Nasi Goreng*" in sent_messages[0]
+    assert "#5" in sent_messages[0]
+
+    assert len(captured_dishes) == 2
+    assert captured_dishes[0]["original_name"] == "Nasi Goreng"
+    assert captured_dishes[0]["original_number"] == "5"
+    assert captured_dishes[0]["translated_name"] == "印尼炒饭"
+    assert captured_dishes[0]["safety"] == "safe"
+    assert captured_dishes[1]["original_number"] is None
+    assert captured_dishes[1]["safety"] == "caution"
+
+
+@pytest.mark.asyncio
+async def test_analyze_and_reply_forwards_friendly_string_on_engine_error(monkeypatch):
+    """ai_engine 返回 str（错误路径）时，menu_service 直接发给用户，不调 renderer。"""
+    import menu_service
+
+    async def fake_analyze(*_args, **_kwargs):
+        return "⚠️ AI 服务繁忙"
+
+    async def fake_download(*_args, **_kwargs):
+        return b"img"
+
+    sent: list[str] = []
+
+    async def fake_send(twilio, to, body):
+        sent.append(body)
+
+    monkeypatch.setattr(menu_service, "analyze_menu_with_allergens", fake_analyze)
+    monkeypatch.setattr(menu_service, "download_twilio_media", fake_download)
+    monkeypatch.setattr(menu_service, "send_whatsapp", fake_send)
+
+    await menu_service.analyze_and_reply(
+        http=MagicMock(), twilio=MagicMock(), whatsapp_id="whatsapp:+x",
+        media_url="http://x", allergens="", target_lang="zh",
+        home_currency="USD", exchange_rate=None, grounding=None,
+    )
+    assert sent == ["⚠️ AI 服务繁忙"]
+
+
+def test_extract_dish_names_removed():
+    """extract_dish_names 函数已被移除（schema 后不再需要正则）。"""
+    import menu_service
+    assert not hasattr(menu_service, "extract_dish_names")
+
+
+# ========== Task 7: onboarding 新老用户分支 ==========
+
+def test_new_user_first_text_includes_photo_tips_full(client):
+    """新用户首次发文本，响应应包含详细 6 条拍摄 tips 的关键标记。"""
+    c, _ = client
+    r = c.post("/webhook", data={
+        "From": "whatsapp:+8613800000200",
+        "Body": "hi",
+        "NumMedia": "0",
+    })
+    text = _decoded(r)
+    assert "整页" in text or "full page" in text.lower(), text
+
+
+def test_returning_user_text_includes_photo_tips_short(client):
+    """老用户文本 onboarding 应含简短 tips，不含详细 6 条。"""
+    c, _ = client
+    user = "whatsapp:+8613800000201"
+    update_user_profile(user, ui_language="zh")
+    r = c.post("/webhook", data={"From": user, "Body": "hi", "NumMedia": "0"})
+    text = _decoded(r)
+    assert "拍照小贴士" in text or "Photo tip" in text
+    assert "覆膜" not in text  # photo_tips_full 中"覆膜菜单"的关键词
+
+
+def test_new_user_first_image_schedules_onboarding_before_analysis(client, monkeypatch):
+    """新用户首次发图：BackgroundTasks 中先发 welcome+tips，再调 analyze_and_reply。"""
+    c, (fake_analyze, _) = client
+
+    call_order: list[str] = []
+
+    async def fake_send_whatsapp(twilio, to, body):
+        if "整页" in body or "full page" in body.lower():
+            call_order.append("onboarding")
+        else:
+            call_order.append(f"send:{body[:30]}")
+
+    monkeypatch.setattr(menu_svc_mod, "send_whatsapp", fake_send_whatsapp)
+
+    async def fake_analyze_tracking(*_a, **_kw):
+        call_order.append("analyze")
+        return None
+    monkeypatch.setattr(menu_svc_mod, "analyze_and_reply", fake_analyze_tracking)
+
+    r = c.post("/webhook", data={
+        "From": "whatsapp:+8613800000202",
+        "NumMedia": "1",
+        "MediaUrl0": "http://twilio/img.jpg",
+    })
+    assert r.status_code == 200
+
+    assert "onboarding" in call_order, call_order
+    assert "analyze" in call_order, call_order
+    assert call_order.index("onboarding") < call_order.index("analyze")
+
+
+def test_returning_user_image_does_not_send_onboarding(client, monkeypatch):
+    """老用户发图：BackgroundTasks 只调 analyze_and_reply，不发 onboarding。"""
+    c, _ = client
+    user = "whatsapp:+8613800000203"
+    update_user_profile(user, ui_language="zh")
+
+    sent_bodies: list[str] = []
+
+    async def fake_send_whatsapp(twilio, to, body):
+        sent_bodies.append(body)
+
+    monkeypatch.setattr(menu_svc_mod, "send_whatsapp", fake_send_whatsapp)
+
+    r = c.post("/webhook", data={
+        "From": user, "NumMedia": "1", "MediaUrl0": "http://twilio/img.jpg",
+    })
+    assert r.status_code == 200
+    assert not any("整页" in b or "full page" in b.lower() for b in sent_bodies)
+
+
+# ========== Task 8: tell N 命令 ==========
+
+def _seed_menu_context_for_tell(c, user):
+    """供 tell N 测试用的最小 menu_context fixture。"""
+    c.app.state.menu_context[user] = (time.time(), [
+        {"seq": 1, "original_number": "5", "original_name": "Nasi Goreng",
+         "translated_name": "印尼炒饭", "safety": "safe"},
+        {"seq": 2, "original_number": None, "original_name": "Sate Babi",
+         "translated_name": "猪肉沙嗲", "safety": "unsafe"},
+    ])
+
+
+def test_tell_invalid_format_returns_help(client):
+    """'tell abc' 等无法解析 → tell_invalid 文案。"""
+    c, _ = client
+    user = "whatsapp:+8613800000300"
+    update_user_profile(user, ui_language="zh")
+    _seed_menu_context_for_tell(c, user)
+
+    r = c.post("/webhook", data={"From": user, "Body": "tell abc", "NumMedia": "0"})
+    text = _decoded(r)
+    assert r.status_code == 200
+    assert "格式错误" in text or "Invalid format" in text
+
+
+def test_tell_with_no_menu_returns_no_recent(client):
+    """无 menu_context 时 'tell 1' → tell_no_menu_or_invalid 文案。"""
+    c, _ = client
+    user = "whatsapp:+8613800000301"
+    update_user_profile(user, ui_language="zh")
+    r = c.post("/webhook", data={"From": user, "Body": "tell 1", "NumMedia": "0"})
+    text = _decoded(r)
+    assert "请先发菜单照片" in text or "menu photo first" in text.lower()
+
+
+def test_tell_out_of_range_returns_no_recent(client):
+    """'tell 99' 越界 → tell_no_menu_or_invalid。"""
+    c, _ = client
+    user = "whatsapp:+8613800000302"
+    update_user_profile(user, ui_language="zh")
+    _seed_menu_context_for_tell(c, user)
+
+    r = c.post("/webhook", data={"From": user, "Body": "tell 99", "NumMedia": "0"})
+    text = _decoded(r)
+    assert "1-2" in text or "(1-2)" in text
+
+
+def test_tell_valid_schedules_dish_lore(client, monkeypatch):
+    """'tell 1' 触发 menu_service.generate_dish_lore_and_reply。"""
+    c, _ = client
+    user = "whatsapp:+8613800000303"
+    update_user_profile(user, ui_language="zh")
+    _seed_menu_context_for_tell(c, user)
+
+    fake_lore = AsyncMock(return_value=None)
+    monkeypatch.setattr(menu_svc_mod, "generate_dish_lore_and_reply", fake_lore)
+
+    r = c.post("/webhook", data={"From": user, "Body": "tell 1", "NumMedia": "0"})
+    text = _decoded(r)
+    assert r.status_code == 200
+    assert "印尼炒饭" in text
+
+    fake_lore.assert_awaited_once()
+    kwargs = fake_lore.await_args.kwargs
+    assert kwargs["whatsapp_id"] == user
+    assert kwargs["dish"]["original_name"] == "Nasi Goreng"
+    assert kwargs["user_lang"] == "zh"
+
+
+def test_tell_does_not_consume_daily_quota(client, monkeypatch):
+    """额度为 0 时 'tell N' 仍能正常工作（不调 check_and_reserve_usage）。"""
+    c, _ = client
+    user = "whatsapp:+8613800000304"
+    update_user_profile(user, ui_language="zh")
+    _seed_menu_context_for_tell(c, user)
+
+    for _ in range(settings.daily_limit + 5):
+        check_and_reserve_usage(user, settings.daily_limit)
+
+    fake_lore = AsyncMock(return_value=None)
+    monkeypatch.setattr(menu_svc_mod, "generate_dish_lore_and_reply", fake_lore)
+
+    r = c.post("/webhook", data={"From": user, "Body": "tell 1", "NumMedia": "0"})
+    assert r.status_code == 200
+    fake_lore.assert_awaited_once()
+
+
+@pytest.mark.asyncio
+async def test_dish_lore_returns_string_on_success(monkeypatch):
+    """dish_lore.generate_dish_lore 成功时返回纯字符串。"""
+    import dish_lore
+
+    fake_response = MagicMock()
+    fake_response.text = "🍳 *食材与烹饪* ... 📜 *历史起源* ... 💡 *旅客小贴士* ..."
+
+    async def fake_generate(*_a, **_kw):
+        return fake_response
+
+    monkeypatch.setattr(dish_lore._client.aio.models, "generate_content", fake_generate)
+
+    result = await dish_lore.generate_dish_lore(
+        original_name="Nasi Goreng",
+        translated_name="印尼炒饭",
+        user_lang="zh",
+        allergens="peanut",
+    )
+    assert isinstance(result, str)
+    assert "食材" in result or "🍳" in result
+
+
+@pytest.mark.asyncio
+async def test_dish_lore_returns_friendly_on_api_error(monkeypatch):
+    """Gemini API 异常时返回友好提示，不抛。"""
+    import dish_lore
+    from google.genai import errors as genai_errors
+
+    async def fake_generate(*_a, **_kw):
+        raise genai_errors.APIError(429, {"error": {"message": "rate"}})
+
+    monkeypatch.setattr(dish_lore._client.aio.models, "generate_content", fake_generate)
+    result = await dish_lore.generate_dish_lore("X", "X", "zh", "")
+    assert "⚠️" in result
 
 
 if __name__ == "__main__":
