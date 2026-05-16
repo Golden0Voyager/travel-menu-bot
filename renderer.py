@@ -39,7 +39,9 @@ def render_menu_report(report: MenuReport, lang: str) -> str:
         if price_line:
             lines.append(price_line)
 
-    if report.top3_reasons:
+    # 推荐区块：仅当菜品多于 1 道 + 模型确实返回了推荐时才展示。
+    # 单菜菜单推荐"唯一一道菜"对用户毫无信息量，硬挡。
+    if report.top3_reasons and len(report.dishes) > 1:
         lines.append("")
         lines.append(f"*🏆 {t('top3_label', lang)}*")
         dish_by_seq = {d.seq: d for d in report.dishes}
