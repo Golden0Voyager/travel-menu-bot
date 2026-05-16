@@ -884,6 +884,34 @@ def test_renderer_no_triple_consecutive_newlines():
     assert "\n\n\n" not in text, f"found triple newline:\n{text!r}"
 
 
+def test_renderer_skips_top3_block_for_single_dish_menu():
+    """单道菜的菜单不应展示 TOP 3 推荐区块（推荐唯一选项无意义）。"""
+    from ai_engine import Dish, DishSafety, MenuReport, TopPickReason
+    from renderer import render_menu_report
+
+    # 即使 LLM 不听话仍返回了 top3_reasons，renderer 也必须挡住
+    report = MenuReport(
+        risk_summary="仅一道菜",
+        dishes=[
+            Dish(seq=1, original_name="Solo Dish", translated_name="独菜",
+                 safety=DishSafety.SAFE, is_top_pick=True),
+        ],
+        top3_reasons=[TopPickReason(seq=1, reason="唯一选择")],
+    )
+    text = render_menu_report(report, "zh")
+    assert "TOP 3" not in text, f"single-dish menu should not show TOP 3 block:\n{text}"
+    assert "🏆" not in text
+    assert "唯一选择" not in text
+
+
+def test_renderer_shows_top3_block_for_multi_dish_menu():
+    """≥2 道菜且有推荐时，TOP 3 区块正常展示（既有 3 道菜样本走这条）。"""
+    from renderer import render_menu_report
+    text = render_menu_report(_sample_menu_report(), "zh")
+    assert "TOP 3" in text
+    assert "🏆" in text
+
+
 def test_renderer_warns_on_unknown_top3_seq(caplog):
     """top3_reasons 引用不存在的 seq 时，应产生 warning 日志而非静默丢弃。"""
     import logging
@@ -894,6 +922,7 @@ def test_renderer_warns_on_unknown_top3_seq(caplog):
         risk_summary="test",
         dishes=[
             Dish(seq=1, original_name="A", translated_name="甲", safety=DishSafety.SAFE),
+            Dish(seq=2, original_name="B", translated_name="乙", safety=DishSafety.SAFE),
         ],
         top3_reasons=[
             TopPickReason(seq=99, reason="不存在的菜"),  # hallucinated seq
