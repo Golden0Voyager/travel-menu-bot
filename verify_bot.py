@@ -622,6 +622,9 @@ _NEW_I18N_KEYS = [
     "dish_list_legend",
     "risk_summary_label",
     "top3_label",
+    "dish_report_label",
+    "bill_report_label",
+    "unknown_image_hint",
 ]
 
 _SUPPORTED_LANGS = [
@@ -737,6 +740,143 @@ def test_allergen_enum_values():
     assert Allergen.SHELLFISH.value == "Shellfish"
     assert Allergen.MOLLUSK.value == "Mollusk"
     assert Allergen.SESAME.value == "Sesame"
+
+
+# ========== 全程陪餐：DishReport / BillReport / VisualReport schema ==========
+
+def test_image_type_enum_values():
+    """ImageType 枚举字符串值是判别 union 的 discriminator key。"""
+    from ai_engine import ImageType
+    assert ImageType.MENU.value == "menu"
+    assert ImageType.DISH.value == "dish"
+    assert ImageType.BILL.value == "bill"
+    assert ImageType.UNKNOWN.value == "unknown"
+
+
+def test_dish_report_minimum_fields():
+    """DishReport 最小字段：overall_assessment 必填，其余有默认值。"""
+    from ai_engine import DishReport
+    d = DishReport(overall_assessment="Looks like a classic Nasi Goreng.")
+    assert d.original_name is None
+    assert d.translated_name is None
+    assert d.looks_authentic is True  # 默认乐观判断
+    assert d.visible_ingredients == []
+    assert d.allergen_risks == []
+    assert d.portion_note is None
+    assert d.hygiene_caution is None
+
+
+def test_dish_report_with_allergen_risks():
+    """DishReport 的 allergen_risks 是 list[Allergen]，复用国际通用枚举。"""
+    from ai_engine import Allergen, DishReport
+    d = DishReport(
+        original_name="Sate",
+        translated_name="沙嗲",
+        looks_authentic=True,
+        visible_ingredients=["chicken skewer", "peanut sauce"],
+        allergen_risks=[Allergen.PEANUT],
+        overall_assessment="经典印尼沙嗲，含明显花生酱。",
+    )
+    assert d.allergen_risks == [Allergen.PEANUT]
+    assert "peanut sauce" in d.visible_ingredients
+
+
+def test_bill_item_schema():
+    """BillItem 是账单明细：名称可选（账单字迹模糊时），价格必填。"""
+    from ai_engine import BillItem
+    item = BillItem(name="Nasi Goreng", price="50K IDR")
+    assert item.name == "Nasi Goreng"
+    assert item.price == "50K IDR"
+    # 名称模糊时允许 None
+    blank = BillItem(price="30K IDR")
+    assert blank.name is None
+
+
+def test_bill_report_minimum_fields():
+    """BillReport 最小字段：total + tipping_advice 必填。"""
+    from ai_engine import BillReport
+    b = BillReport(total="150K IDR", tipping_advice="印尼无强制小费习俗。")
+    assert b.items == []
+    assert b.subtotal is None
+    assert b.service_charge is None
+    assert b.tax is None
+    assert b.total_converted is None
+    assert b.anomaly_warnings == []
+
+
+def test_bill_report_with_full_fields():
+    from ai_engine import BillItem, BillReport
+    b = BillReport(
+        items=[
+            BillItem(name="Nasi Goreng", price="50K IDR"),
+            BillItem(name="Es Teh", price="15K IDR"),
+        ],
+        subtotal="65K IDR",
+        service_charge="6.5K IDR (10%)",
+        tax="7.15K IDR (11%)",
+        total="78.65K IDR",
+        total_converted="38 CNY",
+        tipping_advice="账单已含 10% 服务费，无需另付小费。",
+        anomaly_warnings=["Es Teh 比菜单贵 5K"],
+    )
+    assert b.total == "78.65K IDR"
+    assert len(b.items) == 2
+    assert b.anomaly_warnings == ["Es Teh 比菜单贵 5K"]
+
+
+def test_visual_report_routes_menu():
+    """image_type=menu 时，menu_report 必填，其余子报告为 None。"""
+    from ai_engine import Dish, DishSafety, ImageType, MenuReport, VisualReport
+    v = VisualReport(
+        image_type=ImageType.MENU,
+        menu_report=MenuReport(
+            risk_summary="ok",
+            dishes=[Dish(seq=1, original_name="A", translated_name="甲",
+                         safety=DishSafety.SAFE)],
+        ),
+    )
+    assert v.image_type == ImageType.MENU
+    assert v.menu_report is not None
+    assert v.dish_report is None
+    assert v.bill_report is None
+
+
+def test_visual_report_routes_dish():
+    from ai_engine import DishReport, ImageType, VisualReport
+    v = VisualReport(
+        image_type=ImageType.DISH,
+        dish_report=DishReport(overall_assessment="经典印尼炒饭。"),
+    )
+    assert v.image_type == ImageType.DISH
+    assert v.dish_report is not None
+    assert v.menu_report is None
+    assert v.bill_report is None
+
+
+def test_visual_report_routes_bill():
+    from ai_engine import BillReport, ImageType, VisualReport
+    v = VisualReport(
+        image_type=ImageType.BILL,
+        bill_report=BillReport(total="100K IDR", tipping_advice="N/A"),
+    )
+    assert v.image_type == ImageType.BILL
+    assert v.bill_report is not None
+    assert v.menu_report is None
+    assert v.dish_report is None
+
+
+def test_visual_report_unknown_with_hint():
+    """image_type=unknown 时，routing_note 给用户一个友好提示。"""
+    from ai_engine import ImageType, VisualReport
+    v = VisualReport(
+        image_type=ImageType.UNKNOWN,
+        routing_note="看起来这张图不是菜单/菜品/账单，能换一张清晰一点的吗？",
+    )
+    assert v.image_type == ImageType.UNKNOWN
+    assert v.routing_note is not None
+    assert v.menu_report is None
+    assert v.dish_report is None
+    assert v.bill_report is None
 
 
 # ========== renderer.py 单元测试 ==========
@@ -937,6 +1077,196 @@ def test_renderer_warns_on_unknown_top3_seq(caplog):
         f"no warning logged, records={[r.message for r in caplog.records]}"
 
 
+# ========== 全程陪餐：renderer 渲染 ==========
+
+def _sample_dish_report():
+    """覆盖：原文/译文 + 可见食材 + 过敏原 + 分量/卫生备注 + 总评。"""
+    from ai_engine import Allergen, DishReport
+    return DishReport(
+        original_name="Sate Ayam",
+        translated_name="鸡肉沙嗲",
+        looks_authentic=True,
+        visible_ingredients=["鸡肉串", "花生酱", "黄瓜"],
+        allergen_risks=[Allergen.PEANUT],
+        portion_note="分量适中。",
+        hygiene_caution="建议趁热食用。",
+        overall_assessment="经典印尼鸡肉沙嗲，含明显花生酱。",
+    )
+
+
+def test_render_dish_report_includes_section_header():
+    from renderer import render_dish_report
+    text = render_dish_report(_sample_dish_report(), "zh")
+    assert "🍽️" in text  # 菜品识别 emoji
+
+
+def test_render_dish_report_preserves_original_name():
+    """原文菜名以 *bold* 渲染，方便用户对照服务员菜单。"""
+    from renderer import render_dish_report
+    text = render_dish_report(_sample_dish_report(), "zh")
+    assert "*Sate Ayam*" in text
+    assert "鸡肉沙嗲" in text
+
+
+def test_render_dish_report_lists_visible_ingredients():
+    from renderer import render_dish_report
+    text = render_dish_report(_sample_dish_report(), "zh")
+    assert "鸡肉串" in text
+    assert "花生酱" in text
+    assert "黄瓜" in text
+
+
+def test_render_dish_report_emits_allergen_text_label():
+    """allergen_risks 用 'Contains: Peanut' 文字标签，与菜单一致。"""
+    from renderer import render_dish_report
+    text = render_dish_report(_sample_dish_report(), "zh")
+    assert "Contains:" in text
+    assert "Peanut" in text
+    assert "🥜" not in text  # 不用过敏原 emoji
+
+
+def test_render_dish_report_includes_portion_and_hygiene():
+    from renderer import render_dish_report
+    text = render_dish_report(_sample_dish_report(), "zh")
+    assert "分量适中" in text
+    assert "建议趁热食用" in text
+
+
+def test_render_dish_report_includes_overall_assessment():
+    from renderer import render_dish_report
+    text = render_dish_report(_sample_dish_report(), "zh")
+    assert "经典印尼鸡肉沙嗲" in text
+
+
+def test_render_dish_report_minimal_no_allergen_no_caution():
+    """字段稀疏（仅 overall_assessment）时也能渲染，无 None / empty list 异常。"""
+    from ai_engine import DishReport
+    from renderer import render_dish_report
+    minimal = DishReport(overall_assessment="看起来是一份不错的菜。")
+    text = render_dish_report(minimal, "zh")
+    assert "看起来是一份不错的菜" in text
+    assert "Contains:" not in text  # 无过敏原不输出该行
+
+
+def _sample_bill_report():
+    from ai_engine import BillItem, BillReport
+    return BillReport(
+        items=[
+            BillItem(name="Nasi Goreng", price="50K IDR"),
+            BillItem(name="Es Teh", price="15K IDR"),
+        ],
+        subtotal="65K IDR",
+        service_charge="6.5K IDR (10%)",
+        tax="7.15K IDR (11%)",
+        total="78.65K IDR",
+        total_converted="38 CNY",
+        tipping_advice="账单已含 10% 服务费，无需另付小费。",
+        anomaly_warnings=["Es Teh 比菜单贵 5K"],
+    )
+
+
+def test_render_bill_report_includes_section_header():
+    from renderer import render_bill_report
+    text = render_bill_report(_sample_bill_report(), "zh")
+    assert "💰" in text
+
+
+def test_render_bill_report_lists_items():
+    from renderer import render_bill_report
+    text = render_bill_report(_sample_bill_report(), "zh")
+    assert "Nasi Goreng" in text
+    assert "50K IDR" in text
+    assert "Es Teh" in text
+
+
+def test_render_bill_report_emphasizes_total():
+    """Total 用 *bold* 显著突出，因为这是用户最关心的数字。"""
+    from renderer import render_bill_report
+    text = render_bill_report(_sample_bill_report(), "zh")
+    assert "*78.65K IDR*" in text or "*Total: 78.65K IDR*" in text
+    assert "38 CNY" in text  # 折算价
+
+
+def test_render_bill_report_includes_tipping_advice():
+    from renderer import render_bill_report
+    text = render_bill_report(_sample_bill_report(), "zh")
+    assert "账单已含" in text or "服务费" in text
+
+
+def test_render_bill_report_lists_anomaly_warnings():
+    from renderer import render_bill_report
+    text = render_bill_report(_sample_bill_report(), "zh")
+    assert "Es Teh 比菜单贵" in text
+    assert "⚠️" in text  # 异常 emoji 突显
+
+
+def test_render_bill_report_minimal_no_anomalies():
+    """无明细/无折算/无异常时也能渲染。"""
+    from ai_engine import BillReport
+    from renderer import render_bill_report
+    minimal = BillReport(total="100K IDR", tipping_advice="N/A")
+    text = render_bill_report(minimal, "zh")
+    assert "100K IDR" in text
+    assert "N/A" in text
+
+
+def test_render_visual_report_dispatches_to_menu():
+    """visual_report.image_type=menu 时走 render_menu_report。"""
+    from ai_engine import ImageType, VisualReport
+    from renderer import render_visual_report
+
+    sample = _sample_menu_report()
+    v = VisualReport(image_type=ImageType.MENU, menu_report=sample)
+    text = render_visual_report(v, "zh")
+    # 应包含菜单特有的 *⚠️ 风险总览* / Gado-Gado 等
+    assert "*Gado-Gado*" in text
+    assert "*Sate Babi*" in text
+
+
+def test_render_visual_report_dispatches_to_dish():
+    from ai_engine import ImageType, VisualReport
+    from renderer import render_visual_report
+
+    v = VisualReport(image_type=ImageType.DISH, dish_report=_sample_dish_report())
+    text = render_visual_report(v, "zh")
+    assert "🍽️" in text
+    assert "*Sate Ayam*" in text
+
+
+def test_render_visual_report_dispatches_to_bill():
+    from ai_engine import ImageType, VisualReport
+    from renderer import render_visual_report
+
+    v = VisualReport(image_type=ImageType.BILL, bill_report=_sample_bill_report())
+    text = render_visual_report(v, "zh")
+    assert "💰" in text
+    assert "78.65K IDR" in text
+
+
+def test_render_visual_report_unknown_uses_routing_note():
+    """image_type=unknown 时，渲染输出包含 routing_note，否则 fallback 到 i18n hint。"""
+    from ai_engine import ImageType, VisualReport
+    from renderer import render_visual_report
+
+    v = VisualReport(
+        image_type=ImageType.UNKNOWN,
+        routing_note="看起来这张图不是菜单/菜品/账单，能换一张吗？",
+    )
+    text = render_visual_report(v, "zh")
+    assert "看起来这张图不是" in text
+
+
+def test_render_visual_report_unknown_without_note_falls_back_to_i18n():
+    """unknown + 无 routing_note 时使用 i18n unknown_image_hint。"""
+    from ai_engine import ImageType, VisualReport
+    from renderer import render_visual_report
+
+    v = VisualReport(image_type=ImageType.UNKNOWN)
+    text = render_visual_report(v, "zh")
+    assert text  # 非空
+    assert "[missing template" not in text
+
+
 # ========== ai_engine response_schema 集成 ==========
 
 @pytest.mark.asyncio
@@ -1023,26 +1353,217 @@ async def test_analyze_menu_returns_friendly_string_on_malformed_json(monkeypatc
     assert "⚠️" in result
 
 
+# ========== 全程陪餐：analyze_visual ==========
+
+@pytest.mark.asyncio
+async def test_analyze_visual_menu_returns_menu_report(monkeypatch):
+    """analyze_visual 收到 image_type=menu 的 JSON 时，返回 VisualReport 且 menu_report 已填。"""
+    import ai_engine
+
+    valid_json = """
+    {
+      "image_type": "menu",
+      "menu_report": {
+        "risk_summary": "ok",
+        "dishes": [
+          {"seq": 1, "original_name": "Nasi Goreng",
+           "translated_name": "印尼炒饭", "safety": "safe"}
+        ],
+        "top3_reasons": []
+      }
+    }
+    """
+    fake_response = MagicMock()
+    fake_response.text = valid_json
+    fake_response.candidates = []
+
+    async def fake_generate(*_args, **_kwargs):
+        return fake_response
+
+    monkeypatch.setattr(ai_engine._client.aio.models, "generate_content", fake_generate)
+    monkeypatch.setattr(ai_engine, "_compress_image", lambda b: b)
+
+    result = await ai_engine.analyze_visual(
+        image_bytes=b"img", allergens="peanut", target_lang="zh",
+    )
+    assert isinstance(result, ai_engine.VisualReport)
+    assert result.image_type == ai_engine.ImageType.MENU
+    assert result.menu_report is not None
+    assert result.menu_report.dishes[0].original_name == "Nasi Goreng"
+    assert result.dish_report is None
+    assert result.bill_report is None
+
+
+@pytest.mark.asyncio
+async def test_analyze_visual_dish_returns_dish_report(monkeypatch):
+    """analyze_visual 收到 image_type=dish 的 JSON 时，返回 dish_report。"""
+    import ai_engine
+
+    valid_json = """
+    {
+      "image_type": "dish",
+      "dish_report": {
+        "original_name": "Sate Ayam",
+        "translated_name": "鸡肉沙嗲",
+        "looks_authentic": true,
+        "visible_ingredients": ["鸡肉串", "花生酱", "黄瓜"],
+        "allergen_risks": ["Peanut"],
+        "overall_assessment": "经典印尼鸡肉沙嗲，含明显花生酱。"
+      }
+    }
+    """
+    fake_response = MagicMock()
+    fake_response.text = valid_json
+    fake_response.candidates = []
+
+    async def fake_generate(*_args, **_kwargs):
+        return fake_response
+
+    monkeypatch.setattr(ai_engine._client.aio.models, "generate_content", fake_generate)
+    monkeypatch.setattr(ai_engine, "_compress_image", lambda b: b)
+
+    result = await ai_engine.analyze_visual(
+        image_bytes=b"img", allergens="peanut", target_lang="zh",
+    )
+    assert isinstance(result, ai_engine.VisualReport)
+    assert result.image_type == ai_engine.ImageType.DISH
+    assert result.dish_report is not None
+    assert result.dish_report.original_name == "Sate Ayam"
+    assert ai_engine.Allergen.PEANUT in result.dish_report.allergen_risks
+    assert result.menu_report is None
+    assert result.bill_report is None
+
+
+@pytest.mark.asyncio
+async def test_analyze_visual_bill_returns_bill_report(monkeypatch):
+    """analyze_visual 收到 image_type=bill 的 JSON 时，返回 bill_report。"""
+    import ai_engine
+
+    valid_json = """
+    {
+      "image_type": "bill",
+      "bill_report": {
+        "items": [{"name": "Nasi Goreng", "price": "50K IDR"}],
+        "total": "65K IDR",
+        "tipping_advice": "印尼无强制小费习俗。",
+        "anomaly_warnings": []
+      }
+    }
+    """
+    fake_response = MagicMock()
+    fake_response.text = valid_json
+    fake_response.candidates = []
+
+    async def fake_generate(*_args, **_kwargs):
+        return fake_response
+
+    monkeypatch.setattr(ai_engine._client.aio.models, "generate_content", fake_generate)
+    monkeypatch.setattr(ai_engine, "_compress_image", lambda b: b)
+
+    result = await ai_engine.analyze_visual(
+        image_bytes=b"img", allergens="", target_lang="zh",
+    )
+    assert isinstance(result, ai_engine.VisualReport)
+    assert result.image_type == ai_engine.ImageType.BILL
+    assert result.bill_report is not None
+    assert result.bill_report.total == "65K IDR"
+    assert result.menu_report is None
+    assert result.dish_report is None
+
+
+@pytest.mark.asyncio
+async def test_analyze_visual_unknown_returns_routing_note(monkeypatch):
+    """图片无法识别为三类之一时，image_type=unknown 且 routing_note 有提示。"""
+    import ai_engine
+
+    valid_json = """
+    {
+      "image_type": "unknown",
+      "routing_note": "看起来这张图不是菜单/菜品/账单，能换一张吗？"
+    }
+    """
+    fake_response = MagicMock()
+    fake_response.text = valid_json
+    fake_response.candidates = []
+
+    async def fake_generate(*_args, **_kwargs):
+        return fake_response
+
+    monkeypatch.setattr(ai_engine._client.aio.models, "generate_content", fake_generate)
+    monkeypatch.setattr(ai_engine, "_compress_image", lambda b: b)
+
+    result = await ai_engine.analyze_visual(
+        image_bytes=b"img", allergens="", target_lang="zh",
+    )
+    assert isinstance(result, ai_engine.VisualReport)
+    assert result.image_type == ai_engine.ImageType.UNKNOWN
+    assert result.routing_note is not None
+
+
+@pytest.mark.asyncio
+async def test_analyze_visual_returns_friendly_string_on_api_error(monkeypatch):
+    """API 错误时返回 str friendly 提示，不抛异常。"""
+    import ai_engine
+    from google.genai import errors as genai_errors
+
+    async def fake_generate(*_args, **_kwargs):
+        raise genai_errors.APIError(429, {"error": {"message": "rate limit"}})
+
+    monkeypatch.setattr(ai_engine._client.aio.models, "generate_content", fake_generate)
+    monkeypatch.setattr(ai_engine, "_compress_image", lambda b: b)
+
+    result = await ai_engine.analyze_visual(
+        image_bytes=b"x", allergens="", target_lang="en",
+    )
+    assert isinstance(result, str)
+    assert "⚠️" in result or "busy" in result.lower()
+
+
+@pytest.mark.asyncio
+async def test_analyze_visual_returns_friendly_string_on_malformed_json(monkeypatch):
+    """malformed JSON 时返回 str friendly 提示。"""
+    import ai_engine
+
+    fake_response = MagicMock()
+    fake_response.text = "{not valid json}"
+    fake_response.candidates = []
+
+    async def fake_generate(*_args, **_kwargs):
+        return fake_response
+
+    monkeypatch.setattr(ai_engine._client.aio.models, "generate_content", fake_generate)
+    monkeypatch.setattr(ai_engine, "_compress_image", lambda b: b)
+
+    result = await ai_engine.analyze_visual(
+        image_bytes=b"x", allergens="", target_lang="zh",
+    )
+    assert isinstance(result, str)
+    assert "⚠️" in result
+
+
 # ========== Task 5: menu_service schema + dict 升级 ==========
 
 @pytest.mark.asyncio
 async def test_analyze_and_reply_uses_renderer_and_stores_dict_context(monkeypatch):
-    """analyze_and_reply 收到 MenuReport 后：调 renderer 渲染，on_dishes_extracted 收 list[dict]。"""
+    """analyze_and_reply 收到 image_type=MENU 的 VisualReport 后：调 renderer 渲染，on_dishes_extracted 收 list[dict]。"""
     import menu_service
-    from ai_engine import Dish, DishSafety, MenuReport
+    from ai_engine import Dish, DishSafety, ImageType, MenuReport, VisualReport
 
-    fake_report = MenuReport(
-        risk_summary="all good",
-        dishes=[
-            Dish(seq=1, original_number="5", original_name="Nasi Goreng",
-                 translated_name="印尼炒饭", safety=DishSafety.SAFE),
-            Dish(seq=2, original_name="Rendang", translated_name="仁当牛肉",
-                 safety=DishSafety.CAUTION, safety_reason="可能含椰浆"),
-        ],
+    fake_visual = VisualReport(
+        image_type=ImageType.MENU,
+        menu_report=MenuReport(
+            risk_summary="all good",
+            dishes=[
+                Dish(seq=1, original_number="5", original_name="Nasi Goreng",
+                     translated_name="印尼炒饭", safety=DishSafety.SAFE),
+                Dish(seq=2, original_name="Rendang", translated_name="仁当牛肉",
+                     safety=DishSafety.CAUTION, safety_reason="可能含椰浆"),
+            ],
+        ),
     )
 
     async def fake_analyze(*_args, **_kwargs):
-        return fake_report
+        return fake_visual
 
     async def fake_download(*_args, **_kwargs):
         return b"img"
@@ -1052,7 +1573,7 @@ async def test_analyze_and_reply_uses_renderer_and_stores_dict_context(monkeypat
     async def fake_send(twilio, to, body):
         sent_messages.append(body)
 
-    monkeypatch.setattr(menu_service, "analyze_menu_with_allergens", fake_analyze)
+    monkeypatch.setattr(menu_service, "analyze_visual", fake_analyze)
     monkeypatch.setattr(menu_service, "download_twilio_media", fake_download)
     monkeypatch.setattr(menu_service, "send_whatsapp", fake_send)
 
@@ -1103,7 +1624,7 @@ async def test_analyze_and_reply_forwards_friendly_string_on_engine_error(monkey
     async def fake_send(twilio, to, body):
         sent.append(body)
 
-    monkeypatch.setattr(menu_service, "analyze_menu_with_allergens", fake_analyze)
+    monkeypatch.setattr(menu_service, "analyze_visual", fake_analyze)
     monkeypatch.setattr(menu_service, "download_twilio_media", fake_download)
     monkeypatch.setattr(menu_service, "send_whatsapp", fake_send)
 
@@ -1119,6 +1640,143 @@ def test_extract_dish_names_removed():
     """extract_dish_names 函数已被移除（schema 后不再需要正则）。"""
     import menu_service
     assert not hasattr(menu_service, "extract_dish_names")
+
+
+# ========== 全程陪餐：menu_service 路由 dish / bill / unknown ==========
+
+@pytest.mark.asyncio
+async def test_analyze_and_reply_routes_dish_photo(monkeypatch):
+    """visual_report.image_type=DISH 时：走 render_dish_report，不调用 on_dishes_extracted。"""
+    import menu_service
+    from ai_engine import Allergen, DishReport, ImageType, VisualReport
+
+    fake_visual = VisualReport(
+        image_type=ImageType.DISH,
+        dish_report=DishReport(
+            original_name="Sate Ayam",
+            translated_name="鸡肉沙嗲",
+            visible_ingredients=["鸡肉串", "花生酱"],
+            allergen_risks=[Allergen.PEANUT],
+            overall_assessment="经典印尼鸡肉沙嗲。",
+        ),
+    )
+
+    async def fake_analyze(*_args, **_kwargs):
+        return fake_visual
+
+    async def fake_download(*_args, **_kwargs):
+        return b"img"
+
+    sent: list[str] = []
+
+    async def fake_send(twilio, to, body):
+        sent.append(body)
+
+    monkeypatch.setattr(menu_service, "analyze_visual", fake_analyze)
+    monkeypatch.setattr(menu_service, "download_twilio_media", fake_download)
+    monkeypatch.setattr(menu_service, "send_whatsapp", fake_send)
+
+    dishes_called = False
+
+    async def capture_dishes(wid, dishes):
+        nonlocal dishes_called
+        dishes_called = True
+
+    await menu_service.analyze_and_reply(
+        http=MagicMock(), twilio=MagicMock(), whatsapp_id="whatsapp:+1",
+        media_url="http://x", allergens="peanut", target_lang="zh",
+        home_currency="CNY", exchange_rate=None, grounding=None,
+        on_dishes_extracted=capture_dishes,
+    )
+    assert len(sent) == 1
+    assert "🍽️" in sent[0]
+    assert "*Sate Ayam*" in sent[0]
+    assert "Peanut" in sent[0]
+    assert dishes_called is False, "dish photo must not write to menu_context"
+
+
+@pytest.mark.asyncio
+async def test_analyze_and_reply_routes_bill_photo(monkeypatch):
+    """visual_report.image_type=BILL 时：走 render_bill_report，不调用 on_dishes_extracted。"""
+    import menu_service
+    from ai_engine import BillItem, BillReport, ImageType, VisualReport
+
+    fake_visual = VisualReport(
+        image_type=ImageType.BILL,
+        bill_report=BillReport(
+            items=[BillItem(name="Nasi Goreng", price="50K IDR")],
+            total="50K IDR",
+            tipping_advice="印尼无强制小费习俗。",
+        ),
+    )
+
+    async def fake_analyze(*_args, **_kwargs):
+        return fake_visual
+
+    async def fake_download(*_args, **_kwargs):
+        return b"img"
+
+    sent: list[str] = []
+
+    async def fake_send(twilio, to, body):
+        sent.append(body)
+
+    monkeypatch.setattr(menu_service, "analyze_visual", fake_analyze)
+    monkeypatch.setattr(menu_service, "download_twilio_media", fake_download)
+    monkeypatch.setattr(menu_service, "send_whatsapp", fake_send)
+
+    dishes_called = False
+
+    async def capture_dishes(wid, dishes):
+        nonlocal dishes_called
+        dishes_called = True
+
+    await menu_service.analyze_and_reply(
+        http=MagicMock(), twilio=MagicMock(), whatsapp_id="whatsapp:+1",
+        media_url="http://x", allergens="", target_lang="zh",
+        home_currency="CNY", exchange_rate=None, grounding=None,
+        on_dishes_extracted=capture_dishes,
+    )
+    assert len(sent) == 1
+    assert "💰" in sent[0]
+    assert "*Total: 50K IDR*" in sent[0]
+    assert "印尼无强制小费习俗" in sent[0]
+    assert dishes_called is False
+
+
+@pytest.mark.asyncio
+async def test_analyze_and_reply_routes_unknown_photo(monkeypatch):
+    """visual_report.image_type=UNKNOWN 时：发 routing_note 或 i18n 提示。"""
+    import menu_service
+    from ai_engine import ImageType, VisualReport
+
+    fake_visual = VisualReport(
+        image_type=ImageType.UNKNOWN,
+        routing_note="看起来这张图不是菜单/菜品/账单，能换一张吗？",
+    )
+
+    async def fake_analyze(*_args, **_kwargs):
+        return fake_visual
+
+    async def fake_download(*_args, **_kwargs):
+        return b"img"
+
+    sent: list[str] = []
+
+    async def fake_send(twilio, to, body):
+        sent.append(body)
+
+    monkeypatch.setattr(menu_service, "analyze_visual", fake_analyze)
+    monkeypatch.setattr(menu_service, "download_twilio_media", fake_download)
+    monkeypatch.setattr(menu_service, "send_whatsapp", fake_send)
+
+    await menu_service.analyze_and_reply(
+        http=MagicMock(), twilio=MagicMock(), whatsapp_id="whatsapp:+1",
+        media_url="http://x", allergens="", target_lang="zh",
+        home_currency="USD", exchange_rate=None, grounding=None,
+    )
+    assert len(sent) == 1
+    assert "看起来这张图不是" in sent[0]
 
 
 # ========== Task 7: onboarding 新老用户分支 ==========
