@@ -213,6 +213,73 @@ def test_strict_commands_unchanged_by_normalize(client):
     assert "整页" in text  # photo_tips_full 关键词
 
 
+def test_order_command_fullwidth_comma(client):
+    """`order 1，3` 中文全角逗号也应识别（中文 IME 默认）。"""
+    c, (_, fake_phrase) = client
+    user = "whatsapp:+8613811111121"
+    update_user_profile(user, ui_language="zh", allergen_list="peanut")
+
+    from main import _save_menu_context, app as fastapi_app
+    _save_menu_context(fastapi_app, user, [
+        {"seq": i, "original_number": str(i), "original_name": f"D{i}",
+         "translated_name": f"菜{i}", "safety": "safe"} for i in (1, 2, 3, 4, 5)
+    ])
+
+    r = c.post("/webhook", data={"From": user, "Body": "order 1，3", "NumMedia": "0"})
+    assert r.status_code == 200
+    fake_phrase.assert_awaited_once()
+    dish_names = fake_phrase.await_args.kwargs["dish_names"]
+    assert dish_names == ["D1", "D3"]
+
+
+def test_order_command_chinese_enum_comma(client):
+    """`order 1、3` Chinese enum 逗号也应识别。"""
+    c, (_, fake_phrase) = client
+    user = "whatsapp:+8613811111122"
+    update_user_profile(user, ui_language="zh", allergen_list="peanut")
+
+    from main import _save_menu_context, app as fastapi_app
+    _save_menu_context(fastapi_app, user, [
+        {"seq": i, "original_number": str(i), "original_name": f"D{i}",
+         "translated_name": f"菜{i}", "safety": "safe"} for i in (1, 2, 3, 4, 5)
+    ])
+
+    r = c.post("/webhook", data={"From": user, "Body": "order 2、4", "NumMedia": "0"})
+    assert r.status_code == 200
+    fake_phrase.assert_awaited_once()
+    dish_names = fake_phrase.await_args.kwargs["dish_names"]
+    assert dish_names == ["D2", "D4"]
+
+
+def test_order_command_mixed_commas(client):
+    """ASCII + 全角逗号混合也应识别（用户复制粘贴常见）。"""
+    c, (_, fake_phrase) = client
+    user = "whatsapp:+8613811111123"
+    update_user_profile(user, ui_language="zh", allergen_list="peanut")
+
+    from main import _save_menu_context, app as fastapi_app
+    _save_menu_context(fastapi_app, user, [
+        {"seq": i, "original_number": str(i), "original_name": f"D{i}",
+         "translated_name": f"菜{i}", "safety": "safe"} for i in (1, 2, 3, 4, 5)
+    ])
+
+    r = c.post("/webhook", data={"From": user, "Body": "order 1,2，3", "NumMedia": "0"})
+    assert r.status_code == 200
+    fake_phrase.assert_awaited_once()
+    dish_names = fake_phrase.await_args.kwargs["dish_names"]
+    assert dish_names == ["D1", "D2", "D3"]
+
+
+def test_allergy_command_fullwidth_comma_in_payload(client):
+    """allergy: 花生，虾 全角逗号在 payload 内也应被切分。"""
+    c, _ = client
+    user = "whatsapp:+8613811111124"
+    r = c.post("/webhook", data={"From": user, "Body": "allergy: 花生，虾", "NumMedia": "0"})
+    assert r.status_code == 200
+    al = get_user_profile(user)["allergen_list"]
+    assert "花生" in al and "虾" in al
+
+
 # ========== 图片路径 ==========
 
 def test_image_webhook_enqueues_job(client):
