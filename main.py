@@ -45,13 +45,17 @@ _LANG_PREFIX = "lang:"
 _CURRENCY_PREFIX = "currency:"
 _LOCATION_PREFIX = "location:"
 _WHERE_PREFIX = "where:"
+_DISLIKE_PREFIX = "dislike:"
+_LIKE_PREFIX = "like:"
 _ORDER_PREFIX = "order"
 _TELL_PREFIX = "tell"
 _DELETE_PREFIX = "delete:"
 _HELP_TRIGGERS = {"help", "?", "/help", "帮助", "菜单", "命令"}
 _TIPS_TRIGGERS = {"tips", "tip", "拍照", "拍照技巧"}
+_GREETING_TRIGGERS = {"hi", "hello", "hey", "你好", "嗨", "您好", "哈喽"}
 _MAX_ALLERGY_LEN = 200
 _MAX_LOCATION_LEN = 64
+_MAX_QUESTION_LEN = 200
 _ALLERGEN_SANITIZE_RE = re.compile(r"[^\w\s,一-鿿\-\+]", re.UNICODE)
 _CURRENCY_RE = re.compile(r"^[A-Z]{3}$")
 _ORDER_ARGS_RE = re.compile(r"^\s*order\s+([\d,\s]+)\s*$", re.IGNORECASE)
@@ -242,6 +246,9 @@ async def whatsapp_webhook(
         # Location 三层信号：用户显式设置 + 手机号兜底（账单 OCR 由 Gemini 自己看图）
         destination_country = (profile or {}).get("destination_country") or None
         phone_country_hint = country_from_phone(whatsapp_id)
+        # 偏好软约束：影响 TOP 推荐排序，不剔除菜
+        disliked_ingredients = (profile or {}).get("disliked_ingredients") or None
+        liked_flavors = (profile or {}).get("liked_flavors") or None
 
         async def _save_dishes(wid: str, dishes: list[dict]) -> None:
             _save_menu_context(app, wid, dishes)
@@ -266,6 +273,8 @@ async def whatsapp_webhook(
             grounding=app.state.grounding,
             destination_country=destination_country,
             phone_country_hint=phone_country_hint,
+            disliked_ingredients=disliked_ingredients,
+            liked_flavors=liked_flavors,
             on_dishes_extracted=_save_dishes,
         )
 
@@ -363,6 +372,42 @@ async def whatsapp_webhook(
             logger.info("destination set user=%s value=%s", whatsapp_id, payload)
             return _twiml(t("location_set_ok", lang, country=payload))
 
+        # 2c2. 设置不喜欢的食材（软约束：含则不进 TOP 推荐，但仍展示）
+        if text_lower.startswith(_DISLIKE_PREFIX):
+            payload = text_cmd[len(_DISLIKE_PREFIX):].strip()
+            if payload.lower() in {"clear", "remove", "none", "off", "清除", "删除"}:
+                update_user_profile(whatsapp_id, disliked_ingredients=None)
+                logger.info("dislike cleared user=%s", whatsapp_id)
+                return _twiml(t("dislike_cleared", lang))
+            if len(payload) > _MAX_ALLERGY_LEN:
+                return _twiml(t("allergy_too_long", lang, max_len=_MAX_ALLERGY_LEN))
+            if not payload:
+                return _twiml(t("allergy_empty", lang))
+            cleaned = _normalize_allergens(payload)
+            if not cleaned:
+                return _twiml(t("allergy_empty", lang))
+            update_user_profile(whatsapp_id, disliked_ingredients=cleaned)
+            logger.info("dislike set user=%s value=%s", whatsapp_id, cleaned)
+            return _twiml(t("dislike_set_ok", lang, ingredients=cleaned))
+
+        # 2c3. 设置喜爱口味（软约束：TOP 推荐向其倾斜）
+        if text_lower.startswith(_LIKE_PREFIX):
+            payload = text_cmd[len(_LIKE_PREFIX):].strip()
+            if payload.lower() in {"clear", "remove", "none", "off", "清除", "删除"}:
+                update_user_profile(whatsapp_id, liked_flavors=None)
+                logger.info("like cleared user=%s", whatsapp_id)
+                return _twiml(t("like_cleared", lang))
+            if len(payload) > _MAX_ALLERGY_LEN:
+                return _twiml(t("allergy_too_long", lang, max_len=_MAX_ALLERGY_LEN))
+            if not payload:
+                return _twiml(t("allergy_empty", lang))
+            cleaned = _normalize_allergens(payload)
+            if not cleaned:
+                return _twiml(t("allergy_empty", lang))
+            update_user_profile(whatsapp_id, liked_flavors=cleaned)
+            logger.info("like set user=%s value=%s", whatsapp_id, cleaned)
+            return _twiml(t("like_set_ok", lang, flavors=cleaned))
+
         # 2c2. 删除个人数据
         if text_lower.startswith(_DELETE_PREFIX):
             arg = text_cmd[len(_DELETE_PREFIX):].strip().lower()
@@ -434,7 +479,38 @@ async def whatsapp_webhook(
         if text_lower in _TIPS_TRIGGERS:
             return _twiml(t("photo_tips_full", lang))
 
-        # 2e. Onboarding / 帮助
+        # 2e. 多轮对话：菜单上下文（30 分钟内）活跃 + 非问候 + 长度合理时，作为问题路由给 menu_qa。
+        # 排除问候词避免误伤；不计入每日图片配额（与 tell N 一致）。
+        menu_dicts = _get_menu_context(app, whatsapp_id)
+        if (
+            menu_dicts
+            and text_lower not in _GREETING_TRIGGERS
+            and text_lower not in _HELP_TRIGGERS
+            and not text_raw.isdigit()
+            and 0 < len(text_raw) <= _MAX_QUESTION_LEN
+        ):
+            user_dest = (profile or {}).get("destination_country") or None
+            user_likes = (profile or {}).get("liked_flavors") or None
+            user_dislikes = (profile or {}).get("disliked_ingredients") or None
+            background_tasks.add_task(
+                _safe_background_run,
+                app.state.twilio,
+                whatsapp_id,
+                menu_service.generate_menu_qa_and_reply,
+                twilio=app.state.twilio,
+                whatsapp_id=whatsapp_id,
+                question=text_raw,
+                dishes=menu_dicts,
+                user_lang=lang,
+                allergens=user_allergens,
+                likes=user_likes,
+                dislikes=user_dislikes,
+                destination_country=user_dest,
+            )
+            logger.info("menu_qa scheduled user=%s q_len=%d", whatsapp_id, len(text_raw))
+            return _twiml(t("answering_question", lang))
+
+        # 2f. Onboarding / 帮助
         update_user_profile(whatsapp_id)
         if is_new_user:
             greeting = t("welcome_new", lang)
