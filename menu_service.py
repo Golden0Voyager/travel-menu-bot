@@ -13,7 +13,7 @@ import aiohttp
 from twilio.rest import Client as TwilioClient
 
 import renderer
-from ai_engine import analyze_menu_with_allergens
+from ai_engine import ImageType, analyze_visual
 from config import settings
 from phrase_generator import generate_ordering_phrases
 
@@ -81,10 +81,12 @@ async def analyze_and_reply(
     grounding: str | None,
     on_dishes_extracted: Callable[[str, list[dict]], Awaitable[None]] | None = None,
 ) -> None:
-    """核心流程：下载图片 → Gemini 推理（schema 化）→ renderer 渲染 → 发回用户 → 存 dict 上下文。
+    """全程陪餐入口：下载图片 → analyze_visual 判别 menu/dish/bill →
+    render_visual_report 渲染 → 发回用户 → 仅在 MENU 时写 dishes 上下文。
 
-    on_dishes_extracted 收 list[dict]，每个 dict 含 seq / original_number /
-    original_name / translated_name / safety，供后续 order N 与 tell N 使用。
+    on_dishes_extracted 收 list[dict]（仅菜单类型触发），每个 dict 含 seq /
+    original_number / original_name / translated_name / safety，供后续 order N
+    与 tell N 使用。dish / bill / unknown 都不写 menu_context。
     """
     logger.info(
         "analyze_and_reply start user=%s lang=%s currency=%s",
@@ -92,7 +94,7 @@ async def analyze_and_reply(
     )
 
     image_bytes = await download_twilio_media(http, media_url)
-    result = await analyze_menu_with_allergens(
+    result = await analyze_visual(
         image_bytes, allergens, target_lang, home_currency, exchange_rate, grounding,
     )
 
@@ -102,11 +104,20 @@ async def analyze_and_reply(
         logger.info("analyze_and_reply forwarded engine error user=%s", whatsapp_id)
         return
 
-    # 成功路径：result 是 MenuReport，渲染为 WhatsApp 文本
-    text = renderer.render_menu_report(result, target_lang)
+    # 成功路径：result 是 VisualReport，按 image_type 分发渲染
+    text = renderer.render_visual_report(result, target_lang)
     await send_whatsapp(twilio, whatsapp_id, text)
+    logger.info(
+        "analyze_and_reply rendered user=%s image_type=%s bytes=%d",
+        whatsapp_id, result.image_type.value, len(text),
+    )
 
-    if on_dishes_extracted:
+    # 只有菜单类型才写入 menu_context；dish/bill/unknown 都不写
+    if (
+        on_dishes_extracted
+        and result.image_type == ImageType.MENU
+        and result.menu_report is not None
+    ):
         dishes_for_context = [
             {
                 "seq": d.seq,
@@ -115,7 +126,7 @@ async def analyze_and_reply(
                 "translated_name": d.translated_name,
                 "safety": d.safety.value,
             }
-            for d in result.dishes
+            for d in result.menu_report.dishes
         ]
         try:
             await on_dishes_extracted(whatsapp_id, dishes_for_context)
@@ -124,8 +135,6 @@ async def analyze_and_reply(
             )
         except Exception:
             logger.exception("save menu context failed user=%s", whatsapp_id)
-
-    logger.info("analyze_and_reply done user=%s bytes=%d", whatsapp_id, len(text))
 
 
 async def generate_phrase_and_reply(
