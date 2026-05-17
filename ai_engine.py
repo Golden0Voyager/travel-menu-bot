@@ -383,14 +383,31 @@ def _build_visual_prompt(
     home_currency: str | None = None,
     exchange_rate: float | None = None,
     grounding_context: str | None = None,
+    destination_country: str | None = None,
+    phone_country_hint: str | None = None,
 ) -> str:
     """全程陪餐统一提示词：先判别图片类型，再填对应子报告。
 
     复用 menu 现有提示词作为 image_type=menu 的子规则，新增 dish/bill 子规则。
+    location hints 用于 tipping_advice / cuisine context（仅当至少一个信号存在时插入）。
     """
     menu_block = _build_system_prompt(
         allergens, target_lang, home_currency, exchange_rate, grounding_context,
     )
+
+    location_block = ""
+    if destination_country or phone_country_hint:
+        dest_line = destination_country or "(not set)"
+        phone_line = phone_country_hint or "(unknown)"
+        location_block = (
+            "\n=== Location hints (use in order of precedence — trust the bill image first) ===\n"
+            "1. Bill / menu image content (currency, language, restaurant name) — HIGHEST priority.\n"
+            f"2. User-set destination: {dest_line}\n"
+            f"3. Phone country code (fallback): {phone_line}\n"
+            "If signals conflict, trust the image (user is physically there). "
+            "Use this hint to calibrate tipping_advice on bills and to flavor cuisine context.\n"
+            "=== End location hints ===\n"
+        )
 
     price_convert_for_bill = ""
     if home_currency and exchange_rate:
@@ -402,7 +419,8 @@ def _build_visual_prompt(
 
     return (
         "Role: You are a Michelin chef + clinical dietitian + travel concierge specializing in "
-        "Southeast Asian cuisine. The user sent a photo from somewhere along their dining journey.\n\n"
+        "Southeast Asian cuisine. The user sent a photo from somewhere along their dining journey.\n"
+        f"{location_block}\n"
         "Task: First, classify the photo into one of four types, then fill ONLY the matching "
         "sub-report:\n\n"
         "1. image_type='menu' — printed/written menu with multiple dishes listed.\n"
@@ -433,7 +451,8 @@ def _build_visual_prompt(
         f"   - total_converted: total in {home_currency or 'home currency'} (skip if no rate)."
         f"{price_convert_for_bill}\n"
         f"   - tipping_advice: one short sentence in {target_lang} on local tipping custom. "
-        "Mention if service is already included (no extra tip needed).\n"
+        "Mention if service is already included (no extra tip needed). "
+        "Calibrate to the country inferred via the location hints above.\n"
         f"   - anomaly_warnings: list anything suspicious in {target_lang} (duplicate items, "
         "math doesn't add up, line item far above local norm). Empty list when fine.\n"
         "   Leave menu_report, dish_report, routing_note as null.\n\n"
@@ -452,8 +471,13 @@ async def analyze_visual(
     home_currency: str | None = None,
     exchange_rate: float | None = None,
     grounding_context: str | None = None,
+    destination_country: str | None = None,
+    phone_country_hint: str | None = None,
 ) -> VisualReport | str:
     """统一图片入口：自动判别 menu / dish / bill / unknown，填对应子报告。
+
+    location 三层信号叠加（bill OCR > destination_country > phone_country_hint）通过
+    _build_visual_prompt 注入到 system prompt 顶部。
 
     失败路径返回 str（面向用户的友好提示），调用方据 isinstance 区分。
     """
@@ -473,6 +497,8 @@ async def analyze_visual(
             config=types.GenerateContentConfig(
                 system_instruction=_build_visual_prompt(
                     allergens, target_lang, home_currency, exchange_rate, grounding_context,
+                    destination_country=destination_country,
+                    phone_country_hint=phone_country_hint,
                 ),
                 response_mime_type="application/json",
                 response_schema=VisualReport,
