@@ -82,13 +82,16 @@ async def analyze_and_reply(
     grounding: str | None,
     destination_country: str | None = None,
     phone_country_hint: str | None = None,
+    disliked_ingredients: str | None = None,
+    liked_flavors: str | None = None,
     on_dishes_extracted: Callable[[str, list[dict]], Awaitable[None]] | None = None,
 ) -> None:
     """全程陪餐入口：下载图片 → analyze_visual 判别 menu/dish/bill →
     render_visual_report 渲染 → 发回用户 → 仅在 MENU 时写 dishes 上下文。
 
     location 三层信号叠加：bill OCR > destination_country > phone_country_hint。
-    通过 ai_engine.analyze_visual 注入到 Gemini system prompt 中。
+    用户偏好（disliked_ingredients/liked_flavors 软约束）也通过 ai_engine.analyze_visual
+    注入到 Gemini system prompt 中。
 
     错误路径（ai_engine 返回 str）会附加 photo_tips_short 帮用户下次拍得更好。
     on_dishes_extracted 收 list[dict]（仅菜单类型触发），dish / bill / unknown 都不写。
@@ -103,6 +106,8 @@ async def analyze_and_reply(
         image_bytes, allergens, target_lang, home_currency, exchange_rate, grounding,
         destination_country=destination_country,
         phone_country_hint=phone_country_hint,
+        disliked_ingredients=disliked_ingredients,
+        liked_flavors=liked_flavors,
     )
 
     # 错误路径：ai_engine 返回 str（friendly message）。附加精简拍照 tips。
@@ -187,6 +192,41 @@ async def generate_dish_lore_and_reply(
     )
     await send_whatsapp(twilio, whatsapp_id, report)
     logger.info("generate_dish_lore_and_reply done user=%s", whatsapp_id)
+
+
+async def generate_menu_qa_and_reply(
+    twilio: TwilioClient,
+    whatsapp_id: str,
+    question: str,
+    dishes: list[dict],
+    user_lang: str,
+    allergens: str,
+    likes: str | None = None,
+    dislikes: str | None = None,
+    destination_country: str | None = None,
+) -> None:
+    """多轮问答：菜单上下文 30 分钟内允许用户自由提问。
+
+    复用 menu_qa.answer_menu_question 调一次轻量 Gemini 文本调用，
+    返回 1-3 句简洁回答。不计入每日图片配额。
+    """
+    from menu_qa import answer_menu_question
+
+    logger.info(
+        "generate_menu_qa_and_reply start user=%s question_len=%d dishes=%d",
+        whatsapp_id, len(question), len(dishes),
+    )
+    reply = await answer_menu_question(
+        question=question,
+        dishes=dishes,
+        user_lang=user_lang,
+        allergens=allergens,
+        likes=likes,
+        dislikes=dislikes,
+        destination_country=destination_country,
+    )
+    await send_whatsapp(twilio, whatsapp_id, reply)
+    logger.info("generate_menu_qa_and_reply done user=%s", whatsapp_id)
 
 
 async def notify_failure(twilio: TwilioClient, whatsapp_id: str) -> None:
