@@ -385,11 +385,14 @@ def _build_visual_prompt(
     grounding_context: str | None = None,
     destination_country: str | None = None,
     phone_country_hint: str | None = None,
+    disliked_ingredients: str | None = None,
+    liked_flavors: str | None = None,
 ) -> str:
     """全程陪餐统一提示词：先判别图片类型，再填对应子报告。
 
     复用 menu 现有提示词作为 image_type=menu 的子规则，新增 dish/bill 子规则。
     location hints 用于 tipping_advice / cuisine context（仅当至少一个信号存在时插入）。
+    User preferences（likes/dislikes）作为软约束注入：不剔除，只影响排序。
     """
     menu_block = _build_system_prompt(
         allergens, target_lang, home_currency, exchange_rate, grounding_context,
@@ -409,6 +412,24 @@ def _build_visual_prompt(
             "=== End location hints ===\n"
         )
 
+    preference_block = ""
+    if disliked_ingredients or liked_flavors:
+        dislike_line = disliked_ingredients or "(none)"
+        like_line = liked_flavors or "(none)"
+        preference_block = (
+            "\n=== User preferences (SOFT constraints — affect ranking only, never exclusion) ===\n"
+            f"- Disliked ingredients: {dislike_line}\n"
+            "  When a dish visibly contains one of these, deprioritize it from top_pick "
+            "(do NOT drop it from the dish list — user may still want to know it exists). "
+            "Optionally note the dislike in safety_reason or cultural_note when relevant.\n"
+            f"- Liked flavors / ingredients: {like_line}\n"
+            "  When a dish matches a liked flavor, bias toward including it in top_pick "
+            "and mentioning the match in its top3_reasons reason.\n"
+            "Note: allergens above are a HARD constraint (safety: unsafe / caution); "
+            "preferences here are SOFT (ranking only).\n"
+            "=== End user preferences ===\n"
+        )
+
     price_convert_for_bill = ""
     if home_currency and exchange_rate:
         price_convert_for_bill = (
@@ -420,7 +441,8 @@ def _build_visual_prompt(
     return (
         "Role: You are a Michelin chef + clinical dietitian + travel concierge specializing in "
         "Southeast Asian cuisine. The user sent a photo from somewhere along their dining journey.\n"
-        f"{location_block}\n"
+        f"{location_block}"
+        f"{preference_block}\n"
         "Task: First, classify the photo into one of four types, then fill ONLY the matching "
         "sub-report:\n\n"
         "1. image_type='menu' — printed/written menu with multiple dishes listed.\n"
@@ -473,11 +495,14 @@ async def analyze_visual(
     grounding_context: str | None = None,
     destination_country: str | None = None,
     phone_country_hint: str | None = None,
+    disliked_ingredients: str | None = None,
+    liked_flavors: str | None = None,
 ) -> VisualReport | str:
     """统一图片入口：自动判别 menu / dish / bill / unknown，填对应子报告。
 
-    location 三层信号叠加（bill OCR > destination_country > phone_country_hint）通过
-    _build_visual_prompt 注入到 system prompt 顶部。
+    location 三层信号（bill OCR > destination_country > phone_country_hint）+
+    用户偏好（disliked_ingredients / liked_flavors 软约束）通过 _build_visual_prompt
+    注入到 system prompt 顶部。
 
     失败路径返回 str（面向用户的友好提示），调用方据 isinstance 区分。
     """
@@ -499,6 +524,8 @@ async def analyze_visual(
                     allergens, target_lang, home_currency, exchange_rate, grounding_context,
                     destination_country=destination_country,
                     phone_country_hint=phone_country_hint,
+                    disliked_ingredients=disliked_ingredients,
+                    liked_flavors=liked_flavors,
                 ),
                 response_mime_type="application/json",
                 response_schema=VisualReport,
