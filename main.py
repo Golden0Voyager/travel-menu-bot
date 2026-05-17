@@ -35,7 +35,7 @@ from database import (
 from exchange_rate import fetch_rates_from_api
 from i18n import is_supported_language, t
 from knowledge_base import build_grounding_context, load_all_dishes, load_knowledge_base
-from language_detection import detect_initial_language
+from language_detection import country_from_phone, detect_initial_language
 from logging_conf import setup_logging
 
 logger = logging.getLogger(__name__)
@@ -43,11 +43,15 @@ logger = logging.getLogger(__name__)
 _ALLERGY_PREFIX = "allergy:"
 _LANG_PREFIX = "lang:"
 _CURRENCY_PREFIX = "currency:"
+_LOCATION_PREFIX = "location:"
+_WHERE_PREFIX = "where:"
 _ORDER_PREFIX = "order"
 _TELL_PREFIX = "tell"
 _DELETE_PREFIX = "delete:"
 _HELP_TRIGGERS = {"help", "?", "/help", "帮助", "菜单", "命令"}
+_TIPS_TRIGGERS = {"tips", "tip", "拍照", "拍照技巧"}
 _MAX_ALLERGY_LEN = 200
+_MAX_LOCATION_LEN = 64
 _ALLERGEN_SANITIZE_RE = re.compile(r"[^\w\s,一-鿿\-\+]", re.UNICODE)
 _CURRENCY_RE = re.compile(r"^[A-Z]{3}$")
 _ORDER_ARGS_RE = re.compile(r"^\s*order\s+([\d,\s]+)\s*$", re.IGNORECASE)
@@ -231,25 +235,15 @@ async def whatsapp_webhook(
         if user_currency != "IDR" and app.state.exchange_rates:
             exchange_rate = app.state.exchange_rates.get(user_currency)
 
+        # Location 三层信号：用户显式设置 + 手机号兜底（账单 OCR 由 Gemini 自己看图）
+        destination_country = (profile or {}).get("destination_country") or None
+        phone_country_hint = country_from_phone(whatsapp_id)
+
         async def _save_dishes(wid: str, dishes: list[dict]) -> None:
             _save_menu_context(app, wid, dishes)
 
-        # 新用户首发图片：先推送 onboarding + 详细 tips，再走 analyze。
-        # 同步落 profile 防止短时间内连发多张图片重复触发 onboarding。
+        # 同步落 profile 防止短时间内连发多张图片重复触发新用户判定
         if is_new_user:
-            async def _new_user_pre_analysis(twilio_client, wid: str, ui_lang: str) -> None:
-                try:
-                    body = t("welcome_new", ui_lang) + t("photo_tips_full", ui_lang)
-                    await menu_service.send_whatsapp(twilio_client, wid, body)
-                except Exception:
-                    logger.exception("new-user onboarding send failed user=%s", wid)
-
-            background_tasks.add_task(
-                _new_user_pre_analysis,
-                app.state.twilio,
-                whatsapp_id,
-                lang,
-            )
             update_user_profile(whatsapp_id)
 
         background_tasks.add_task(
@@ -266,11 +260,30 @@ async def whatsapp_webhook(
             home_currency=user_currency,
             exchange_rate=exchange_rate,
             grounding=app.state.grounding,
+            destination_country=destination_country,
+            phone_country_hint=phone_country_hint,
             on_dishes_extracted=_save_dishes,
         )
+
+        # 新用户首次发图：分析完成后再发拍照 tips（让用户先看到价值，再被教育）
+        if is_new_user:
+            async def _post_analysis_tips(twilio_client, wid: str, ui_lang: str) -> None:
+                try:
+                    body = t("photo_tips_full", ui_lang)
+                    await menu_service.send_whatsapp(twilio_client, wid, body)
+                except Exception:
+                    logger.exception("post-analysis tips send failed user=%s", wid)
+
+            background_tasks.add_task(
+                _post_analysis_tips,
+                app.state.twilio,
+                whatsapp_id,
+                lang,
+            )
+
         logger.info(
-            "analyze scheduled user=%s remaining=%d new=%s",
-            whatsapp_id, remaining, is_new_user,
+            "analyze scheduled user=%s remaining=%d new=%s dest=%s phone_hint=%s",
+            whatsapp_id, remaining, is_new_user, destination_country, phone_country_hint,
         )
         return _twiml(t("analyzing", lang, remaining=remaining))
 
@@ -326,6 +339,22 @@ async def whatsapp_webhook(
             update_user_profile(whatsapp_id, home_currency=code)
             logger.info("currency updated user=%s currency=%s", whatsapp_id, code)
             return _twiml(t("currency_set_ok", lang, currency=code))
+
+        # 2c1. 设置目的地（location: / where: 同义）— 影响小费建议 + 地域风味
+        if text_lower.startswith(_LOCATION_PREFIX) or text_lower.startswith(_WHERE_PREFIX):
+            prefix_len = len(_LOCATION_PREFIX) if text_lower.startswith(_LOCATION_PREFIX) else len(_WHERE_PREFIX)
+            payload = text_raw[prefix_len:].strip()
+            if payload.lower() in {"clear", "remove", "none", "off", "清除", "删除"}:
+                update_user_profile(whatsapp_id, destination_country=None)
+                logger.info("destination cleared user=%s", whatsapp_id)
+                return _twiml(t("location_cleared", lang))
+            if not payload:
+                return _twiml(t("location_too_long", lang, max_len=_MAX_LOCATION_LEN))
+            if len(payload) > _MAX_LOCATION_LEN:
+                return _twiml(t("location_too_long", lang, max_len=_MAX_LOCATION_LEN))
+            update_user_profile(whatsapp_id, destination_country=payload)
+            logger.info("destination set user=%s value=%s", whatsapp_id, payload)
+            return _twiml(t("location_set_ok", lang, country=payload))
 
         # 2c2. 删除个人数据
         if text_lower.startswith(_DELETE_PREFIX):
@@ -394,14 +423,18 @@ async def whatsapp_webhook(
             )
             return _twiml(t("generating_lore", lang, dish=dish["translated_name"]))
 
-        # 2d. Onboarding / 帮助
+        # 2d. tips 命令：按需返回完整拍照指南（不强推给老用户）
+        if text_lower in _TIPS_TRIGGERS:
+            return _twiml(t("photo_tips_full", lang))
+
+        # 2e. Onboarding / 帮助
         update_user_profile(whatsapp_id)
         if is_new_user:
             greeting = t("welcome_new", lang)
             tips = t("photo_tips_full", lang)
         else:
             greeting = t("welcome_back", lang)
-            tips = t("photo_tips_short", lang)
+            tips = ""  # 老用户文本交互不再推 tips（要看 tips 就用 'tips' 命令）
         return _twiml(
             greeting
             + t("guide", lang, allergens=user_allergens, limit=settings.daily_limit)
