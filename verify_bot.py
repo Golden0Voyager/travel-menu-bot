@@ -391,6 +391,142 @@ def test_webhook_first_visit_detects_lang_from_phone(client):
     assert get_user_profile(user)["ui_language"] == "ja"
 
 
+# ========== Location-aware：手机号国家映射 + location 命令 ==========
+
+def test_country_from_phone_known():
+    from language_detection import country_from_phone
+    assert country_from_phone("whatsapp:+8613812345678") == "China"
+    assert country_from_phone("whatsapp:+6281234567890") == "Indonesia"
+    assert country_from_phone("whatsapp:+819012345678") == "Japan"
+
+
+def test_country_from_phone_3digit_priority():
+    """3 位前缀（如 971/886）必须优先于 2 位前缀匹配。"""
+    from language_detection import country_from_phone
+    assert country_from_phone("whatsapp:+971501234567") == "United Arab Emirates"
+    assert country_from_phone("whatsapp:+966512345678") == "Saudi Arabia"
+    assert country_from_phone("whatsapp:+886912345678") == "Taiwan"
+
+
+def test_country_from_phone_nanp_north_america():
+    """+1 是 NANP，包括 US/Canada/Caribbean —— 用'North America'兜底。"""
+    from language_detection import country_from_phone
+    res = country_from_phone("whatsapp:+15551234567")
+    assert res in {"United States", "North America"}
+
+
+def test_country_from_phone_unknown():
+    from language_detection import country_from_phone
+    assert country_from_phone("whatsapp:+99912345") is None
+    assert country_from_phone("") is None
+    assert country_from_phone("invalid") is None
+
+
+def test_location_command_sets_destination(client):
+    c, _ = client
+    user = "whatsapp:+8613800000300"
+    r = c.post("/webhook", data={"From": user, "Body": "location: Indonesia", "NumMedia": "0"})
+    assert r.status_code == 200
+    text = _decoded(r)
+    assert "Indonesia" in text
+    profile = get_user_profile(user)
+    assert profile["destination_country"] == "Indonesia"
+
+
+def test_location_command_alias_where(client):
+    """where: 巴厘岛 是 location: 的同义词。"""
+    c, _ = client
+    user = "whatsapp:+8613800000301"
+    r = c.post("/webhook", data={"From": user, "Body": "where: 巴厘岛", "NumMedia": "0"})
+    assert r.status_code == 200
+    profile = get_user_profile(user)
+    assert profile["destination_country"] == "巴厘岛"
+
+
+def test_location_command_clear(client):
+    c, _ = client
+    user = "whatsapp:+8613800000302"
+    update_user_profile(user, destination_country="Japan")
+    r = c.post("/webhook", data={"From": user, "Body": "location: clear", "NumMedia": "0"})
+    assert r.status_code == 200
+    profile = get_user_profile(user)
+    assert not profile.get("destination_country")
+
+
+def test_location_command_too_long(client):
+    """destination_country 限长 64 字符，超过给提示。"""
+    c, _ = client
+    r = c.post("/webhook", data={
+        "From": "whatsapp:+8613800000303",
+        "Body": "location: " + "x" * 100,
+        "NumMedia": "0",
+    })
+    assert r.status_code == 200
+    text = _decoded(r)
+    assert "64" in text
+
+
+def test_location_passed_to_analyze(client):
+    """用户设置了 destination_country 时，analyze_and_reply 接收该值。"""
+    c, (fake_analyze, _) = client
+    user = "whatsapp:+6281234567890"
+    update_user_profile(user, allergen_list="peanut", destination_country="Bali")
+    r = c.post("/webhook", data={
+        "From": user, "NumMedia": "1",
+        "MediaUrl0": "https://api.twilio.com/media/x.jpg",
+    })
+    assert r.status_code == 200
+    fake_analyze.assert_awaited_once()
+    kwargs = fake_analyze.await_args.kwargs
+    assert kwargs.get("destination_country") == "Bali"
+    assert kwargs.get("phone_country_hint") == "Indonesia"
+
+
+def test_phone_country_hint_passed_without_destination(client):
+    """没设置 destination 时也透传 phone_country_hint 作为兜底信号。"""
+    c, (fake_analyze, _) = client
+    user = "whatsapp:+8613812345670"
+    update_user_profile(user, allergen_list="peanut")
+    r = c.post("/webhook", data={
+        "From": user, "NumMedia": "1",
+        "MediaUrl0": "https://api.twilio.com/media/x.jpg",
+    })
+    assert r.status_code == 200
+    kwargs = fake_analyze.await_args.kwargs
+    assert not kwargs.get("destination_country")
+    assert kwargs.get("phone_country_hint") == "China"
+
+
+def test_visual_prompt_includes_location_hints():
+    from ai_engine import _build_visual_prompt
+    prompt = _build_visual_prompt(
+        allergens="peanut", target_lang="zh",
+        destination_country="Bali", phone_country_hint="Indonesia",
+    )
+    assert "Bali" in prompt
+    assert "Indonesia" in prompt
+    # precedence 注释必须出现（让模型知道优先用 bill 上的信号）
+    pl = prompt.lower()
+    assert ("trust the bill" in pl) or ("precedence" in pl) or ("priority" in pl)
+
+
+def test_visual_prompt_omits_location_section_when_no_hints():
+    """没有任何 location 信号时，提示词不应包含 location 区块标识。"""
+    from ai_engine import _build_visual_prompt
+    prompt = _build_visual_prompt(allergens="peanut", target_lang="zh")
+    assert "Location hints" not in prompt
+
+
+def test_visual_prompt_only_phone_hint_no_destination():
+    """只有 phone_country_hint 时（用户没显式设置），prompt 仍包含该提示。"""
+    from ai_engine import _build_visual_prompt
+    prompt = _build_visual_prompt(
+        allergens="peanut", target_lang="zh",
+        phone_country_hint="China",
+    )
+    assert "China" in prompt
+
+
 # ========== 货币设置 ==========
 
 def test_set_currency(client):
@@ -625,6 +761,9 @@ _NEW_I18N_KEYS = [
     "dish_report_label",
     "bill_report_label",
     "unknown_image_hint",
+    "location_set_ok",
+    "location_cleared",
+    "location_too_long",
 ]
 
 _SUPPORTED_LANGS = [
@@ -641,7 +780,7 @@ def test_new_i18n_key_resolves_per_lang(key, lang):
     """每个新增 key 在每种支持语言下都必须返回非空字符串，
     且不能 fallback 到 'missing template' 标记。"""
     from i18n import t
-    text = t(key, lang, dish="TEST_DISH", max_index=5)
+    text = t(key, lang, dish="TEST_DISH", max_index=5, country="TEST_COUNTRY", max_len=64)
     assert text, f"empty text for key={key} lang={lang}"
     assert "missing template" not in text, f"missing key={key} lang={lang}"
 
@@ -1610,7 +1749,8 @@ async def test_analyze_and_reply_uses_renderer_and_stores_dict_context(monkeypat
 
 @pytest.mark.asyncio
 async def test_analyze_and_reply_forwards_friendly_string_on_engine_error(monkeypatch):
-    """ai_engine 返回 str（错误路径）时，menu_service 直接发给用户，不调 renderer。"""
+    """ai_engine 返回 str（错误路径）时，menu_service 直接发给用户，不调 renderer。
+    错误消息体会附加精简版拍照 tips（photo_tips_short），帮用户下次拍得更好。"""
     import menu_service
 
     async def fake_analyze(*_args, **_kwargs):
@@ -1633,7 +1773,10 @@ async def test_analyze_and_reply_forwards_friendly_string_on_engine_error(monkey
         media_url="http://x", allergens="", target_lang="zh",
         home_currency="USD", exchange_rate=None, grounding=None,
     )
-    assert sent == ["⚠️ AI 服务繁忙"]
+    assert len(sent) == 1
+    assert "AI 服务繁忙" in sent[0]
+    # 错误时附 photo_tips_short 关键标记
+    assert "拍照小贴士" in sent[0] or "Photo tip" in sent[0]
 
 
 def test_extract_dish_names_removed():
@@ -1793,26 +1936,26 @@ def test_new_user_first_text_includes_photo_tips_full(client):
     assert "整页" in text or "full page" in text.lower(), text
 
 
-def test_returning_user_text_includes_photo_tips_short(client):
-    """老用户文本 onboarding 应含简短 tips，不含详细 6 条。"""
+def test_returning_user_text_omits_photo_tips(client):
+    """老用户文本交互不应包含拍照 tips：他们已经知道怎么拍，每次重复是噪音。"""
     c, _ = client
     user = "whatsapp:+8613800000201"
     update_user_profile(user, ui_language="zh")
     r = c.post("/webhook", data={"From": user, "Body": "hi", "NumMedia": "0"})
     text = _decoded(r)
-    assert "拍照小贴士" in text or "Photo tip" in text
-    assert "覆膜" not in text  # photo_tips_full 中"覆膜菜单"的关键词
+    assert "拍照小贴士" not in text
+    assert "Photo tip" not in text
 
 
-def test_new_user_first_image_schedules_onboarding_before_analysis(client, monkeypatch):
-    """新用户首次发图：BackgroundTasks 中先发 welcome+tips，再调 analyze_and_reply。"""
+def test_new_user_first_image_no_pre_onboarding(client, monkeypatch):
+    """新用户首次发图：tips 不在分析前推送（避免抢戏，先让用户看到结果）。"""
     c, (fake_analyze, _) = client
 
     call_order: list[str] = []
 
     async def fake_send_whatsapp(twilio, to, body):
         if "整页" in body or "full page" in body.lower():
-            call_order.append("onboarding")
+            call_order.append("tips")
         else:
             call_order.append(f"send:{body[:30]}")
 
@@ -1830,9 +1973,51 @@ def test_new_user_first_image_schedules_onboarding_before_analysis(client, monke
     })
     assert r.status_code == 200
 
-    assert "onboarding" in call_order, call_order
     assert "analyze" in call_order, call_order
-    assert call_order.index("onboarding") < call_order.index("analyze")
+    # 任何 tips 都必须在 analyze 之后；不应有 tips 出现在 analyze 之前
+    if "tips" in call_order:
+        assert call_order.index("tips") > call_order.index("analyze"), call_order
+
+
+def test_new_user_first_image_schedules_post_analysis_tips(client, monkeypatch):
+    """新用户首次发图：分析完成后，BackgroundTask 发送 photo_tips_full 作为'下次拍更好'的指导。"""
+    c, (fake_analyze, _) = client
+
+    sent_bodies: list[str] = []
+
+    async def fake_send_whatsapp(twilio, to, body):
+        sent_bodies.append(body)
+
+    monkeypatch.setattr(menu_svc_mod, "send_whatsapp", fake_send_whatsapp)
+
+    r = c.post("/webhook", data={
+        "From": "whatsapp:+8613800000299",
+        "NumMedia": "1",
+        "MediaUrl0": "http://twilio/img.jpg",
+    })
+    assert r.status_code == 200
+    # 分析后会有一条带 photo_tips_full 关键词的消息
+    assert any("整页" in body for body in sent_bodies), sent_bodies
+
+
+def test_tips_command_returns_full_tips(client):
+    """text 'tips' / 'tip' 命令 → 返回 photo_tips_full 完整指南。"""
+    c, _ = client
+    user = "whatsapp:+8613800000400"
+    update_user_profile(user, ui_language="zh")
+    r = c.post("/webhook", data={"From": user, "Body": "tips", "NumMedia": "0"})
+    text = _decoded(r)
+    assert "整页" in text  # photo_tips_full 关键词
+
+
+def test_tips_command_singular_also_works(client):
+    """'tip'（单数）也应触发。"""
+    c, _ = client
+    user = "whatsapp:+8613800000401"
+    update_user_profile(user, ui_language="zh")
+    r = c.post("/webhook", data={"From": user, "Body": "tip", "NumMedia": "0"})
+    text = _decoded(r)
+    assert "整页" in text
 
 
 def test_returning_user_image_does_not_send_onboarding(client, monkeypatch):
