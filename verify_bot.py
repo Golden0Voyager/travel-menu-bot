@@ -618,6 +618,299 @@ def test_visual_prompt_only_phone_hint_no_destination():
     assert "China" in prompt
 
 
+# ========== 口味偏好（dislike / like 软约束）==========
+
+def test_dislike_command_sets(client):
+    c, _ = client
+    user = "whatsapp:+8613899900001"
+    r = c.post("/webhook", data={"From": user, "Body": "dislike: 香菜, 内脏", "NumMedia": "0"})
+    assert r.status_code == 200
+    profile = get_user_profile(user)
+    assert "香菜" in profile["disliked_ingredients"]
+    assert "内脏" in profile["disliked_ingredients"]
+
+
+def test_dislike_command_clear(client):
+    c, _ = client
+    user = "whatsapp:+8613899900002"
+    update_user_profile(user, disliked_ingredients="香菜")
+    r = c.post("/webhook", data={"From": user, "Body": "dislike: clear", "NumMedia": "0"})
+    assert r.status_code == 200
+    assert not get_user_profile(user).get("disliked_ingredients")
+
+
+def test_dislike_command_fullwidth_colon(client):
+    """复用 _PUNCT_NORMALIZE：中文全角冒号也能识别。"""
+    c, _ = client
+    user = "whatsapp:+8613899900003"
+    r = c.post("/webhook", data={"From": user, "Body": "dislike：香菜", "NumMedia": "0"})
+    assert r.status_code == 200
+    assert "香菜" in get_user_profile(user)["disliked_ingredients"]
+
+
+def test_like_command_sets(client):
+    c, _ = client
+    user = "whatsapp:+8613899900004"
+    r = c.post("/webhook", data={"From": user, "Body": "like: 辣, 海鲜, 烤的", "NumMedia": "0"})
+    assert r.status_code == 200
+    profile = get_user_profile(user)
+    assert "辣" in profile["liked_flavors"]
+    assert "海鲜" in profile["liked_flavors"]
+
+
+def test_like_command_clear(client):
+    c, _ = client
+    user = "whatsapp:+8613899900005"
+    update_user_profile(user, liked_flavors="辣")
+    r = c.post("/webhook", data={"From": user, "Body": "like: clear", "NumMedia": "0"})
+    assert r.status_code == 200
+    assert not get_user_profile(user).get("liked_flavors")
+
+
+def test_preferences_too_long(client):
+    """偏好长度上限：与 allergy 一致 200 字符。"""
+    c, _ = client
+    r = c.post("/webhook", data={
+        "From": "whatsapp:+8613899900006",
+        "Body": "dislike: " + "x" * 500,
+        "NumMedia": "0",
+    })
+    assert r.status_code == 200
+    text = _decoded(r)
+    assert "200" in text
+
+
+def test_preferences_passed_to_analyze(client):
+    """像 allergens 一样，likes/dislikes 透传给 menu_service.analyze_and_reply。"""
+    c, (fake_analyze, _) = client
+    user = "whatsapp:+8613899900007"
+    update_user_profile(
+        user,
+        allergen_list="peanut",
+        disliked_ingredients="香菜, 内脏",
+        liked_flavors="辣, 海鲜",
+    )
+    r = c.post("/webhook", data={
+        "From": user, "NumMedia": "1",
+        "MediaUrl0": "https://api.twilio.com/media/x.jpg",
+    })
+    assert r.status_code == 200
+    kwargs = fake_analyze.await_args.kwargs
+    assert "香菜" in kwargs.get("disliked_ingredients", "")
+    assert "辣" in kwargs.get("liked_flavors", "")
+
+
+def test_visual_prompt_includes_preferences():
+    """_build_visual_prompt 收到 likes/dislikes 后在 prompt 里明确标注（软约束）。"""
+    from ai_engine import _build_visual_prompt
+    prompt = _build_visual_prompt(
+        allergens="peanut", target_lang="zh",
+        disliked_ingredients="香菜, 内脏",
+        liked_flavors="辣, 海鲜",
+    )
+    assert "香菜" in prompt
+    assert "海鲜" in prompt
+    # 明确说明软约束（不剔除，仅排序）
+    pl = prompt.lower()
+    assert "soft" in pl or "preference" in pl or "deprioritize" in pl or "bias" in pl
+
+
+def test_visual_prompt_omits_preference_section_when_none():
+    """没有偏好时 prompt 不应有 preferences 区块标识。"""
+    from ai_engine import _build_visual_prompt
+    prompt = _build_visual_prompt(allergens="peanut", target_lang="zh")
+    assert "User preferences" not in prompt
+
+
+# ========== 多轮对话（menu_context 内自由问答）==========
+
+def test_menu_qa_triggers_when_context_present(client, monkeypatch):
+    """有 menu_context + 非命令文本 → 调度 menu_qa BackgroundTask。"""
+    c, _ = client
+    user = "whatsapp:+8613899900100"
+    update_user_profile(user, ui_language="zh")
+
+    # 先模拟一份 menu_context
+    from main import _save_menu_context, app as fastapi_app
+    _save_menu_context(fastapi_app, user, [
+        {"seq": 1, "original_number": "1", "original_name": "Nasi Goreng",
+         "translated_name": "印尼炒饭", "safety": "safe"},
+        {"seq": 2, "original_number": "2", "original_name": "Sate",
+         "translated_name": "沙嗲", "safety": "caution"},
+    ])
+
+    qa_calls: list[dict] = []
+
+    async def fake_qa(*_args, **kwargs):
+        qa_calls.append(kwargs)
+
+    monkeypatch.setattr(menu_svc_mod, "generate_menu_qa_and_reply", fake_qa)
+
+    r = c.post("/webhook", data={
+        "From": user,
+        "Body": "哪道最便宜?",
+        "NumMedia": "0",
+    })
+    assert r.status_code == 200
+    assert len(qa_calls) == 1
+    assert qa_calls[0]["question"] == "哪道最便宜?"
+    assert qa_calls[0]["user_lang"] == "zh"
+    assert len(qa_calls[0]["dishes"]) == 2
+
+
+def test_menu_qa_skipped_when_no_context(client, monkeypatch):
+    """没有 menu_context 时，普通文本走 onboarding fallback，不调 qa。"""
+    c, _ = client
+    user = "whatsapp:+8613899900101"
+    update_user_profile(user, ui_language="zh")
+
+    qa_calls: list[dict] = []
+
+    async def fake_qa(*_args, **kwargs):
+        qa_calls.append(kwargs)
+
+    monkeypatch.setattr(menu_svc_mod, "generate_menu_qa_and_reply", fake_qa)
+
+    r = c.post("/webhook", data={
+        "From": user,
+        "Body": "随便问问",
+        "NumMedia": "0",
+    })
+    assert r.status_code == 200
+    assert qa_calls == []
+    # 应走 fallback：含 welcome_back 关键字
+    text = _decoded(r)
+    assert "您好" in text or "Hello" in text
+
+
+def test_menu_qa_skipped_for_greetings(client, monkeypatch):
+    """问候词（hi/hello/你好/嗨）即使有 menu_context 也不进入 QA，避免误伤。"""
+    c, _ = client
+    user = "whatsapp:+8613899900102"
+    update_user_profile(user, ui_language="zh")
+
+    from main import _save_menu_context, app as fastapi_app
+    _save_menu_context(fastapi_app, user, [
+        {"seq": 1, "original_number": "1", "original_name": "X",
+         "translated_name": "X", "safety": "safe"},
+    ])
+
+    qa_calls: list = []
+
+    async def fake_qa(*_args, **_kwargs):
+        qa_calls.append(1)
+
+    monkeypatch.setattr(menu_svc_mod, "generate_menu_qa_and_reply", fake_qa)
+
+    for greeting in ("hi", "Hello", "你好", "嗨"):
+        c.post("/webhook", data={
+            "From": user, "Body": greeting, "NumMedia": "0",
+        })
+    assert qa_calls == [], "greetings must not route to QA"
+
+
+def test_menu_qa_does_not_consume_quota(client, monkeypatch):
+    """多轮对话不计入每日图片配额（与 tell N 一致）。"""
+    c, _ = client
+    user = "whatsapp:+8613899900103"
+    update_user_profile(user, ui_language="zh")
+
+    from main import _save_menu_context, app as fastapi_app
+    _save_menu_context(fastapi_app, user, [
+        {"seq": 1, "original_number": "1", "original_name": "X",
+         "translated_name": "X", "safety": "safe"},
+    ])
+
+    async def fake_qa(*_args, **_kwargs):
+        pass
+    monkeypatch.setattr(menu_svc_mod, "generate_menu_qa_and_reply", fake_qa)
+
+    profile_before = get_user_profile(user)
+    count_before = (profile_before or {}).get("daily_usage_count") or 0
+
+    c.post("/webhook", data={
+        "From": user, "Body": "哪道更便宜?", "NumMedia": "0",
+    })
+
+    profile_after = get_user_profile(user)
+    count_after = (profile_after or {}).get("daily_usage_count") or 0
+    assert count_after == count_before, "menu_qa must not increment daily quota"
+
+
+def test_menu_qa_too_long_question_rejected(client, monkeypatch):
+    """超长问题（>200 字符）不应调度 QA，给提示。"""
+    c, _ = client
+    user = "whatsapp:+8613899900104"
+    update_user_profile(user, ui_language="zh")
+
+    from main import _save_menu_context, app as fastapi_app
+    _save_menu_context(fastapi_app, user, [
+        {"seq": 1, "original_number": "1", "original_name": "X",
+         "translated_name": "X", "safety": "safe"},
+    ])
+
+    qa_calls: list = []
+
+    async def fake_qa(*_args, **_kwargs):
+        qa_calls.append(1)
+    monkeypatch.setattr(menu_svc_mod, "generate_menu_qa_and_reply", fake_qa)
+
+    r = c.post("/webhook", data={
+        "From": user, "Body": "x" * 300, "NumMedia": "0",
+    })
+    assert r.status_code == 200
+    assert qa_calls == [], "long question should not trigger QA"
+
+
+@pytest.mark.asyncio
+async def test_answer_menu_question_calls_gemini(monkeypatch):
+    """menu_qa.answer_menu_question 调 Gemini text 返回 str（成功路径）。"""
+    import menu_qa
+
+    fake_response = MagicMock()
+    fake_response.text = "Sate 沙嗲 看起来最辣，符合你的口味。"
+
+    async def fake_generate(*_args, **_kwargs):
+        return fake_response
+
+    monkeypatch.setattr(menu_qa._client.aio.models, "generate_content", fake_generate)
+
+    result = await menu_qa.answer_menu_question(
+        question="哪道最辣?",
+        dishes=[
+            {"seq": 1, "original_name": "Nasi Goreng", "translated_name": "印尼炒饭", "safety": "safe"},
+            {"seq": 2, "original_name": "Sate", "translated_name": "沙嗲", "safety": "caution"},
+        ],
+        user_lang="zh",
+        allergens="peanut",
+        likes="辣",
+        dislikes="香菜",
+        destination_country=None,
+    )
+    assert "沙嗲" in result or "Sate" in result
+
+
+@pytest.mark.asyncio
+async def test_answer_menu_question_friendly_fallback_on_error(monkeypatch):
+    """Gemini 出错时，menu_qa 返回友好的 str（不抛）。"""
+    import menu_qa
+    from google.genai import errors as genai_errors
+
+    async def fake_generate(*_args, **_kwargs):
+        raise genai_errors.APIError(429, {"error": {"message": "rate limit"}})
+
+    monkeypatch.setattr(menu_qa._client.aio.models, "generate_content", fake_generate)
+
+    result = await menu_qa.answer_menu_question(
+        question="哪道辣?", dishes=[{"seq": 1, "original_name": "X",
+        "translated_name": "X", "safety": "safe"}],
+        user_lang="zh", allergens="", likes=None, dislikes=None,
+        destination_country=None,
+    )
+    assert isinstance(result, str)
+    assert "⚠️" in result
+
+
 # ========== 货币设置 ==========
 
 def test_set_currency(client):
@@ -855,6 +1148,11 @@ _NEW_I18N_KEYS = [
     "location_set_ok",
     "location_cleared",
     "location_too_long",
+    "dislike_set_ok",
+    "dislike_cleared",
+    "like_set_ok",
+    "like_cleared",
+    "answering_question",
 ]
 
 _SUPPORTED_LANGS = [
@@ -871,7 +1169,8 @@ def test_new_i18n_key_resolves_per_lang(key, lang):
     """每个新增 key 在每种支持语言下都必须返回非空字符串，
     且不能 fallback 到 'missing template' 标记。"""
     from i18n import t
-    text = t(key, lang, dish="TEST_DISH", max_index=5, country="TEST_COUNTRY", max_len=64)
+    text = t(key, lang, dish="TEST_DISH", max_index=5, country="TEST_COUNTRY",
+            max_len=64, ingredients="TEST_INGREDIENTS", flavors="TEST_FLAVORS")
     assert text, f"empty text for key={key} lang={lang}"
     assert "missing template" not in text, f"missing key={key} lang={lang}"
 
