@@ -99,6 +99,104 @@ class MenuReport(BaseModel):
     )
 
 
+# ========== 全程陪餐：菜品照片 / 账单照片 schema ==========
+
+class ImageType(str, Enum):
+    """Discriminator for VisualReport sub-routing."""
+    MENU = "menu"
+    DISH = "dish"
+    BILL = "bill"
+    UNKNOWN = "unknown"
+
+
+class DishReport(BaseModel):
+    """端上来的单道菜照片分析结果。
+
+    用户拍刚上的菜，告诉他：这是什么菜 / 食材有没有过敏原 / 看起来对不对 / 卫生提示。
+    """
+    original_name: str | None = Field(
+        default=None,
+        description="Dish name in original language if identifiable from appearance."
+    )
+    translated_name: str | None = Field(
+        default=None,
+        description="Translated dish name in target language."
+    )
+    looks_authentic: bool = Field(
+        default=True,
+        description="True if the dish looks like a typical version of itself."
+    )
+    visible_ingredients: list[str] = Field(
+        default_factory=list,
+        description="Ingredients clearly visible in the photo, in target language."
+    )
+    allergen_risks: list[Allergen] = Field(
+        default_factory=list,
+        description="Allergen labels (canonical enum) detected from visible ingredients."
+    )
+    portion_note: str | None = Field(
+        default=None,
+        description="Optional remark on portion size vs typical, in target language."
+    )
+    hygiene_caution: str | None = Field(
+        default=None,
+        description="Optional hygiene observation (e.g. undercooked, raw garnish), in target language."
+    )
+    overall_assessment: str = Field(
+        description="One short sentence: what this dish is and whether to enjoy it, in target language."
+    )
+
+
+class BillItem(BaseModel):
+    """账单上的一项明细。"""
+    name: str | None = Field(
+        default=None,
+        description="Item name as printed; null if illegible."
+    )
+    price: str = Field(description="Item price as printed, e.g. '50K IDR'.")
+
+
+class BillReport(BaseModel):
+    """账单照片分析结果。
+
+    解决"我有没有被多收？/ 要不要付小费？"两个最常见焦虑。
+    """
+    items: list[BillItem] = Field(default_factory=list)
+    subtotal: str | None = Field(default=None, description="Pre-tax pre-service subtotal if present.")
+    service_charge: str | None = Field(
+        default=None,
+        description="Service charge line if present, e.g. '6.5K IDR (10%)'."
+    )
+    tax: str | None = Field(
+        default=None,
+        description="Tax line if present, e.g. '7.15K IDR (11%)'."
+    )
+    total: str = Field(description="Grand total as printed on the bill.")
+    total_converted: str | None = Field(
+        default=None,
+        description="Total converted to user's home currency, e.g. '38 CNY'."
+    )
+    tipping_advice: str = Field(
+        description="One short sentence on local tipping etiquette in target language."
+    )
+    anomaly_warnings: list[str] = Field(
+        default_factory=list,
+        description="Specific anomalies in target language, e.g. duplicate items, overcharge vs menu."
+    )
+
+
+class VisualReport(BaseModel):
+    """统一图片分析报告。AI 根据图片内容选择 image_type，填对应子报告。"""
+    image_type: ImageType
+    menu_report: MenuReport | None = None
+    dish_report: DishReport | None = None
+    bill_report: BillReport | None = None
+    routing_note: str | None = Field(
+        default=None,
+        description="User-facing hint in target language when image_type=unknown."
+    )
+
+
 def _build_http_options() -> types.HttpOptions | None:
     """若环境里配了 HTTPS_PROXY / ALL_PROXY（大陆常见），同时把它传给 sync + async httpx client。
 
@@ -276,6 +374,135 @@ async def analyze_menu_with_allergens(
         return MenuReport.model_validate_json(text)
     except Exception:
         logger.exception("gemini returned malformed json: %s", text[:500])
+        return "⚠️ AI 输出格式异常，请稍后重试。"
+
+
+def _build_visual_prompt(
+    allergens: str,
+    target_lang: str,
+    home_currency: str | None = None,
+    exchange_rate: float | None = None,
+    grounding_context: str | None = None,
+) -> str:
+    """全程陪餐统一提示词：先判别图片类型，再填对应子报告。
+
+    复用 menu 现有提示词作为 image_type=menu 的子规则，新增 dish/bill 子规则。
+    """
+    menu_block = _build_system_prompt(
+        allergens, target_lang, home_currency, exchange_rate, grounding_context,
+    )
+
+    price_convert_for_bill = ""
+    if home_currency and exchange_rate:
+        price_convert_for_bill = (
+            f"\n  Also fill bill_report.total_converted as the grand total in "
+            f"{home_currency} using rate 1 IDR = {exchange_rate:.6f} {home_currency}, "
+            f"e.g. '38 {home_currency}'."
+        )
+
+    return (
+        "Role: You are a Michelin chef + clinical dietitian + travel concierge specializing in "
+        "Southeast Asian cuisine. The user sent a photo from somewhere along their dining journey.\n\n"
+        "Task: First, classify the photo into one of four types, then fill ONLY the matching "
+        "sub-report:\n\n"
+        "1. image_type='menu' — printed/written menu with multiple dishes listed.\n"
+        "   Fill menu_report following these per-dish rules:\n"
+        f"{menu_block}\n"
+        "   Leave dish_report, bill_report, routing_note as null.\n\n"
+        "2. image_type='dish' — a single served plate of food (the user has received the dish).\n"
+        "   Fill dish_report:\n"
+        f"   - original_name: dish name in its native language if recognizable, else null.\n"
+        f"   - translated_name: name in {target_lang}, else null.\n"
+        "   - looks_authentic: true unless something looks visibly wrong (e.g. wrong color, "
+        "missing key component, overly modified version).\n"
+        f"   - visible_ingredients: list 3-8 ingredients clearly visible, written in {target_lang}.\n"
+        "   - allergen_risks: list of canonical allergen labels (Peanut, Tree Nut, Milk, Egg, Soy, "
+        "Wheat, Fish, Shellfish, Mollusk, Sesame, Sulfite, Mustard, Celery, Lupin) you can confirm "
+        "or strongly suspect from the appearance. Independent of user allergens.\n"
+        f"   - portion_note: optional one-line remark in {target_lang} if portion looks unusual.\n"
+        f"   - hygiene_caution: optional one-line caution in {target_lang} if you see anything "
+        "concerning (undercooked, raw garnish in unsafe-water region, etc).\n"
+        f"   - overall_assessment: one short sentence in {target_lang}: what the dish is and "
+        f"whether it's safe given user's allergens [{allergens}].\n"
+        "   Leave menu_report, bill_report, routing_note as null.\n\n"
+        "3. image_type='bill' — restaurant bill / receipt.\n"
+        "   Fill bill_report:\n"
+        "   - items: list of BillItem; if a line is illegible, set name=null and price='?'.\n"
+        "   - subtotal / service_charge / tax: extract if printed, else null.\n"
+        "   - total: grand total as printed.\n"
+        f"   - total_converted: total in {home_currency or 'home currency'} (skip if no rate)."
+        f"{price_convert_for_bill}\n"
+        f"   - tipping_advice: one short sentence in {target_lang} on local tipping custom. "
+        "Mention if service is already included (no extra tip needed).\n"
+        f"   - anomaly_warnings: list anything suspicious in {target_lang} (duplicate items, "
+        "math doesn't add up, line item far above local norm). Empty list when fine.\n"
+        "   Leave menu_report, dish_report, routing_note as null.\n\n"
+        "4. image_type='unknown' — photo is not recognizably a menu, dish, or bill "
+        "(e.g. landscape, screenshot, unrelated object).\n"
+        f"   Fill ONLY routing_note: one short sentence in {target_lang} kindly asking the user "
+        f"to send a menu / dish / bill photo. Leave all sub-reports null.\n\n"
+        "Output: a single JSON object conforming to VisualReport schema."
+    )
+
+
+async def analyze_visual(
+    image_bytes: bytes,
+    allergens: str,
+    target_lang: str = "zh",
+    home_currency: str | None = None,
+    exchange_rate: float | None = None,
+    grounding_context: str | None = None,
+) -> VisualReport | str:
+    """统一图片入口：自动判别 menu / dish / bill / unknown，填对应子报告。
+
+    失败路径返回 str（面向用户的友好提示），调用方据 isinstance 区分。
+    """
+    try:
+        compressed = _compress_image(image_bytes)
+    except Exception:
+        logger.exception("image preprocess failed")
+        return "⚠️ 图片格式无法识别，请重新拍摄一张清晰的照片。"
+
+    try:
+        response = await _client.aio.models.generate_content(
+            model=settings.gemini_model,
+            contents=[
+                "请分析这张图片。",
+                types.Part.from_bytes(data=compressed, mime_type="image/jpeg"),
+            ],
+            config=types.GenerateContentConfig(
+                system_instruction=_build_visual_prompt(
+                    allergens, target_lang, home_currency, exchange_rate, grounding_context,
+                ),
+                response_mime_type="application/json",
+                response_schema=VisualReport,
+                temperature=0.3,
+            ),
+        )
+    except errors.APIError as e:
+        logger.exception("gemini visual api error code=%s message=%s",
+                         getattr(e, "code", "?"), str(e))
+        code = getattr(e, "code", None)
+        if code == 429:
+            return "⚠️ AI 服务当前繁忙，请 1 分钟后重试。"
+        if code == 404:
+            return "⚠️ AI 模型配置错误，请联系开发者。"
+        if code == 400:
+            return "⚠️ 图片无法识别，请确认照片清晰可读。"
+        return "⚠️ AI 解析失败，请稍后重试。"
+    except Exception:
+        logger.exception("gemini visual unexpected error")
+        return "⚠️ AI 解析异常，请稍后重试。"
+
+    text = response.text
+    if not text:
+        logger.warning("gemini visual empty text, candidates=%s", response.candidates)
+        return "⚠️ AI 未能识别图片内容，请换一张更清晰的照片。"
+
+    try:
+        return VisualReport.model_validate_json(text)
+    except Exception:
+        logger.exception("gemini visual malformed json: %s", text[:500])
         return "⚠️ AI 输出格式异常，请稍后重试。"
 
 
