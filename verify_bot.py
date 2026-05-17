@@ -122,6 +122,97 @@ def test_empty_body_returns_204(client):
     assert r.status_code == 204
 
 
+# ========== 命令标点容错（全角冒号 / 等号 / 多余空格）==========
+
+def test_allergy_command_fullwidth_colon(client):
+    """中文 IME 默认是全角冒号 `：`，必须能识别。"""
+    c, _ = client
+    user = "whatsapp:+8613811111111"
+    r = c.post("/webhook", data={"From": user, "Body": "allergy：花生", "NumMedia": "0"})
+    assert r.status_code == 200
+    assert get_user_profile(user)["allergen_list"] == "花生"
+
+
+def test_allergy_command_equals_sign(client):
+    """等号 `=` 也作为分隔符的别名。"""
+    c, _ = client
+    user = "whatsapp:+8613811111112"
+    r = c.post("/webhook", data={"From": user, "Body": "allergy = peanut", "NumMedia": "0"})
+    assert r.status_code == 200
+    assert get_user_profile(user)["allergen_list"] == "peanut"
+
+
+def test_allergy_command_space_around_colon(client):
+    """冒号前后有多余空格也应识别（用户常见手抖）。"""
+    c, _ = client
+    user = "whatsapp:+8613811111113"
+    r = c.post("/webhook", data={"From": user, "Body": "Allergy : Peanut", "NumMedia": "0"})
+    assert r.status_code == 200
+    assert get_user_profile(user)["allergen_list"] == "peanut"
+
+
+def test_location_command_fullwidth_colon(client):
+    c, _ = client
+    user = "whatsapp:+8613811111114"
+    r = c.post("/webhook", data={"From": user, "Body": "location：东京", "NumMedia": "0"})
+    assert r.status_code == 200
+    assert get_user_profile(user)["destination_country"] == "东京"
+
+
+def test_where_command_fullwidth_colon(client):
+    c, _ = client
+    user = "whatsapp:+8613811111115"
+    r = c.post("/webhook", data={"From": user, "Body": "where：巴厘岛", "NumMedia": "0"})
+    assert r.status_code == 200
+    assert get_user_profile(user)["destination_country"] == "巴厘岛"
+
+
+def test_currency_command_fullwidth_colon(client):
+    c, _ = client
+    user = "whatsapp:+8613811111116"
+    r = c.post("/webhook", data={"From": user, "Body": "currency：CNY", "NumMedia": "0"})
+    assert r.status_code == 200
+    assert get_user_profile(user)["home_currency"] == "CNY"
+
+
+def test_lang_command_fullwidth_colon(client):
+    c, _ = client
+    user = "whatsapp:+8613811111117"
+    r = c.post("/webhook", data={"From": user, "Body": "lang：zh", "NumMedia": "0"})
+    assert r.status_code == 200
+    assert get_user_profile(user)["ui_language"] == "zh"
+
+
+def test_delete_command_fullwidth_colon(client):
+    """delete：all 中文冒号清除数据也应识别。"""
+    c, _ = client
+    user = "whatsapp:+8613811111118"
+    update_user_profile(user, allergen_list="peanut")
+    r = c.post("/webhook", data={"From": user, "Body": "delete：all", "NumMedia": "0"})
+    assert r.status_code == 200
+    assert get_user_profile(user) is None
+
+
+def test_punctuation_normalize_only_first_occurrence(client):
+    """count=1：仅归一化第一个分隔符，payload 内的冒号字符必须保留。"""
+    c, _ = client
+    user = "whatsapp:+8613811111119"
+    r = c.post("/webhook", data={"From": user, "Body": "where: Tokyo:Shinjuku", "NumMedia": "0"})
+    assert r.status_code == 200
+    val = get_user_profile(user)["destination_country"]
+    assert "Tokyo" in val and "Shinjuku" in val
+
+
+def test_strict_commands_unchanged_by_normalize(client):
+    """不带冒号的命令（tips / order / tell）不应被归一化影响。"""
+    c, _ = client
+    user = "whatsapp:+8613811111120"
+    update_user_profile(user, ui_language="zh")
+    r = c.post("/webhook", data={"From": user, "Body": "tips", "NumMedia": "0"})
+    text = _decoded(r)
+    assert "整页" in text  # photo_tips_full 关键词
+
+
 # ========== 图片路径 ==========
 
 def test_image_webhook_enqueues_job(client):
