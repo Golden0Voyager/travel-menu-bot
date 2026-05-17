@@ -15,6 +15,7 @@ from twilio.rest import Client as TwilioClient
 import renderer
 from ai_engine import ImageType, analyze_visual
 from config import settings
+from i18n import t
 from phrase_generator import generate_ordering_phrases
 
 logger = logging.getLogger(__name__)
@@ -79,28 +80,35 @@ async def analyze_and_reply(
     home_currency: str,
     exchange_rate: float | None,
     grounding: str | None,
+    destination_country: str | None = None,
+    phone_country_hint: str | None = None,
     on_dishes_extracted: Callable[[str, list[dict]], Awaitable[None]] | None = None,
 ) -> None:
     """全程陪餐入口：下载图片 → analyze_visual 判别 menu/dish/bill →
     render_visual_report 渲染 → 发回用户 → 仅在 MENU 时写 dishes 上下文。
 
-    on_dishes_extracted 收 list[dict]（仅菜单类型触发），每个 dict 含 seq /
-    original_number / original_name / translated_name / safety，供后续 order N
-    与 tell N 使用。dish / bill / unknown 都不写 menu_context。
+    location 三层信号叠加：bill OCR > destination_country > phone_country_hint。
+    通过 ai_engine.analyze_visual 注入到 Gemini system prompt 中。
+
+    错误路径（ai_engine 返回 str）会附加 photo_tips_short 帮用户下次拍得更好。
+    on_dishes_extracted 收 list[dict]（仅菜单类型触发），dish / bill / unknown 都不写。
     """
     logger.info(
-        "analyze_and_reply start user=%s lang=%s currency=%s",
-        whatsapp_id, target_lang, home_currency,
+        "analyze_and_reply start user=%s lang=%s currency=%s dest=%s phone_hint=%s",
+        whatsapp_id, target_lang, home_currency, destination_country, phone_country_hint,
     )
 
     image_bytes = await download_twilio_media(http, media_url)
     result = await analyze_visual(
         image_bytes, allergens, target_lang, home_currency, exchange_rate, grounding,
+        destination_country=destination_country,
+        phone_country_hint=phone_country_hint,
     )
 
-    # 错误路径：ai_engine 返回 str（friendly message），直接转发
+    # 错误路径：ai_engine 返回 str（friendly message）。附加精简拍照 tips。
     if isinstance(result, str):
-        await send_whatsapp(twilio, whatsapp_id, result)
+        message = result + t("photo_tips_short", target_lang)
+        await send_whatsapp(twilio, whatsapp_id, message)
         logger.info("analyze_and_reply forwarded engine error user=%s", whatsapp_id)
         return
 
