@@ -86,6 +86,92 @@ def lang_from_phone(whatsapp_id: str) -> str | None:
     return None
 
 
+# 国家码 → 国家/地区名（英文，供 Gemini 提示词用作 location hint）。
+# 比 COUNTRY_CODE_TO_LANG 粒度更细：区分 HK / Macau / Taiwan，因为它们的
+# 餐饮和小费文化与大陆显著不同。
+COUNTRY_CODE_TO_COUNTRY: dict[str, str] = {
+    # 3 位前缀（longest-first 匹配）
+    "852": "Hong Kong",
+    "853": "Macau",
+    "886": "Taiwan",
+    "971": "United Arab Emirates",
+    "966": "Saudi Arabia",
+    "972": "Israel",
+    "962": "Jordan",
+    "961": "Lebanon",
+    "974": "Qatar",
+    "964": "Iraq",
+    "967": "Yemen",
+    "973": "Bahrain",
+    "965": "Kuwait",
+    "968": "Oman",
+    "351": "Portugal",
+    "358": "Finland",
+    "420": "Czech Republic",
+    "380": "Ukraine",
+    # 2 位前缀
+    "20": "Egypt",
+    "27": "South Africa",
+    "30": "Greece",
+    "31": "Netherlands",
+    "32": "Belgium",
+    "33": "France",
+    "34": "Spain",
+    "36": "Hungary",
+    "39": "Italy",
+    "41": "Switzerland",
+    "43": "Austria",
+    "44": "United Kingdom",
+    "45": "Denmark",
+    "46": "Sweden",
+    "47": "Norway",
+    "48": "Poland",
+    "49": "Germany",
+    "51": "Peru",
+    "52": "Mexico",
+    "54": "Argentina",
+    "55": "Brazil",
+    "56": "Chile",
+    "57": "Colombia",
+    "58": "Venezuela",
+    "60": "Malaysia",
+    "61": "Australia",
+    "62": "Indonesia",
+    "63": "Philippines",
+    "64": "New Zealand",
+    "65": "Singapore",
+    "66": "Thailand",
+    "81": "Japan",
+    "82": "South Korea",
+    "84": "Vietnam",
+    "86": "China",
+    "90": "Turkey",
+    "91": "India",
+    "92": "Pakistan",
+    # 1 位前缀
+    "1": "North America",  # NANP: US / Canada / Caribbean — 小费文化相近
+    "7": "Russia",         # Russia / Kazakhstan
+}
+
+
+def country_from_phone(whatsapp_id: str) -> str | None:
+    """从 `whatsapp:+XXX...` 解析国家/地区名（longest-prefix 匹配，英文）。
+
+    供 Gemini 视觉分析提示词的 Tier-3 location hint 用。未知前缀返回 None。
+    """
+    if not whatsapp_id:
+        return None
+    digits = whatsapp_id.removeprefix("whatsapp:").lstrip("+").strip()
+    if not digits.isdigit():
+        return None
+    for n in (3, 2, 1):
+        if len(digits) >= n:
+            prefix = digits[:n]
+            if prefix in COUNTRY_CODE_TO_COUNTRY:
+                return COUNTRY_CODE_TO_COUNTRY[prefix]
+    return None
+
+
 def detect_initial_language(
     whatsapp_id: str, body: str | None, supported: set[str]
 ) -> str:
