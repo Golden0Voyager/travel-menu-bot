@@ -37,7 +37,9 @@ def init_db() -> None:
                 last_interaction TIMESTAMP,
                 ui_language TEXT DEFAULT 'en',
                 home_currency TEXT DEFAULT 'USD',
-                destination_country TEXT
+                destination_country TEXT,
+                disliked_ingredients TEXT,
+                liked_flavors TEXT
             )
             """
         )
@@ -55,6 +57,12 @@ def init_db() -> None:
         if "destination_country" not in cols:
             conn.execute("ALTER TABLE user_profiles ADD COLUMN destination_country TEXT")
             logger.info("schema migrated: added destination_country column")
+        if "disliked_ingredients" not in cols:
+            conn.execute("ALTER TABLE user_profiles ADD COLUMN disliked_ingredients TEXT")
+            logger.info("schema migrated: added disliked_ingredients column")
+        if "liked_flavors" not in cols:
+            conn.execute("ALTER TABLE user_profiles ADD COLUMN liked_flavors TEXT")
+            logger.info("schema migrated: added liked_flavors column")
 
         # 菜谱知识库表
         conn.execute(
