@@ -64,6 +64,10 @@ _TELL_ARGS_RE = re.compile(r"^\s*tell\s+(\d+)\s*$", re.IGNORECASE)
 # 容错对象：中文全角冒号、等号、冒号前后多余空格。仅替换首个分隔符，
 # 保证 payload 内的合法冒号（如 'where: Tokyo:Shinjuku'）不被破坏。
 _PUNCT_NORMALIZE = re.compile(r"\s*[:：=]\s*")
+# 逗号归一化：中文全角逗号 `，` 和 Chinese enum 顿号 `、` → ASCII `,`。
+# 全局替换（不限制 count）：'order 1，2，3' 一次性全部正常化。
+# 影响范围：order 命令的索引列表；allergy/like/dislike 的多值 payload。
+_COMMA_NORMALIZE = re.compile(r"[，、]")
 _MENU_CONTEXT_TTL = 1800  # 30 分钟
 
 
@@ -303,9 +307,10 @@ async def whatsapp_webhook(
     # --- 情况 2：文本 ---
     if Body:
         text_raw = Body.strip()
-        # text_cmd：归一化首个分隔符（全角冒号 / 等号 / 多余空格）。
+        # text_cmd：归一化首个分隔符（全角冒号 / 等号 / 多余空格）+ 所有逗号（全角 / 顿号）。
         # 用于命令前缀匹配 + payload 截取；保留大小写以便 Allergy: Peanut 仍能正确提取。
         text_cmd = _PUNCT_NORMALIZE.sub(":", text_raw, count=1)
+        text_cmd = _COMMA_NORMALIZE.sub(",", text_cmd)
         text_lower = text_cmd.lower()
 
         # 2_help. 帮助命令（精准匹配，优先级最高）
