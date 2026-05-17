@@ -56,6 +56,10 @@ _ALLERGEN_SANITIZE_RE = re.compile(r"[^\w\s,一-鿿\-\+]", re.UNICODE)
 _CURRENCY_RE = re.compile(r"^[A-Z]{3}$")
 _ORDER_ARGS_RE = re.compile(r"^\s*order\s+([\d,\s]+)\s*$", re.IGNORECASE)
 _TELL_ARGS_RE = re.compile(r"^\s*tell\s+(\d+)\s*$", re.IGNORECASE)
+# 命令分隔符归一化：把第一个 [空白]*[: ：=][空白]* 规整成 ':'。
+# 容错对象：中文全角冒号、等号、冒号前后多余空格。仅替换首个分隔符，
+# 保证 payload 内的合法冒号（如 'where: Tokyo:Shinjuku'）不被破坏。
+_PUNCT_NORMALIZE = re.compile(r"\s*[:：=]\s*")
 _MENU_CONTEXT_TTL = 1800  # 30 分钟
 
 
@@ -290,7 +294,10 @@ async def whatsapp_webhook(
     # --- 情况 2：文本 ---
     if Body:
         text_raw = Body.strip()
-        text_lower = text_raw.lower()
+        # text_cmd：归一化首个分隔符（全角冒号 / 等号 / 多余空格）。
+        # 用于命令前缀匹配 + payload 截取；保留大小写以便 Allergy: Peanut 仍能正确提取。
+        text_cmd = _PUNCT_NORMALIZE.sub(":", text_raw, count=1)
+        text_lower = text_cmd.lower()
 
         # 2_help. 帮助命令（精准匹配，优先级最高）
         if text_lower in _HELP_TRIGGERS:
@@ -311,7 +318,7 @@ async def whatsapp_webhook(
 
         # 2a. 设置过敏原
         if text_lower.startswith(_ALLERGY_PREFIX):
-            payload = text_raw[len(_ALLERGY_PREFIX):].strip()
+            payload = text_cmd[len(_ALLERGY_PREFIX):].strip()
             if len(payload) > _MAX_ALLERGY_LEN:
                 return _twiml(t("allergy_too_long", lang, max_len=_MAX_ALLERGY_LEN))
             allergens = _normalize_allergens(payload)
@@ -323,7 +330,7 @@ async def whatsapp_webhook(
 
         # 2b. 设置语言
         if text_lower.startswith(_LANG_PREFIX):
-            code = text_raw[len(_LANG_PREFIX):].strip().lower()
+            code = text_cmd[len(_LANG_PREFIX):].strip().lower()
             if not is_supported_language(code):
                 supported = ", ".join(settings.supported_languages)
                 return _twiml(t("lang_invalid", lang, value=code, supported=supported))
@@ -333,7 +340,7 @@ async def whatsapp_webhook(
 
         # 2c. 设置货币
         if text_lower.startswith(_CURRENCY_PREFIX):
-            code = text_raw[len(_CURRENCY_PREFIX):].strip().upper()
+            code = text_cmd[len(_CURRENCY_PREFIX):].strip().upper()
             if not _CURRENCY_RE.match(code):
                 return _twiml(t("currency_invalid", lang, value=code))
             update_user_profile(whatsapp_id, home_currency=code)
@@ -343,7 +350,7 @@ async def whatsapp_webhook(
         # 2c1. 设置目的地（location: / where: 同义）— 影响小费建议 + 地域风味
         if text_lower.startswith(_LOCATION_PREFIX) or text_lower.startswith(_WHERE_PREFIX):
             prefix_len = len(_LOCATION_PREFIX) if text_lower.startswith(_LOCATION_PREFIX) else len(_WHERE_PREFIX)
-            payload = text_raw[prefix_len:].strip()
+            payload = text_cmd[prefix_len:].strip()
             if payload.lower() in {"clear", "remove", "none", "off", "清除", "删除"}:
                 update_user_profile(whatsapp_id, destination_country=None)
                 logger.info("destination cleared user=%s", whatsapp_id)
@@ -358,7 +365,7 @@ async def whatsapp_webhook(
 
         # 2c2. 删除个人数据
         if text_lower.startswith(_DELETE_PREFIX):
-            arg = text_raw[len(_DELETE_PREFIX):].strip().lower()
+            arg = text_cmd[len(_DELETE_PREFIX):].strip().lower()
             if arg == "all":
                 _clear_menu_context(app, whatsapp_id)
                 delete_user_profile(whatsapp_id)
