@@ -36,7 +36,8 @@ def init_db() -> None:
                 last_reset_date DATE,
                 last_interaction TIMESTAMP,
                 ui_language TEXT DEFAULT 'en',
-                home_currency TEXT DEFAULT 'USD'
+                home_currency TEXT DEFAULT 'USD',
+                destination_country TEXT
             )
             """
         )
@@ -51,6 +52,9 @@ def init_db() -> None:
         if "home_currency" not in cols:
             conn.execute("ALTER TABLE user_profiles ADD COLUMN home_currency TEXT DEFAULT 'USD'")
             logger.info("schema migrated: added home_currency column")
+        if "destination_country" not in cols:
+            conn.execute("ALTER TABLE user_profiles ADD COLUMN destination_country TEXT")
+            logger.info("schema migrated: added destination_country column")
 
         # 菜谱知识库表
         conn.execute(
