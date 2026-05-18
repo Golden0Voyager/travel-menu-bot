@@ -28,7 +28,11 @@ def init_db() -> None:
         conn.execute(
             """
             CREATE TABLE IF NOT EXISTS user_profiles (
-                whatsapp_id TEXT PRIMARY KEY,
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                phone_number TEXT UNIQUE,
+                whatsapp_id TEXT UNIQUE,
+                auth_provider TEXT DEFAULT 'whatsapp',
+                provider_user_id TEXT,
                 target_language TEXT DEFAULT 'zh',
                 allergen_list TEXT,
                 state TEXT DEFAULT 'idle',
@@ -43,7 +47,7 @@ def init_db() -> None:
             )
             """
         )
-        # 旧库迁移
+        # 旧库迁移（列级别）
         cols = {row["name"] for row in conn.execute("PRAGMA table_info(user_profiles)")}
         if "last_reset_date" not in cols:
             conn.execute("ALTER TABLE user_profiles ADD COLUMN last_reset_date DATE")
@@ -63,6 +67,58 @@ def init_db() -> None:
         if "liked_flavors" not in cols:
             conn.execute("ALTER TABLE user_profiles ADD COLUMN liked_flavors TEXT")
             logger.info("schema migrated: added liked_flavors column")
+
+        # 主键迁移：whatsapp_id TEXT PK -> id INTEGER PK AUTOINCREMENT
+        if "id" not in cols:
+            logger.info("schema migration started: rebuilding user_profiles with auto-increment id")
+            conn.execute("PRAGMA foreign_keys = OFF")
+            conn.execute("BEGIN TRANSACTION")
+            conn.execute(
+                """
+                CREATE TABLE user_profiles_new (
+                    id INTEGER PRIMARY KEY AUTOINCREMENT,
+                    phone_number TEXT UNIQUE,
+                    whatsapp_id TEXT UNIQUE,
+                    auth_provider TEXT DEFAULT 'whatsapp',
+                    provider_user_id TEXT,
+                    target_language TEXT DEFAULT 'zh',
+                    allergen_list TEXT,
+                    state TEXT DEFAULT 'idle',
+                    daily_usage_count INTEGER DEFAULT 0,
+                    last_reset_date DATE,
+                    last_interaction TIMESTAMP,
+                    ui_language TEXT DEFAULT 'en',
+                    home_currency TEXT DEFAULT 'USD',
+                    destination_country TEXT,
+                    disliked_ingredients TEXT,
+                    liked_flavors TEXT
+                )
+                """
+            )
+            conn.execute(
+                """
+                INSERT INTO user_profiles_new (
+                    whatsapp_id, phone_number, target_language, allergen_list,
+                    state, daily_usage_count, last_reset_date, last_interaction,
+                    ui_language, home_currency, destination_country,
+                    disliked_ingredients, liked_flavors
+                )
+                SELECT
+                    whatsapp_id, whatsapp_id as phone_number, target_language, allergen_list,
+                    state, daily_usage_count, last_reset_date, last_interaction,
+                    ui_language, home_currency, destination_country,
+                    disliked_ingredients, liked_flavors
+                FROM user_profiles
+                """
+            )
+            conn.execute("DROP TABLE user_profiles")
+            conn.execute("ALTER TABLE user_profiles_new RENAME TO user_profiles")
+            conn.execute("CREATE INDEX IF NOT EXISTS idx_user_phone ON user_profiles(phone_number)")
+            conn.execute("CREATE INDEX IF NOT EXISTS idx_user_whatsapp ON user_profiles(whatsapp_id)")
+            conn.execute("CREATE INDEX IF NOT EXISTS idx_user_provider ON user_profiles(auth_provider, provider_user_id)")
+            conn.execute("COMMIT")
+            conn.execute("PRAGMA foreign_keys = ON")
+            logger.info("schema migration completed: user_profiles rebuilt with auto-increment id")
 
         # 菜谱知识库表
         conn.execute(
@@ -93,6 +149,14 @@ def get_user_profile(whatsapp_id: str) -> dict[str, Any] | None:
     with _connect() as conn:
         row = conn.execute(
             "SELECT * FROM user_profiles WHERE whatsapp_id = ?", (whatsapp_id,)
+        ).fetchone()
+        return dict(row) if row else None
+
+
+def get_user_profile_by_id(user_id: int) -> dict[str, Any] | None:
+    with _connect() as conn:
+        row = conn.execute(
+            "SELECT * FROM user_profiles WHERE id = ?", (user_id,)
         ).fetchone()
         return dict(row) if row else None
 
