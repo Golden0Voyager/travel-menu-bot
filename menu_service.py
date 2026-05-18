@@ -125,6 +125,16 @@ async def analyze_and_reply(
         whatsapp_id, result.image_type.value, len(text),
     )
 
+    # Phase 3：持久化分析结果到数据库（尽力而为，失败不影响主流程）
+    try:
+        import database as _db
+        profile = _db.get_user_profile(whatsapp_id)
+        if profile:
+            from services.shared_core import persist_analysis_result
+            persist_analysis_result(profile["id"], result, text)
+    except Exception:
+        logger.exception("persist analysis result failed user=%s", whatsapp_id)
+
     # 只有菜单类型才写入 menu_context；dish/bill/unknown 都不写
     if (
         on_dishes_extracted
