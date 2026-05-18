@@ -14,6 +14,7 @@ from database import init_db
 from exchange_rate import fetch_rates_from_api
 from knowledge_base import build_grounding_context, load_all_dishes, load_knowledge_base
 from logging_conf import setup_logging
+from routers.mobile import router as mobile_router
 from routers.webhook import router as webhook_router
 from services.whatsapp_service import (
     _clear_menu_context,
@@ -38,6 +39,7 @@ async def lifespan(app: FastAPI):
     app.state.twilio = TwilioClient(settings.twilio_account_sid, settings.twilio_auth_token)
 
     app.state.menu_context = {}
+    app.state.menu_tasks = {}
     app.state.exchange_rates = await fetch_rates_from_api()
     if app.state.exchange_rates:
         logger.info("exchange rates loaded: %d currencies", len(app.state.exchange_rates))
@@ -59,6 +61,7 @@ async def lifespan(app: FastAPI):
 
 app = FastAPI(lifespan=lifespan)
 app.include_router(webhook_router)
+app.include_router(mobile_router)
 
 
 @app.get("/healthz")
