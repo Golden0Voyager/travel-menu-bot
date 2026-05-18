@@ -4,10 +4,13 @@
     .venv/bin/pytest verify_bot.py -v
     或 .venv/bin/python verify_bot.py
 """
+import datetime
 import html
 import os
 import time
 from unittest.mock import AsyncMock, MagicMock
+
+from fastapi import HTTPException
 
 # 测试前置：写入占位环境变量并关闭签名校验
 os.environ.setdefault("GEMINI_API_KEY", "test_key")
@@ -2619,6 +2622,573 @@ async def test_dish_lore_returns_friendly_on_api_error(monkeypatch):
     monkeypatch.setattr(dish_lore._client.aio.models, "generate_content", fake_generate)
     result = await dish_lore.generate_dish_lore("X", "X", "zh", "")
     assert "⚠️" in result
+
+
+# ========== Phase 2: JWT auth ==========
+
+@pytest.fixture
+def jwt_secret(monkeypatch):
+    monkeypatch.setattr(settings, "jwt_secret", "super-secret-key-for-testing-only-32")
+
+
+def test_jwt_create_and_verify_access_token(jwt_secret):
+    from auth.jwt_auth import create_access_token, verify_token
+    token = create_access_token(user_id=42)
+    payload = verify_token(token)
+    assert payload["sub"] == "42"
+    assert payload["type"] == "access"
+    assert payload["aud"] == settings.jwt_audience
+    assert payload["iss"] == settings.jwt_issuer
+
+
+def test_jwt_create_and_verify_refresh_token(jwt_secret):
+    from auth.jwt_auth import create_refresh_token, verify_token
+    token = create_refresh_token(user_id=99)
+    payload = verify_token(token, token_type="refresh")
+    assert payload["sub"] == "99"
+    assert payload["type"] == "refresh"
+
+
+def test_jwt_verify_expired_token(jwt_secret):
+    from auth.jwt_auth import verify_token
+    import jwt as pyjwt_lib
+    past = datetime.datetime.now(datetime.timezone.utc) - datetime.timedelta(hours=1)
+    token = pyjwt_lib.encode(
+        {
+            "sub": "1",
+            "iat": past - datetime.timedelta(days=1),
+            "exp": past,
+            "aud": settings.jwt_audience,
+            "iss": settings.jwt_issuer,
+            "type": "access",
+        },
+        settings.jwt_secret,
+        algorithm="HS256",
+    )
+    with pytest.raises(HTTPException) as exc_info:
+        verify_token(token)
+    assert exc_info.value.status_code == 401
+
+
+def test_jwt_verify_invalid_signature(jwt_secret):
+    from auth.jwt_auth import verify_token
+    import jwt as pyjwt_lib
+    bad_token = pyjwt_lib.encode({"sub": "1"}, "wrong-secret", algorithm="HS256")
+    with pytest.raises(HTTPException) as exc_info:
+        verify_token(bad_token)
+    assert exc_info.value.status_code == 401
+
+
+def test_jwt_verify_wrong_token_type(jwt_secret):
+    from auth.jwt_auth import create_refresh_token, verify_token
+    refresh = create_refresh_token(user_id=1)
+    with pytest.raises(HTTPException) as exc_info:
+        verify_token(refresh, token_type="access")
+    assert exc_info.value.status_code == 401
+
+
+def test_jwt_verify_missing_required_claims(jwt_secret):
+    from auth.jwt_auth import verify_token
+    import jwt as pyjwt_lib
+    token = pyjwt_lib.encode(
+        {"sub": "1", "exp": datetime.datetime.now(datetime.timezone.utc) + datetime.timedelta(hours=1)},
+        settings.jwt_secret,
+        algorithm="HS256",
+    )
+    with pytest.raises(HTTPException) as exc_info:
+        verify_token(token)
+    assert exc_info.value.status_code == 401
+
+
+def test_jwt_create_without_secret_raises():
+    from auth.jwt_auth import create_access_token
+    old = settings.jwt_secret
+    settings.jwt_secret = None
+    try:
+        with pytest.raises(RuntimeError):
+            create_access_token(user_id=1)
+    finally:
+        settings.jwt_secret = old
+
+
+@pytest.mark.asyncio
+async def test_get_current_user_id_success(jwt_secret):
+    from auth.jwt_auth import create_access_token, get_current_user_id
+    token = create_access_token(user_id=77)
+    user_id = await get_current_user_id(token=token)
+    assert user_id == 77
+
+
+@pytest.mark.asyncio
+async def test_get_current_user_id_missing_token():
+    from auth.jwt_auth import get_current_user_id
+    with pytest.raises(HTTPException) as exc_info:
+        await get_current_user_id(token=None)
+    assert exc_info.value.status_code == 401
+
+
+# ========== Phase 2: OAuth verification ==========
+
+def _make_rsa_keypair():
+    from cryptography.hazmat.primitives.asymmetric import rsa
+    from cryptography.hazmat.primitives import serialization
+    private_key = rsa.generate_private_key(public_exponent=65537, key_size=2048)
+    public_pem = private_key.public_key().public_bytes(
+        encoding=serialization.Encoding.PEM,
+        format=serialization.PublicFormat.SubjectPublicKeyInfo,
+    )
+    return private_key, public_pem
+
+
+def _make_test_jwk(public_pem: bytes):
+    import base64
+    import jwt as pyjwt_lib
+    from cryptography.hazmat.primitives.serialization import load_pem_public_key
+    pub = load_pem_public_key(public_pem)
+    public_numbers = pub.public_numbers()
+    n_bytes = public_numbers.n.to_bytes((public_numbers.n.bit_length() + 7) // 8, "big")
+    e_bytes = public_numbers.e.to_bytes((public_numbers.e.bit_length() + 7) // 8, "big")
+    jwk_dict = {
+        "kty": "RSA",
+        "kid": "test-key-1",
+        "use": "sig",
+        "n": base64.urlsafe_b64encode(n_bytes).rstrip(b"=").decode("ascii"),
+        "e": base64.urlsafe_b64encode(e_bytes).rstrip(b"=").decode("ascii"),
+    }
+    return pyjwt_lib.PyJWK(jwk_dict, algorithm="RS256")
+
+
+class _FakeJWKSet:
+    def __init__(self, jwk):
+        self._jwk = jwk
+
+    def get_signing_key(self, kid):
+        if kid == self._jwk.key_id:
+            return self._jwk
+        raise Exception("key not found")
+
+
+def _make_apple_token(private_key, sub: str = "apple-user-123"):
+    import jwt as pyjwt_lib
+    now = datetime.datetime.now(datetime.timezone.utc)
+    return pyjwt_lib.encode(
+        {
+            "sub": sub,
+            "aud": "com.test.bundle",
+            "iss": "https://appleid.apple.com",
+            "iat": now,
+            "exp": now + datetime.timedelta(hours=1),
+        },
+        private_key,
+        algorithm="RS256",
+        headers={"kid": "test-key-1"},
+    )
+
+
+def _make_google_token(private_key, sub: str = "google-user-456"):
+    import jwt as pyjwt_lib
+    now = datetime.datetime.now(datetime.timezone.utc)
+    return pyjwt_lib.encode(
+        {
+            "sub": sub,
+            "aud": "test-client-id.apps.googleusercontent.com",
+            "iss": "https://accounts.google.com",
+            "iat": now,
+            "exp": now + datetime.timedelta(hours=1),
+        },
+        private_key,
+        algorithm="RS256",
+        headers={"kid": "test-key-1"},
+    )
+
+
+@pytest.mark.asyncio
+async def test_verify_apple_id_token_success(monkeypatch):
+    from services import oauth_verify
+    private_key, public_pem = _make_rsa_keypair()
+    jwk = _make_test_jwk(public_pem)
+    fake_jwks = _FakeJWKSet(jwk)
+
+    async def fake_fetch(url):
+        assert url == oauth_verify.APPLE_JWKS_URL
+        return fake_jwks
+
+    monkeypatch.setattr(oauth_verify, "_fetch_jwks", fake_fetch)
+    monkeypatch.setattr(settings, "apple_bundle_id", "com.test.bundle")
+
+    token = _make_apple_token(private_key, sub="apple-123")
+    result = await oauth_verify.verify_apple_id_token(token)
+    assert result == "apple-123"
+
+
+@pytest.mark.asyncio
+async def test_verify_google_id_token_success(monkeypatch):
+    from services import oauth_verify
+    private_key, public_pem = _make_rsa_keypair()
+    jwk = _make_test_jwk(public_pem)
+    fake_jwks = _FakeJWKSet(jwk)
+
+    async def fake_fetch(url):
+        assert url == oauth_verify.GOOGLE_JWKS_URL
+        return fake_jwks
+
+    monkeypatch.setattr(oauth_verify, "_fetch_jwks", fake_fetch)
+    monkeypatch.setattr(settings, "google_client_id", "test-client-id.apps.googleusercontent.com")
+
+    token = _make_google_token(private_key, sub="google-456")
+    result = await oauth_verify.verify_google_id_token(token)
+    assert result == "google-456"
+
+
+@pytest.mark.asyncio
+async def test_verify_apple_id_token_missing_config(monkeypatch):
+    from services import oauth_verify
+    monkeypatch.setattr(settings, "apple_bundle_id", None)
+    with pytest.raises(RuntimeError):
+        await oauth_verify.verify_apple_id_token("dummy")
+
+
+@pytest.mark.asyncio
+async def test_verify_google_id_token_missing_config(monkeypatch):
+    from services import oauth_verify
+    monkeypatch.setattr(settings, "google_client_id", None)
+    with pytest.raises(RuntimeError):
+        await oauth_verify.verify_google_id_token("dummy")
+
+
+@pytest.mark.asyncio
+async def test_verify_apple_id_token_bad_signature(monkeypatch):
+    from services import oauth_verify
+    private_key, public_pem = _make_rsa_keypair()
+    jwk = _make_test_jwk(public_pem)
+    fake_jwks = _FakeJWKSet(jwk)
+
+    monkeypatch.setattr(oauth_verify, "_fetch_jwks", lambda url: fake_jwks)
+    monkeypatch.setattr(settings, "apple_bundle_id", "com.test.bundle")
+
+    # 用另一个密钥签发 token，导致签名不匹配
+    other_private, _ = _make_rsa_keypair()
+    bad_token = _make_apple_token(other_private, sub="x")
+
+    with pytest.raises(Exception):
+        await oauth_verify.verify_apple_id_token(bad_token)
+
+
+# ========== Phase 2: mobile_service ==========
+
+@pytest.mark.asyncio
+async def test_login_with_oauth_apple_new_user(monkeypatch, jwt_secret):
+    import services.mobile_service as mobile_svc
+    from auth import jwt_auth
+
+    monkeypatch.setattr(mobile_svc, "verify_apple_id_token", AsyncMock(return_value="apple-uid-123"))
+    monkeypatch.setattr(mobile_svc, "verify_google_id_token", AsyncMock())
+    monkeypatch.setattr(mobile_svc, "get_user_profile_by_provider", lambda p, uid: None)
+    monkeypatch.setattr(mobile_svc, "upsert_user_by_provider", lambda **kw: 42)
+
+    result = await mobile_svc.login_with_oauth("apple", "fake_id_token")
+    assert result.access_token
+    assert result.refresh_token
+    assert result.token_type == "bearer"
+
+
+@pytest.mark.asyncio
+async def test_login_with_oauth_google_existing_user(monkeypatch, jwt_secret):
+    import services.mobile_service as mobile_svc
+
+    monkeypatch.setattr(mobile_svc, "verify_google_id_token", AsyncMock(return_value="google-uid-456"))
+    monkeypatch.setattr(mobile_svc, "verify_apple_id_token", AsyncMock())
+    monkeypatch.setattr(mobile_svc, "get_user_profile_by_provider", lambda p, uid: {"id": 99})
+
+    result = await mobile_svc.login_with_oauth("google", "fake_id_token")
+    assert result.access_token
+    assert result.refresh_token
+
+
+@pytest.mark.asyncio
+async def test_login_with_oauth_unsupported_provider(jwt_secret):
+    import services.mobile_service as mobile_svc
+    with pytest.raises(ValueError):
+        await mobile_svc.login_with_oauth("facebook", "fake")
+
+
+def test_analysis_task_lifecycle():
+    import services.mobile_service as mobile_svc
+    tasks = {}
+    task_id = mobile_svc.create_analysis_task(tasks)
+    assert task_id
+    assert tasks[task_id]["status"] == "queued"
+    assert tasks[task_id]["result"] is None
+
+    task = mobile_svc.get_analysis_task(tasks, task_id)
+    assert task["status"] == "queued"
+
+    mobile_svc.update_analysis_task(tasks, task_id, "completed", "report text")
+    task = mobile_svc.get_analysis_task(tasks, task_id)
+    assert task["status"] == "completed"
+    assert task["result"] == "report text"
+
+    assert mobile_svc.get_analysis_task(tasks, "nonexistent") is None
+
+
+# ========== Phase 2: mobile router ==========
+
+@pytest.fixture
+def mobile_client(client):
+    c, _ = client
+    return c
+
+
+def _mobile_auth_header(user_id: int = 42) -> dict[str, str]:
+    from auth.jwt_auth import create_access_token
+    token = create_access_token(user_id)
+    return {"Authorization": f"Bearer {token}"}
+
+
+def test_mobile_auth_login_success(mobile_client, monkeypatch, jwt_secret):
+    import routers.mobile as mobile_router
+    from models.schemas import TokenResponse
+    monkeypatch.setattr(
+        mobile_router, "login_with_oauth",
+        AsyncMock(return_value=TokenResponse(access_token="acc", refresh_token="ref")),
+    )
+    resp = mobile_client.post("/api/v1/auth/login", json={"provider": "apple", "id_token": "fake"})
+    assert resp.status_code == 200
+    data = resp.json()
+    assert data["access_token"] == "acc"
+    assert data["refresh_token"] == "ref"
+    assert data["token_type"] == "bearer"
+
+
+def test_mobile_auth_login_bad_provider(mobile_client):
+    # Pydantic 校验不合法 provider 时直接返回 422，无需走到业务层
+    resp = mobile_client.post("/api/v1/auth/login", json={"provider": "bad", "id_token": "fake"})
+    assert resp.status_code == 422
+
+
+def test_mobile_auth_refresh_success(mobile_client, monkeypatch, jwt_secret):
+    from auth import jwt_auth
+    refresh = jwt_auth.create_refresh_token(user_id=77)
+    resp = mobile_client.post("/api/v1/auth/refresh", json={"refresh_token": refresh})
+    assert resp.status_code == 200
+    data = resp.json()
+    assert data["access_token"]
+    assert data["refresh_token"]
+    assert data["token_type"] == "bearer"
+
+
+def test_mobile_auth_refresh_invalid(mobile_client):
+    resp = mobile_client.post("/api/v1/auth/refresh", json={"refresh_token": "bad.token.here"})
+    assert resp.status_code == 401
+
+
+def test_mobile_profile_success(mobile_client, monkeypatch, jwt_secret):
+    import routers.mobile as mobile_router
+    monkeypatch.setattr(mobile_router, "get_user_profile_by_id", lambda uid: {
+        "id": uid,
+        "target_language": "zh",
+        "allergen_list": "peanut",
+        "ui_language": "zh",
+        "home_currency": "CNY",
+        "destination_country": "Indonesia",
+        "daily_usage_count": 3,
+        "last_reset_date": None,
+    })
+    resp = mobile_client.get("/api/v1/user/profile", headers=_mobile_auth_header(42))
+    assert resp.status_code == 200
+    data = resp.json()
+    assert data["id"] == 42
+    assert data["target_language"] == "zh"
+    assert data["allergen_list"] == "peanut"
+    assert data["home_currency"] == "CNY"
+
+
+def test_mobile_profile_unauthorized(mobile_client):
+    resp = mobile_client.get("/api/v1/user/profile")
+    assert resp.status_code == 401
+
+
+def test_mobile_profile_not_found(mobile_client, monkeypatch, jwt_secret):
+    import routers.mobile as mobile_router
+    monkeypatch.setattr(mobile_router, "get_user_profile_by_id", lambda uid: None)
+    resp = mobile_client.get("/api/v1/user/profile", headers=_mobile_auth_header(99))
+    assert resp.status_code == 404
+
+
+def test_mobile_analyze_success(mobile_client, monkeypatch, jwt_secret):
+    import routers.mobile as mobile_router
+    monkeypatch.setattr(mobile_router, "check_and_reserve_usage_by_id", lambda uid, limit: (True, 19))
+    resp = mobile_client.post(
+        "/api/v1/menu/analyze",
+        headers=_mobile_auth_header(42),
+        files={"image": ("menu.jpg", b"fake_image", "image/jpeg")},
+    )
+    assert resp.status_code == 200
+    data = resp.json()
+    assert data["task_id"]
+    assert data["status"] == "queued"
+
+
+def test_mobile_analyze_quota_exceeded(mobile_client, monkeypatch, jwt_secret):
+    import routers.mobile as mobile_router
+    monkeypatch.setattr(mobile_router, "check_and_reserve_usage_by_id", lambda uid, limit: (False, 0))
+    resp = mobile_client.post(
+        "/api/v1/menu/analyze",
+        headers=_mobile_auth_header(42),
+        files={"image": ("menu.jpg", b"fake_image", "image/jpeg")},
+    )
+    assert resp.status_code == 429
+
+
+def test_mobile_analyze_status_success(mobile_client, monkeypatch, jwt_secret):
+    import services.mobile_service as mobile_svc
+    task_id = mobile_svc.create_analysis_task(mobile_client.app.state.menu_tasks)
+    mobile_svc.update_analysis_task(mobile_client.app.state.menu_tasks, task_id, "completed", "report text")
+    resp = mobile_client.get(f"/api/v1/menu/analyze/{task_id}", headers=_mobile_auth_header(42))
+    assert resp.status_code == 200
+    data = resp.json()
+    assert data["task_id"] == task_id
+    assert data["status"] == "completed"
+    assert data["result"] == "report text"
+
+
+def test_mobile_analyze_status_not_found(mobile_client, jwt_secret):
+    resp = mobile_client.get("/api/v1/menu/analyze/nonexistent", headers=_mobile_auth_header(42))
+    assert resp.status_code == 404
+
+
+# ========== Phase 3: menu history persistence ==========
+
+def test_create_menu_session_and_get(client):
+    c, _ = client
+    from database import create_menu_session, get_menu_session_by_id, get_menu_sessions_by_user
+    sid = create_menu_session(user_id=1, image_type="menu", status="completed", result_text="report", report_json=None)
+    assert sid
+    session = get_menu_session_by_id(sid)
+    assert session["user_id"] == 1
+    assert session["image_type"] == "menu"
+    assert session["result_text"] == "report"
+    sessions = get_menu_sessions_by_user(1)
+    assert len(sessions) == 1
+
+
+def test_create_menu_dish_and_get(client):
+    c, _ = client
+    from database import create_menu_dish, get_menu_dishes_by_session
+    create_menu_dish(session_id=1, seq=1, original_number="5", original_name="Nasi", translated_name="炒饭", safety="safe", attributes="Vegan", allergens="Peanut")
+    create_menu_dish(session_id=1, seq=2, original_number=None, original_name="Sate", translated_name="沙嗲", safety="caution", attributes=None, allergens=None)
+    dishes = get_menu_dishes_by_session(1)
+    assert len(dishes) == 2
+    assert dishes[0]["original_name"] == "Nasi"
+    assert dishes[1]["seq"] == 2
+
+
+def test_get_menu_sessions_by_user_ordering(client):
+    c, _ = client
+    from database import create_menu_session, get_menu_sessions_by_user
+    create_menu_session(user_id=7, image_type="menu", status="completed", result_text="r1", report_json=None)
+    create_menu_session(user_id=7, image_type="dish", status="completed", result_text="r2", report_json=None)
+    sessions = get_menu_sessions_by_user(7, limit=10)
+    assert len(sessions) == 2
+    # 默认 DESC 排序，最新的在前面
+    assert sessions[0]["image_type"] == "dish"
+    assert sessions[1]["image_type"] == "menu"
+
+
+def test_persist_analysis_result_menu_type(client, monkeypatch):
+    c, _ = client
+    from services import shared_core
+    from ai_engine import Dish, DishSafety, ImageType, MenuReport, VisualReport
+
+    calls = []
+    monkeypatch.setattr(shared_core, "create_menu_session", lambda **kw: calls.append(("session", kw)) or 42)
+    monkeypatch.setattr(shared_core, "create_menu_dish", lambda **kw: calls.append(("dish", kw)))
+
+    visual = VisualReport(
+        image_type=ImageType.MENU,
+        menu_report=MenuReport(
+            risk_summary="ok",
+            dishes=[
+                Dish(seq=1, original_number="5", original_name="Nasi", translated_name="炒饭", safety=DishSafety.SAFE, attributes=[], allergens=[]),
+                Dish(seq=2, original_name="Sate", translated_name="沙嗲", safety=DishSafety.CAUTION),
+            ],
+        ),
+    )
+    sid = shared_core.persist_analysis_result(user_id=1, visual_report=visual, result_text="report text")
+    assert sid == 42
+    session_calls = [c for c in calls if c[0] == "session"]
+    dish_calls = [c for c in calls if c[0] == "dish"]
+    assert len(session_calls) == 1
+    assert session_calls[0][1]["image_type"] == "menu"
+    assert len(dish_calls) == 2
+    assert dish_calls[0][1]["original_name"] == "Nasi"
+
+
+def test_persist_analysis_result_dish_type(client, monkeypatch):
+    c, _ = client
+    from services import shared_core
+    from ai_engine import DishReport, ImageType, VisualReport
+
+    calls = []
+    monkeypatch.setattr(shared_core, "create_menu_session", lambda **kw: calls.append(("session", kw)) or 99)
+    monkeypatch.setattr(shared_core, "create_menu_dish", lambda **kw: calls.append(("dish", kw)))
+
+    visual = VisualReport(
+        image_type=ImageType.DISH,
+        dish_report=DishReport(original_name="Sate", translated_name="沙嗲", overall_assessment="ok"),
+    )
+    sid = shared_core.persist_analysis_result(user_id=2, visual_report=visual, result_text="dish report")
+    assert sid == 99
+    dish_calls = [c for c in calls if c[0] == "dish"]
+    assert len(dish_calls) == 0  # dish 类型不写入 menu_dishes
+
+
+def test_mobile_menu_history_empty(mobile_client, jwt_secret):
+    resp = mobile_client.get("/api/v1/menu/history", headers=_mobile_auth_header(42))
+    assert resp.status_code == 200
+    data = resp.json()
+    assert data["sessions"] == []
+    assert data["total"] == 0
+
+
+def test_mobile_menu_history_with_sessions(mobile_client, jwt_secret):
+    import database as db
+    db.create_menu_session(user_id=42, image_type="menu", status="completed", result_text="r1", report_json=None)
+    db.create_menu_session(user_id=42, image_type="dish", status="completed", result_text="r2", report_json=None)
+    resp = mobile_client.get("/api/v1/menu/history", headers=_mobile_auth_header(42))
+    assert resp.status_code == 200
+    data = resp.json()
+    assert data["total"] == 2
+    assert data["sessions"][0]["image_type"] == "dish"
+    assert data["sessions"][1]["image_type"] == "menu"
+
+
+def test_mobile_menu_session_detail_success(mobile_client, jwt_secret):
+    import database as db
+    sid = db.create_menu_session(user_id=42, image_type="menu", status="completed", result_text="report", report_json=None)
+    db.create_menu_dish(sid, 1, "5", "Nasi", "炒饭", "safe", "Vegan", "Peanut")
+    db.create_menu_dish(sid, 2, None, "Sate", "沙嗲", "caution", None, None)
+    resp = mobile_client.get(f"/api/v1/menu/{sid}", headers=_mobile_auth_header(42))
+    assert resp.status_code == 200
+    data = resp.json()
+    assert data["id"] == sid
+    assert data["image_type"] == "menu"
+    assert len(data["dishes"]) == 2
+    assert data["dishes"][0]["original_name"] == "Nasi"
+    assert data["dishes"][0]["attributes"] == ["Vegan"]
+    assert data["dishes"][0]["allergens"] == ["Peanut"]
+
+
+def test_mobile_menu_session_detail_not_found(mobile_client, jwt_secret):
+    resp = mobile_client.get("/api/v1/menu/99999", headers=_mobile_auth_header(42))
+    assert resp.status_code == 404
+
+
+def test_mobile_menu_session_detail_forbidden(mobile_client, jwt_secret):
+    import database as db
+    sid = db.create_menu_session(user_id=99, image_type="menu", status="completed", result_text="report", report_json=None)
+    resp = mobile_client.get(f"/api/v1/menu/{sid}", headers=_mobile_auth_header(42))
+    assert resp.status_code == 403
 
 
 if __name__ == "__main__":
