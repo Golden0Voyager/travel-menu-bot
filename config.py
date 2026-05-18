@@ -36,5 +36,10 @@ class Settings(BaseSettings):
         description="汇率 API 地址（frankfurter.dev 免费无需 key）",
     )
 
+    # JWT（移动端认证预留，Phase 2 启用）
+    jwt_secret: str | None = Field(None, description="JWT 签名密钥")
+    jwt_algorithm: str = Field("HS256", description="JWT 算法")
+    jwt_access_token_expire_days: int = Field(7, description="Access Token 有效期（天）")
+
 
 settings = Settings()  # type: ignore[call-arg]
