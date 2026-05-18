@@ -1,6 +1,6 @@
 # Travel Menu Bot — 移动端平台扩展设计文档
 
-> 状态：待实现计划拆分  
+> 状态：Phase 1 ✅ 已完成（2026-05-18）| Phase 2-5 待拆分  
 > 决策：方案 B（统一后端重构）  
 
 ---
@@ -345,6 +345,11 @@ Gemini 分析所需图片以 `bytes` 形式直接传入 `ai_engine.analyze_visua
    - 所有数据库操作函数从按 `whatsapp_id` 查找改为按 `user_id`（内部）或 `whatsapp_id`（Twilio 入口）查找。
 5. **验证**：跑全量 `verify_bot.py`，确保所有 WhatsApp 命令（allergy、lang、currency、order、tell、location、dislike、like 等）100% 通过。
 
+> **Phase 1 完成状态（2026-05-18）**：> - ✅ `auth/`、`routers/`、`services/` 目录已创建
+> - ✅ `user_profiles` 主键迁移为 `id AUTOINCREMENT`，`whatsapp_id` 保留 `UNIQUE`
+> - ✅ `main.py` 精简为纯净入口，735 项测试全量通过
+> - ✅ `pyjwt` 依赖与 JWT 配置预留已就位
+
 ### Phase 2：新增移动端 API
 
 6. 实现 `auth/jwt_auth.py`（PyJWT 签发/校验）。
@@ -375,7 +380,40 @@ Gemini 分析所需图片以 `bytes` 形式直接传入 `ai_engine.analyze_visua
 
 ---
 
-## 9. 风险与回滚策略
+## 9. Git 分支策略（2026-05-18 新增）
+
+### 分支模型
+
+| 分支 | 用途 | Render 部署 | 保护级别 |
+|---|---|---|---|
+| `feat/synchronous-backgroundtasks` | **当前稳定基线**：Phase 1 完成后不再直接开发新功能 | ✅ 是 | 高 |
+| `feat/mobile-api` | Phase 2 移动端 API 开发（建议从基线切出） | ❌ 否 | 中 |
+| `feat/db-extension` | Phase 3 数据库扩展 | ❌ 否 | 中 |
+| `main` | 长期主干，未来 Render 部署目标 | ❌ 暂否 | 高 |
+
+### 工作流
+
+1. **基线保护**：`feat/synchronous-backgroundtasks` 是 Render 在线服务的部署源，**禁止直接推送未经测试的代码**。
+2. **新功能隔离**：每个 Phase 从基线切独立 feature 分支：
+   ```bash
+   git checkout feat/synchronous-backgroundtasks
+   git checkout -b feat/mobile-api
+   ```
+3. **验证后合并**：feature 分支本地跑通 `verify_bot.py` + Postman collection 后，再合并回基线：
+   ```bash
+   git checkout feat/synchronous-backgroundtasks
+   git merge feat/mobile-api
+   ```
+4. **紧急回滚**：如果合并后 Render 异常，立即 `git revert` 或 `git reset --hard` 回基线。
+
+### 为什么不再继续在当前分支开发
+
+- Render 自动部署触发频繁，未经验证的 Phase 2 代码（JWT、OAuth、文件上传）会直接暴露在在线环境。
+- 分层重构已完成，`services/shared_core.py` 作为稳定接口层，新功能分支可以安全复用。
+
+---
+
+## 10. 风险与回滚策略
 
 | 风险 | 影响 | 缓解措施 |
 |---|---|---|
@@ -392,7 +430,7 @@ Gemini 分析所需图片以 `bytes` 形式直接传入 `ai_engine.analyze_visua
 
 ---
 
-## 10. 决策摘要
+## 11. 决策摘要
 
 | 决策项 | 选择 |
 |---|---|
