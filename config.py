@@ -36,10 +36,17 @@ class Settings(BaseSettings):
         description="汇率 API 地址（frankfurter.dev 免费无需 key）",
     )
 
-    # JWT（移动端认证预留，Phase 2 启用）
-    jwt_secret: str | None = Field(None, description="JWT 签名密钥")
+    # JWT（移动端认证，Phase 2 启用）
+    jwt_secret: str | None = Field(None, description="JWT 签名密钥（HS256）")
     jwt_algorithm: str = Field("HS256", description="JWT 算法")
     jwt_access_token_expire_days: int = Field(7, description="Access Token 有效期（天）")
+    jwt_audience: str = Field("travel-menu", description="JWT aud 声明")
+    jwt_issuer: str = Field("tmb-api", description="JWT iss 声明")
+    jwt_refresh_token_expire_days: int = Field(30, description="Refresh Token 有效期（天）")
+
+    # OAuth（Apple / Google Sign-In）
+    apple_bundle_id: str | None = Field(None, description="Apple Bundle ID，用于验证 id_token")
+    google_client_id: str | None = Field(None, description="Google OAuth Client ID，用于验证 id_token")
 
 
 settings = Settings()  # type: ignore[call-arg]
