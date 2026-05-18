@@ -1,6 +1,6 @@
 # Travel Menu Bot — 移动端平台扩展设计文档
 
-> 状态：Phase 1 ✅ 已完成（2026-05-18）| Phase 2-5 待拆分  
+> 状态：Phase 1 ✅ 已完成（2026-05-18）| Phase 2 ✅ 已完成（2026-05-18）| Phase 3 ✅ 已完成（2026-05-18）| Phase 4-5 待拆分  
 > 决策：方案 B（统一后端重构）  
 
 ---
@@ -350,19 +350,32 @@ Gemini 分析所需图片以 `bytes` 形式直接传入 `ai_engine.analyze_visua
 > - ✅ `main.py` 精简为纯净入口，735 项测试全量通过
 > - ✅ `pyjwt` 依赖与 JWT 配置预留已就位
 
-### Phase 2：新增移动端 API
+### Phase 2：新增移动端 API ✅ 已完成（2026-05-18）
 
-6. 实现 `auth/jwt_auth.py`（PyJWT 签发/校验）。
-7. 实现 `routers/mobile.py`：
-   - `POST /api/v1/auth/login`（Apple/Google id_token 验签）；
-   - `POST /api/v1/menu/analyze`（multipart 图片上传，复用 `shared_core.py`）。
-8. 验证：Postman collection 跑通所有移动端接口。
+6. ✅ 实现 `auth/jwt_auth.py`（PyJWT 签发/校验，HS256，aud/iss 校验，type 区分 access/refresh）。
+7. ✅ 实现 `services/oauth_verify.py`（Apple/Google id_token RS256 验签 via JWKS）。
+8. ✅ 实现 `services/mobile_service.py`（OAuth 登录、菜单分析任务管理）。
+9. ✅ 实现 `models/schemas.py`（LoginRequest、TokenResponse、UserResponse、AnalyzeResponse、TaskStatusResponse）。
+10. ✅ 实现 `routers/mobile.py`：
+    - `POST /api/v1/auth/login`（Apple/Google id_token 验签 → JWT）；
+    - `POST /api/v1/auth/refresh`（Refresh Token 换发新 Access Token）；
+    - `GET /api/v1/user/profile`（JWT 认证后返回用户档案）；
+    - `POST /api/v1/menu/analyze`（multipart 图片上传，BackgroundTask 异步分析）；
+    - `GET /api/v1/menu/analyze/{task_id}`（轮询任务状态与结果）。
+11. ✅ `main.py` 挂载 mobile router，`lifespan` 初始化 `menu_tasks` 状态池。
+12. ✅ 验证：`verify_bot.py` 全量 764 项测试通过（含 29 项新增 Phase 2 测试）。
 
-### Phase 3：数据库扩展（预留表）
+### Phase 3：数据库扩展（菜单历史持久化）✅ 已完成（2026-05-18）
 
-9. 创建 `menu_sessions`、`menu_dishes` 表。
-10. 修改 `shared_core.py`，AI 分析成功后写入 `menu_sessions` + `menu_dishes`。
-11. 实现 `GET /api/v1/menu/history` 和 `GET /api/v1/menu/{session_id}`。
+13. ✅ 创建 `menu_sessions`、`menu_dishes` 表（含索引）。
+14. ✅ 实现 `database.py` CRUD：`create_menu_session`、`create_menu_dish`、`get_menu_sessions_by_user`、`get_menu_session_by_id`、`get_menu_dishes_by_session`。
+15. ✅ 填充 `shared_core.py`：`persist_analysis_result` 将 `VisualReport` 写入 `menu_sessions`，`image_type=MENU` 时展开写入 `menu_dishes`。
+16. ✅ `menu_service.py`（WhatsApp）分析成功后调用 `persist_analysis_result`（尽力而为，失败不影响主流程）。
+17. ✅ `routers/mobile.py`（移动端）异步分析完成后调用 `persist_analysis_result`。
+18. ✅ 新增 REST 端点：
+    - `GET /api/v1/menu/history`（返回最近 20 条 session 摘要）；
+    - `GET /api/v1/menu/{session_id}`（返回完整 session + dishes 明细，含用户权限校验）。
+19. ✅ 验证：`verify_bot.py` 全量 774 项测试通过（含 10 项新增 Phase 3 测试）。
 
 ### Phase 4：Flutter 客户端
 
