@@ -2,12 +2,14 @@
 import logging
 from typing import Annotated
 
+import jwt
 from fastapi import APIRouter, BackgroundTasks, Depends, File, HTTPException, Request, UploadFile, status
 
 from auth.jwt_auth import create_access_token, create_refresh_token, get_current_user_id, verify_token
 from config import settings
 from database import (
     check_and_reserve_usage_by_id,
+    check_and_reserve_usage_by_id_async,
     clear_user_fcm_token,
     create_favorite,
     create_order,
@@ -22,6 +24,9 @@ from database import (
     get_orders_by_user,
     get_user_fcm_token,
     get_user_profile_by_id,
+    get_user_profile_by_id_async,
+    is_refresh_token_revoked,
+    revoke_refresh_token,
     update_user_fcm_token,
     update_user_profile_by_id,
 )
@@ -73,9 +78,15 @@ async def auth_login(body: LoginRequest) -> TokenResponse:
         return await login_with_oauth(body.provider, body.id_token)
     except ValueError as exc:
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc))
-    except Exception as exc:
-        logger.warning("oauth login failed: %s", exc)
+    except RuntimeError as exc:
+        logger.warning("oauth login runtime error: %s", exc)
         raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="登录失败，请重试")
+    except ConnectionError as exc:
+        logger.warning("oauth login connection error: %s", exc)
+        raise HTTPException(status_code=status.HTTP_503_SERVICE_UNAVAILABLE, detail="网络连接异常，请稍后重试")
+    except TimeoutError as exc:
+        logger.warning("oauth login timeout: %s", exc)
+        raise HTTPException(status_code=status.HTTP_504_GATEWAY_TIMEOUT, detail="请求超时，请稍后重试")
 
 
 @router.post("/auth/refresh", response_model=TokenResponse)
@@ -87,10 +98,16 @@ async def auth_refresh(body: dict) -> TokenResponse:
     try:
         payload = verify_token(refresh_token, token_type="refresh")
         user_id = int(payload["sub"])
+        jti = payload.get("jti")
+        if jti and is_refresh_token_revoked(jti):
+            raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="refresh token 已被撤销")
     except HTTPException:
         raise
-    except Exception as exc:
+    except jwt.InvalidTokenError as exc:
         logger.debug("refresh token invalid: %s", exc)
+        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="无效的 refresh token")
+    except (KeyError, ValueError) as exc:
+        logger.debug("refresh token payload invalid: %s", exc)
         raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="无效的 refresh token")
 
     access_token = create_access_token(user_id)
@@ -100,6 +117,22 @@ async def auth_refresh(body: dict) -> TokenResponse:
         refresh_token=new_refresh_token,
         expires_in=settings.jwt_access_token_expire_days * 86400,
     )
+
+
+@router.post("/auth/logout", response_model=MessageResponse)
+async def auth_logout(body: dict) -> MessageResponse:
+    """撤销 Refresh Token（退出登录）。"""
+    refresh_token = body.get("refresh_token", "")
+    if refresh_token:
+        try:
+            payload = verify_token(refresh_token, token_type="refresh")
+            jti = payload.get("jti")
+            if jti:
+                revoke_refresh_token(jti)
+                logger.info("refresh token revoked jti=%s", jti)
+        except Exception:
+            logger.debug("logout: failed to revoke token (already invalid)")
+    return MessageResponse(message="退出成功")
 
 
 @router.post("/auth/bind-phone", response_model=MessageResponse)
@@ -119,9 +152,12 @@ async def auth_bind_phone(
         )
     except ValueError as exc:
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc))
-    except Exception as exc:
-        logger.exception("bind-phone failed: %s", exc)
-        raise HTTPException(status_code=status.HTTP_500_INTERNAL_SERVER_ERROR, detail="发送验证码失败，请稍后重试")
+    except ConnectionError as exc:
+        logger.warning("bind-phone connection error: %s", exc)
+        raise HTTPException(status_code=status.HTTP_503_SERVICE_UNAVAILABLE, detail="网络连接异常，请稍后重试")
+    except TimeoutError as exc:
+        logger.warning("bind-phone timeout: %s", exc)
+        raise HTTPException(status_code=status.HTTP_504_GATEWAY_TIMEOUT, detail="请求超时，请稍后重试")
 
 
 @router.post("/auth/verify-code", response_model=MessageResponse)
@@ -138,9 +174,12 @@ async def auth_verify_code(
             status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
             detail="短信服务未配置，请联系管理员",
         )
-    except Exception as exc:
-        logger.exception("verify-code check failed: %s", exc)
-        raise HTTPException(status_code=status.HTTP_500_INTERNAL_SERVER_ERROR, detail="验证码校验失败，请稍后重试")
+    except ConnectionError as exc:
+        logger.warning("verify-code connection error: %s", exc)
+        raise HTTPException(status_code=status.HTTP_503_SERVICE_UNAVAILABLE, detail="网络连接异常，请稍后重试")
+    except TimeoutError as exc:
+        logger.warning("verify-code timeout: %s", exc)
+        raise HTTPException(status_code=status.HTTP_504_GATEWAY_TIMEOUT, detail="请求超时，请稍后重试")
 
     if not approved:
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="验证码错误或已过期")
@@ -149,9 +188,12 @@ async def auth_verify_code(
         new_user_id = await bind_phone_to_user(user_id, body.phone_number)
     except ValueError as exc:
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc))
-    except Exception as exc:
-        logger.exception("bind-phone merge failed: %s", exc)
-        raise HTTPException(status_code=status.HTTP_500_INTERNAL_SERVER_ERROR, detail="绑定手机号失败，请稍后重试")
+    except ConnectionError as exc:
+        logger.warning("bind-phone merge connection error: %s", exc)
+        raise HTTPException(status_code=status.HTTP_503_SERVICE_UNAVAILABLE, detail="网络连接异常，请稍后重试")
+    except TimeoutError as exc:
+        logger.warning("bind-phone merge timeout: %s", exc)
+        raise HTTPException(status_code=status.HTTP_504_GATEWAY_TIMEOUT, detail="请求超时，请稍后重试")
 
     # 如果发生合并，当前 JWT 的 user_id 可能已失效，提示客户端重新登录
     if new_user_id != user_id:
@@ -162,7 +204,7 @@ async def auth_verify_code(
 @router.get("/user/profile", response_model=UserResponse)
 async def user_profile(user_id: Annotated[int, Depends(get_current_user_id)]) -> UserResponse:
     """获取当前登录用户信息。"""
-    user = get_user_profile_by_id(user_id)
+    user = await get_user_profile_by_id_async(user_id)
     if not user:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="用户不存在")
     return UserResponse(
@@ -210,8 +252,8 @@ async def _run_menu_analysis(request: Request, task_id: str, image_bytes: bytes,
 
             # Phase 6：推送通知（分析完成时提醒用户）
             try:
-                from services.push_service import send_push_to_user
-                send_push_to_user(
+                from services.push_service import send_push_to_user_async
+                await send_push_to_user_async(
                     user_id,
                     title="菜单分析完成",
                     body="您的菜单已解析完毕，点击查看结果",
@@ -224,6 +266,27 @@ async def _run_menu_analysis(request: Request, task_id: str, image_bytes: bytes,
         update_analysis_task(menu_tasks, task_id, "failed", "分析失败，请稍后重试")
 
 
+# 允许上传的图片格式（MIME 类型 + 文件头魔术字节）
+_ALLOWED_IMAGE_TYPES = {"image/jpeg", "image/png", "image/webp"}
+_MAX_IMAGE_SIZE = 10 * 1024 * 1024  # 10 MB
+
+
+def _validate_image_content(image_bytes: bytes) -> bool:
+    """通过文件头魔术字节校验图片格式（防 MIME 伪造）。"""
+    if len(image_bytes) < 4:
+        return False
+    # JPEG: FF D8 FF
+    if image_bytes[:3] == b"\xff\xd8\xff":
+        return True
+    # PNG: 89 50 4E 47
+    if image_bytes[:4] == b"\x89\x50\x4e\x47":
+        return True
+    # WebP: 52 49 46 46 ... 57 45 42 50
+    if len(image_bytes) >= 12 and image_bytes[:4] == b"\x52\x49\x46\x46" and image_bytes[8:12] == b"\x57\x45\x42\x50":
+        return True
+    return False
+
+
 @router.post("/menu/analyze", response_model=AnalyzeResponse)
 async def menu_analyze(
     request: Request,
@@ -232,15 +295,37 @@ async def menu_analyze(
     image: Annotated[UploadFile, File(...)],
 ) -> AnalyzeResponse:
     """上传菜单图片，启动异步分析任务。"""
-    allowed, remaining = check_and_reserve_usage_by_id(user_id, settings.daily_limit)
+    allowed, remaining = await check_and_reserve_usage_by_id_async(user_id, settings.daily_limit)
     if not allowed:
         raise HTTPException(
             status_code=status.HTTP_429_TOO_MANY_REQUESTS,
             detail="今日解析额度已用完，请明天再试",
         )
 
+    # 校验 MIME 类型
+    if image.content_type not in _ALLOWED_IMAGE_TYPES:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail=f"不支持的图片格式: {image.content_type}，仅支持 JPEG、PNG、WebP",
+        )
+
     image_bytes = await image.read()
-    task_id = create_analysis_task(request.app.state.menu_tasks)
+
+    # 校验文件大小
+    if len(image_bytes) > _MAX_IMAGE_SIZE:
+        raise HTTPException(
+            status_code=status.HTTP_413_REQUEST_ENTITY_TOO_LARGE,
+            detail=f"图片过大，最大允许 {_MAX_IMAGE_SIZE // 1024 // 1024}MB",
+        )
+
+    # 校验文件头（防 MIME 伪造）
+    if not _validate_image_content(image_bytes):
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="文件内容不是有效的图片格式",
+        )
+
+    task_id = create_analysis_task(request.app.state.menu_tasks, user_id)
     background_tasks.add_task(_run_menu_analysis, request, task_id, image_bytes, user_id)
 
     return AnalyzeResponse(task_id=task_id, status="queued")
@@ -256,6 +341,8 @@ async def menu_analyze_status(
     task = get_analysis_task(request.app.state.menu_tasks, task_id)
     if not task:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="任务不存在")
+    if task.get("user_id") != user_id:
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="无权访问此任务")
     return TaskStatusResponse(
         task_id=task_id,
         status=task["status"],
