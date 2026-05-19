@@ -61,6 +61,38 @@ router = APIRouter(prefix="/admin/api/v1")
 # 快捷依赖：要求 superadmin 角色
 SuperAdminRequired = Annotated[dict[str, Any], Depends(require_role("superadmin"))]
 
+# 内存速率限制：admin_id -> {last_broadcast: timestamp, last_single: timestamp}
+_push_rate_limit: dict[str, dict[str, float]] = {}
+_PUSH_BROADCAST_INTERVAL = 60  # 广播推送：60 秒一次
+_PUSH_SINGLE_INTERVAL = 5     # 单用户推送：5 秒一次
+
+
+def _check_push_rate_limit(admin_id: str, is_broadcast: bool) -> None:
+    """校验推送频率，超限则抛 HTTPException(429)。"""
+    import time
+
+    now = time.time()
+    record = _push_rate_limit.get(admin_id, {})
+
+    if is_broadcast:
+        last = record.get("last_broadcast", 0)
+        if now - last < _PUSH_BROADCAST_INTERVAL:
+            raise HTTPException(
+                status_code=status.HTTP_429_TOO_MANY_REQUESTS,
+                detail=f"广播推送太频繁，请等待 {_PUSH_BROADCAST_INTERVAL} 秒后重试",
+            )
+        record["last_broadcast"] = now
+    else:
+        last = record.get("last_single", 0)
+        if now - last < _PUSH_SINGLE_INTERVAL:
+            raise HTTPException(
+                status_code=status.HTTP_429_TOO_MANY_REQUESTS,
+                detail=f"推送太频繁，请等待 {_PUSH_SINGLE_INTERVAL} 秒后重试",
+            )
+        record["last_single"] = now
+
+    _push_rate_limit[admin_id] = record
+
 
 # ========== Auth ==========
 
@@ -459,7 +491,8 @@ async def admin_tenant_create(
         contact_phone=body.contact_phone,
     )
     tenant = get_tenant_by_id(tenant_id)
-    assert tenant is not None
+    if tenant is None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="商家创建后查询失败")
     return TenantResponse(
         id=tenant["id"],
         name=tenant["name"],
@@ -542,7 +575,8 @@ async def admin_tenant_update(
     if update_data:
         update_tenant(tenant_id, **update_data)
         tenant = get_tenant_by_id(tenant_id)
-        assert tenant is not None
+        if tenant is None:
+            raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="商家更新后查询失败")
 
     return TenantResponse(
         id=tenant["id"],
@@ -587,7 +621,8 @@ async def admin_tenant_admin_create(
         tenant_id=tenant_id,
     )
     row = get_admin_by_email(body.email)
-    assert row is not None
+    if row is None:
+        raise HTTPException(status_code=status.HTTP_500_INTERNAL_SERVER_ERROR, detail="管理员创建后查询失败")
     return TenantAdminResponse(
         id=row["id"],
         email=row["email"],
@@ -733,7 +768,8 @@ async def merchant_menu_create(
         image_url=body.image_url,
     )
     row = get_tenant_menu_item(item_id)
-    assert row is not None
+    if row is None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="菜品创建后查询失败")
     return TenantMenuItemResponse(
         id=row["id"],
         tenant_id=row["tenant_id"],
@@ -777,7 +813,8 @@ async def merchant_menu_update(
         update_tenant_menu_item(item_id, **update_data)
 
     row = get_tenant_menu_item(item_id)
-    assert row is not None
+    if row is None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="菜品更新后查询失败")
     return TenantMenuItemResponse(
         id=row["id"],
         tenant_id=row["tenant_id"],
@@ -815,18 +852,29 @@ async def merchant_menu_delete(
 
 @router.post("/push", response_model=AdminPushResponse)
 async def admin_send_push(
-    admin: SuperAdminRequired,
+    admin: Annotated[dict[str, Any], Depends(SuperAdminRequired)],
     body: AdminPushRequest,
 ) -> AdminPushResponse:
     """Superadmin 手动发送推送通知（支持单用户或广播）。"""
-    from services.push_service import send_push, send_push_to_user
+    from services.push_service import send_push_async, send_push_to_user_async
+
+    is_broadcast = body.user_id is None
+    _check_push_rate_limit(str(admin.get("sub", "")), is_broadcast)
 
     sent = 0
     failed = 0
 
+    logger.info(
+        "admin_push sent_by=%s user_id=%s broadcast=%s title=%s",
+        admin.get("sub"),
+        body.user_id,
+        body.user_id is None,
+        body.title,
+    )
+
     if body.user_id is not None:
         # 单用户推送
-        message_id = send_push_to_user(
+        message_id = await send_push_to_user_async(
             body.user_id,
             body.title,
             body.body,
@@ -843,7 +891,7 @@ async def admin_send_push(
             token = user.get("fcm_token")
             if not token:
                 continue
-            message_id = send_push(
+            message_id = await send_push_async(
                 token,
                 body.title,
                 body.body,
