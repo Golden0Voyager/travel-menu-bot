@@ -1,6 +1,6 @@
 # Travel Menu Bot — 移动端平台扩展设计文档
 
-> 状态：Phase 1 ✅ 已完成（2026-05-18）| Phase 2 ✅ 已完成（2026-05-18）| Phase 3 ✅ 已完成（2026-05-18）| Phase 4-5 待拆分  
+> 状态：Phase 1 ✅ 已完成（2026-05-18）| Phase 2 ✅ 已完成（2026-05-18）| Phase 3 ✅ 已完成（2026-05-18）| Phase 5 ✅ 已完成（2026-05-18）| 微信登录 ✅ 已完成（2026-05-18）| 后端基础设施补全 ✅ 已完成（2026-05-18）：CORS、OpenAPI、render.yaml、收藏/消费记录表、User Profile CRUD、菜品交互 API | Phase 4 待开发（Flutter 客户端）  
 > 决策：方案 B（统一后端重构）  
 
 ---
@@ -385,11 +385,15 @@ Gemini 分析所需图片以 `bytes` 形式直接传入 `ai_engine.analyze_visua
 15. 实现设置页（过敏原、货币、语言、目的地）。
 16. 实现历史菜单列表页（时间线形式）。
 
-### Phase 5：手机号绑定打通
+### Phase 5：手机号绑定打通 ✅ 已完成（2026-05-18）
 
-17. 实现 Twilio Verify 验证码流程。
-18. 实现数据合并策略（冲突时 WhatsApp 记录优先，App 数据补充空字段）。
-19. 验证：同一手机号在 WhatsApp 设置过敏原后，App 端登录绑定后可见。
+17. ✅ 实现 Twilio Verify 验证码流程：
+    - `POST /api/v1/auth/bind-phone` — 调用 Twilio Verify API 发送 SMS 验证码；
+    - `POST /api/v1/auth/verify-code` — 校验验证码，成功后绑定手机号。
+18. ✅ 实现数据合并策略（冲突时 WhatsApp 记录优先，App 数据补充空字段）：
+    - `database.merge_users()` 以 WhatsApp 记录为基准，App 数据仅补充空字段（含默认值覆盖：`ui_language='en'`、`home_currency='USD'` 视为未设置）；
+    - `services/mobile_service.bind_phone_to_user()` 在发现手机号已有 WhatsApp 记录时，先迁移 OAuth provider 信息，再调用合并，最后返回统一 user_id。
+19. ✅ 验证：`verify_bot.py` 全量 783 项测试通过（含 9 项新增 Phase 5 测试）。
 
 ---
 
