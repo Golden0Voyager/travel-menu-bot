@@ -1,5 +1,6 @@
 """JWT 签发与校验（移动端认证）。"""
 import logging
+import uuid
 from datetime import datetime, timedelta, timezone
 from typing import Any
 
@@ -35,7 +36,7 @@ def create_access_token(user_id: int) -> str:
 
 
 def create_refresh_token(user_id: int) -> str:
-    """签发长期 Refresh Token（默认 30 天）。"""
+    """签发长期 Refresh Token（默认 30 天），包含 jti 用于撤销。"""
     if not settings.jwt_secret:
         raise RuntimeError("JWT secret is not configured")
     now = _now()
@@ -46,6 +47,7 @@ def create_refresh_token(user_id: int) -> str:
         "aud": settings.jwt_audience,
         "iss": settings.jwt_issuer,
         "type": "refresh",
+        "jti": str(uuid.uuid4()),
     }
     return jwt.encode(payload, settings.jwt_secret, algorithm=settings.jwt_algorithm)
 
