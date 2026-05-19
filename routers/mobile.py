@@ -8,22 +8,57 @@ from auth.jwt_auth import create_access_token, create_refresh_token, get_current
 from config import settings
 from database import (
     check_and_reserve_usage_by_id,
+    clear_user_fcm_token,
+    create_favorite,
+    create_order,
+    delete_favorite,
+    delete_order,
+    delete_user_data_cascade,
+    get_favorites_by_user,
+    get_menu_dish_by_session_and_seq,
     get_menu_dishes_by_session,
     get_menu_session_by_id,
     get_menu_sessions_by_user,
+    get_orders_by_user,
     get_user_profile_by_id,
+    update_user_fcm_token,
+    update_user_profile_by_id,
 )
 from models.schemas import (
     AnalyzeResponse,
+    BindPhoneRequest,
+    DishLoreResponse,
+    FavoriteResponse,
+    FavoritesListResponse,
+    FcmTokenRequest,
     LoginRequest,
     MenuDishResponse,
     MenuHistoryResponse,
     MenuSessionResponse,
+    MessageResponse,
+    OrderCreateRequest,
+    OrderPhraseResponse,
+    OrderResponse,
+    OrdersListResponse,
     TaskStatusResponse,
     TokenResponse,
+    UploadSignatureResponse,
+    UserProfileUpdateRequest,
     UserResponse,
+    VerifyCodeRequest,
 )
-from services.mobile_service import create_analysis_task, get_analysis_task, login_with_oauth, update_analysis_task
+from services.cloudinary_service import generate_upload_signature
+from services.dish_lore import generate_dish_lore
+from services.mobile_service import (
+    bind_phone_to_user,
+    create_analysis_task,
+    get_analysis_task,
+    login_with_oauth,
+    send_phone_verification,
+    update_analysis_task,
+    verify_phone_code,
+)
+from services.phrase_generator import generate_ordering_phrases
 
 logger = logging.getLogger(__name__)
 
@@ -66,6 +101,63 @@ async def auth_refresh(body: dict) -> TokenResponse:
     )
 
 
+@router.post("/auth/bind-phone", response_model=MessageResponse)
+async def auth_bind_phone(
+    body: BindPhoneRequest,
+    user_id: Annotated[int, Depends(get_current_user_id)],
+) -> MessageResponse:
+    """发送手机号绑定验证码（Twilio Verify SMS）。"""
+    try:
+        await send_phone_verification(body.phone_number)
+        return MessageResponse(message="验证码已发送")
+    except RuntimeError as exc:
+        logger.warning("bind-phone config missing: %s", exc)
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail="短信服务未配置，请联系管理员",
+        )
+    except ValueError as exc:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc))
+    except Exception as exc:
+        logger.exception("bind-phone failed: %s", exc)
+        raise HTTPException(status_code=status.HTTP_500_INTERNAL_SERVER_ERROR, detail="发送验证码失败，请稍后重试")
+
+
+@router.post("/auth/verify-code", response_model=MessageResponse)
+async def auth_verify_code(
+    body: VerifyCodeRequest,
+    user_id: Annotated[int, Depends(get_current_user_id)],
+) -> MessageResponse:
+    """校验验证码并绑定手机号。"""
+    try:
+        approved = await verify_phone_code(body.phone_number, body.code)
+    except RuntimeError as exc:
+        logger.warning("verify-code config missing: %s", exc)
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail="短信服务未配置，请联系管理员",
+        )
+    except Exception as exc:
+        logger.exception("verify-code check failed: %s", exc)
+        raise HTTPException(status_code=status.HTTP_500_INTERNAL_SERVER_ERROR, detail="验证码校验失败，请稍后重试")
+
+    if not approved:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="验证码错误或已过期")
+
+    try:
+        new_user_id = await bind_phone_to_user(user_id, body.phone_number)
+    except ValueError as exc:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc))
+    except Exception as exc:
+        logger.exception("bind-phone merge failed: %s", exc)
+        raise HTTPException(status_code=status.HTTP_500_INTERNAL_SERVER_ERROR, detail="绑定手机号失败，请稍后重试")
+
+    # 如果发生合并，当前 JWT 的 user_id 可能已失效，提示客户端重新登录
+    if new_user_id != user_id:
+        return MessageResponse(message="绑定成功，数据已合并，请重新登录")
+    return MessageResponse(message="绑定成功")
+
+
 @router.get("/user/profile", response_model=UserResponse)
 async def user_profile(user_id: Annotated[int, Depends(get_current_user_id)]) -> UserResponse:
     """获取当前登录用户信息。"""
@@ -106,13 +198,14 @@ async def _run_menu_analysis(request: Request, task_id: str, image_bytes: bytes,
         else:
             from renderer import render_visual_report
             report_text = render_visual_report(result, target_lang)
-            update_analysis_task(menu_tasks, task_id, "completed", report_text)
+            session_id = None
             # Phase 3：持久化分析结果
             try:
                 from services.shared_core import persist_analysis_result
-                persist_analysis_result(user_id, result, report_text)
+                session_id = persist_analysis_result(user_id, result, report_text)
             except Exception:
                 logger.exception("persist analysis result failed task=%s user_id=%s", task_id, user_id)
+            update_analysis_task(menu_tasks, task_id, "completed", report_text, session_id)
     except Exception as exc:
         logger.exception("menu analysis failed task=%s", task_id)
         update_analysis_task(menu_tasks, task_id, "failed", "分析失败，请稍后重试")
@@ -154,6 +247,7 @@ async def menu_analyze_status(
         task_id=task_id,
         status=task["status"],
         result=task.get("result"),
+        session_id=task.get("session_id"),
     )
 
 
@@ -209,3 +303,264 @@ async def menu_session_detail(
         result_text=session.get("result_text"),
         dishes=dish_items,
     )
+
+
+# ========== P1: User Profile CRUD ==========
+
+@router.put("/user/profile", response_model=UserResponse)
+async def user_profile_update(
+    body: UserProfileUpdateRequest,
+    user_id: Annotated[int, Depends(get_current_user_id)],
+) -> UserResponse:
+    """更新当前登录用户资料（部分更新）。"""
+    user = get_user_profile_by_id(user_id)
+    if not user:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="用户不存在")
+
+    update_data = {k: v for k, v in body.model_dump().items() if v is not None}
+    if update_data:
+        update_user_profile_by_id(user_id, **update_data)
+        user = get_user_profile_by_id(user_id)
+
+    return UserResponse(
+        id=user["id"],
+        target_language=user.get("target_language", "zh"),
+        allergen_list=user.get("allergen_list"),
+        ui_language=user.get("ui_language", "en"),
+        home_currency=user.get("home_currency", "USD"),
+        destination_country=user.get("destination_country"),
+        daily_usage_count=user.get("daily_usage_count", 0),
+        last_reset_date=user.get("last_reset_date"),
+    )
+
+
+@router.delete("/user/profile", response_model=MessageResponse)
+async def user_profile_delete(
+    user_id: Annotated[int, Depends(get_current_user_id)],
+) -> MessageResponse:
+    """注销当前登录用户，删除所有个人数据。"""
+    user = get_user_profile_by_id(user_id)
+    if not user:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="用户不存在")
+
+    delete_user_data_cascade(user_id)
+    return MessageResponse(message="账号已注销")
+
+
+@router.post("/user/fcm-token", response_model=MessageResponse)
+async def user_fcm_token_register(
+    body: FcmTokenRequest,
+    user_id: Annotated[int, Depends(get_current_user_id)],
+) -> MessageResponse:
+    """注册/更新 FCM Token（Flutter 启动/Token 刷新时调用）。"""
+    user = get_user_profile_by_id(user_id)
+    if not user:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="用户不存在")
+
+    update_user_fcm_token(user_id, body.fcm_token, body.platform)
+    return MessageResponse(message="推送 Token 已更新")
+
+
+@router.delete("/user/fcm-token", response_model=MessageResponse)
+async def user_fcm_token_unregister(
+    user_id: Annotated[int, Depends(get_current_user_id)],
+) -> MessageResponse:
+    """注销 FCM Token（用户退出登录时调用）。"""
+    clear_user_fcm_token(user_id)
+    return MessageResponse(message="推送 Token 已清除")
+
+
+@router.get("/upload/signature", response_model=UploadSignatureResponse)
+async def upload_signature(
+    user_id: Annotated[int, Depends(get_current_user_id)],
+) -> UploadSignatureResponse:
+    """获取 Cloudinary 上传签名（Flutter 客户端上传图片前调用）。"""
+    try:
+        sig = generate_upload_signature()
+    except RuntimeError as exc:
+        logger.warning("upload signature failed: %s", exc)
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail="图片存储服务未配置，请联系管理员",
+        )
+    return UploadSignatureResponse(**sig)
+
+
+# ========== P2: Dish Interactions ==========
+
+@router.post("/dishes/{session_id}/{seq}/order", response_model=OrderPhraseResponse)
+async def dish_order_phrase(
+    session_id: int,
+    seq: int,
+    user_id: Annotated[int, Depends(get_current_user_id)],
+) -> OrderPhraseResponse:
+    """为指定菜品生成点餐话术。"""
+    dish = get_menu_dish_by_session_and_seq(session_id, seq)
+    if not dish:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="菜品不存在")
+
+    user = get_user_profile_by_id(user_id)
+    allergens = user.get("allergen_list", "") if user else ""
+    target_lang = user.get("target_language", "zh") if user else "zh"
+    ui_lang = user.get("ui_language", "en") if user else "en"
+
+    phrase = generate_ordering_phrases(
+        [dish["original_name"]],
+        allergens=allergens,
+        destination_lang=target_lang,
+        user_lang=ui_lang,
+    )
+    return OrderPhraseResponse(phrase_text=phrase)
+
+
+@router.get("/dishes/{session_id}/{seq}/lore", response_model=DishLoreResponse)
+async def dish_lore(
+    session_id: int,
+    seq: int,
+    user_id: Annotated[int, Depends(get_current_user_id)],
+) -> DishLoreResponse:
+    """获取指定菜品的背景介绍。"""
+    dish = get_menu_dish_by_session_and_seq(session_id, seq)
+    if not dish:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="菜品不存在")
+
+    user = get_user_profile_by_id(user_id)
+    target_lang = user.get("target_language", "zh") if user else "zh"
+    allergens = user.get("allergen_list", "") if user else ""
+
+    lore = generate_dish_lore(
+        original_name=dish["original_name"],
+        translated_name=dish.get("translated_name"),
+        target_language=target_lang,
+        allergen_list=allergens,
+    )
+    return DishLoreResponse(lore_text=lore)
+
+
+# ========== P2: Favorites ==========
+
+@router.post("/dishes/{session_id}/{seq}/favorite", response_model=FavoriteResponse)
+async def favorite_create(
+    session_id: int,
+    seq: int,
+    user_id: Annotated[int, Depends(get_current_user_id)],
+) -> FavoriteResponse:
+    """收藏指定菜品。"""
+    dish = get_menu_dish_by_session_and_seq(session_id, seq)
+    if not dish:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="菜品不存在")
+
+    fav_id = create_favorite(user_id, dish["id"])
+    return FavoriteResponse(
+        id=fav_id,
+        dish_id=dish["id"],
+        original_name=dish["original_name"],
+        translated_name=dish.get("translated_name"),
+        note=None,
+        created_at="",
+    )
+
+
+@router.delete("/dishes/{session_id}/{seq}/favorite", response_model=MessageResponse)
+async def favorite_delete(
+    session_id: int,
+    seq: int,
+    user_id: Annotated[int, Depends(get_current_user_id)],
+) -> MessageResponse:
+    """取消收藏指定菜品。"""
+    dish = get_menu_dish_by_session_and_seq(session_id, seq)
+    if not dish:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="菜品不存在")
+
+    delete_favorite(user_id, dish["id"])
+    return MessageResponse(message="已取消收藏")
+
+
+@router.get("/dishes/favorites", response_model=FavoritesListResponse)
+async def favorites_list(
+    user_id: Annotated[int, Depends(get_current_user_id)],
+) -> FavoritesListResponse:
+    """查询当前用户的收藏列表。"""
+    rows = get_favorites_by_user(user_id)
+    items = [
+        FavoriteResponse(
+            id=r["id"],
+            dish_id=r["dish_id"],
+            original_name=r["original_name"],
+            translated_name=r.get("translated_name"),
+            note=r.get("note"),
+            created_at=r["created_at"],
+        )
+        for r in rows
+    ]
+    return FavoritesListResponse(items=items, total=len(items))
+
+
+# ========== P2: Orders ==========
+
+@router.post("/orders", response_model=OrderResponse)
+async def order_create(
+    body: OrderCreateRequest,
+    user_id: Annotated[int, Depends(get_current_user_id)],
+) -> OrderResponse:
+    """手动记录一笔消费。"""
+    order_id = create_order(
+        user_id=user_id,
+        dish_name=body.dish_name,
+        restaurant_name=body.restaurant_name,
+        price_original=body.price_original,
+        price_converted=body.price_converted,
+        currency=body.currency,
+        note=body.note,
+    )
+    return OrderResponse(
+        id=order_id,
+        dish_name=body.dish_name,
+        restaurant_name=body.restaurant_name,
+        price_original=body.price_original,
+        price_converted=body.price_converted,
+        currency=body.currency,
+        created_at="",
+        note=body.note,
+    )
+
+
+@router.get("/orders", response_model=OrdersListResponse)
+async def orders_list(
+    user_id: Annotated[int, Depends(get_current_user_id)],
+    limit: int = 50,
+    offset: int = 0,
+) -> OrdersListResponse:
+    """查询当前用户的消费记录（支持分页）。"""
+    rows = get_orders_by_user(user_id, limit=limit, offset=offset)
+    items = [
+        OrderResponse(
+            id=r["id"],
+            dish_name=r["dish_name"],
+            restaurant_name=r.get("restaurant_name"),
+            price_original=r.get("price_original"),
+            price_converted=r.get("price_converted"),
+            currency=r.get("currency"),
+            created_at=r["created_at"],
+            note=r.get("note"),
+        )
+        for r in rows
+    ]
+    return OrdersListResponse(items=items, total=len(items))
+
+
+@router.delete("/orders/{order_id}", response_model=MessageResponse)
+async def order_delete(
+    order_id: int,
+    user_id: Annotated[int, Depends(get_current_user_id)],
+) -> MessageResponse:
+    """删除指定消费记录。"""
+    # 校验该记录是否属于当前用户
+    rows = get_orders_by_user(user_id, limit=1)
+    # 简单校验：先查再删（更严谨可单条查）
+    user_orders = get_orders_by_user(user_id, limit=10000)
+    if not any(o["id"] == order_id for o in user_orders):
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="记录不存在")
+
+    delete_order(order_id)
+    return MessageResponse(message="记录已删除")
