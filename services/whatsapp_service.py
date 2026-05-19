@@ -17,6 +17,8 @@ _DELETE_PREFIX = "delete:"
 _HELP_TRIGGERS = {"help", "?", "/help", "帮助", "菜单", "命令"}
 _TIPS_TRIGGERS = {"tips", "tip", "拍照", "拍照技巧"}
 _GREETING_TRIGGERS = {"hi", "hello", "hey", "你好", "嗨", "您好", "哈喽"}
+_FAVORITES_TRIGGERS = {"favorites", "fav", "我的收藏", "收藏列表"}
+_RECORDS_TRIGGERS = {"records", "我的记录", "消费记录"}
 _MAX_ALLERGY_LEN = 200
 _MAX_LOCATION_LEN = 64
 _MAX_QUESTION_LEN = 200
@@ -24,6 +26,8 @@ _ALLERGEN_SANITIZE_RE = re.compile(r"[^\w\s,一-鿿\-\+]", re.UNICODE)
 _CURRENCY_RE = re.compile(r"^[A-Z]{3}$")
 _ORDER_ARGS_RE = re.compile(r"^\s*order\s+([\d,\s]+)\s*$", re.IGNORECASE)
 _TELL_ARGS_RE = re.compile(r"^\s*tell\s+(\d+)\s*$", re.IGNORECASE)
+_SAVE_RE = re.compile(r"^\s*(?:save|收藏)\s+(\d+)\s*$", re.IGNORECASE)
+_ATE_RE = re.compile(r"^\s*(?:ate|吃了|记录)\s+(.+)\s*$", re.IGNORECASE)
 _PUNCT_NORMALIZE = re.compile(r"\s*[:：=]\s*")
 _COMMA_NORMALIZE = re.compile(r"[，、]")
 _MENU_CONTEXT_TTL = 1800  # 30 分钟
