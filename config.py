@@ -44,9 +44,26 @@ class Settings(BaseSettings):
     jwt_issuer: str = Field("tmb-api", description="JWT iss 声明")
     jwt_refresh_token_expire_days: int = Field(30, description="Refresh Token 有效期（天）")
 
-    # OAuth（Apple / Google Sign-In）
+    # OAuth（Apple / Google / WeChat Sign-In）
     apple_bundle_id: str | None = Field(None, description="Apple Bundle ID，用于验证 id_token")
     google_client_id: str | None = Field(None, description="Google OAuth Client ID，用于验证 id_token")
+    wechat_app_id: str | None = Field(None, description="微信开放平台移动应用 AppID")
+    wechat_app_secret: str | None = Field(None, description="微信开放平台移动应用 AppSecret")
+
+    # Twilio Verify（手机号绑定，Phase 5 启用）
+    twilio_verify_service_sid: str | None = Field(None, description="Twilio Verify Service SID，如 VAxxx")
+
+    # Cloudinary（图片云存储，Flutter 图片持久化）
+    cloudinary_cloud_name: str | None = Field(None, description="Cloudinary Cloud Name")
+    cloudinary_api_key: str | None = Field(None, description="Cloudinary API Key")
+    cloudinary_api_secret: str | None = Field(None, description="Cloudinary API Secret（仅后端使用）")
+    cloudinary_upload_preset: str | None = Field(None, description="Cloudinary Upload Preset（Signed 模式）")
+
+    # 管理后台（Admin Dashboard）
+    admin_jwt_secret: str | None = Field(None, description="管理员后台 JWT 密钥（可与 JWT_SECRET 相同）")
+    admin_jwt_expire_hours: int = Field(24, description="Admin Token 有效期（小时）")
+    admin_default_email: str | None = Field(None, description="种子超级管理员邮箱")
+    admin_default_password: str | None = Field(None, description="种子超级管理员密码（仅首次初始化用）")
 
 
 settings = Settings()  # type: ignore[call-arg]
