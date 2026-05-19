@@ -501,6 +501,16 @@ def clear_user_fcm_token(user_id: int) -> None:
         )
 
 
+def get_user_fcm_token(user_id: int) -> str | None:
+    """获取用户当前 FCM Token（如有）。"""
+    with _connect() as conn:
+        row = conn.execute(
+            "SELECT fcm_token FROM user_profiles WHERE id = ?",
+            (user_id,),
+        ).fetchone()
+        return row["fcm_token"] if row else None
+
+
 def check_and_reserve_usage_by_id(user_id: int, limit: int) -> tuple[bool, int]:
     """原子操作：按 user_id 跨天重置 → 判断是否超限 → 自增。"""
     today = datetime.date.today()
