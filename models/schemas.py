@@ -5,8 +5,8 @@ from pydantic import BaseModel, Field
 
 
 class LoginRequest(BaseModel):
-    provider: Literal["apple", "google"] = Field(..., description="OAuth 提供商")
-    id_token: str = Field(..., description="Apple / Google 签发的 id_token")
+    provider: Literal["apple", "google", "wechat"] = Field(..., description="OAuth 提供商")
+    id_token: str = Field(..., description="Apple / Google 签发的 id_token；微信登录时传 code")
 
 
 class TokenResponse(BaseModel):
@@ -36,6 +36,7 @@ class TaskStatusResponse(BaseModel):
     task_id: str
     status: Literal["queued", "processing", "completed", "failed"]
     result: str | None = None
+    session_id: int | None = None
 
 
 class MenuDishResponse(BaseModel):
@@ -58,4 +59,233 @@ class MenuSessionResponse(BaseModel):
 
 class MenuHistoryResponse(BaseModel):
     sessions: list[MenuSessionResponse]
+    total: int
+
+
+class BindPhoneRequest(BaseModel):
+    phone_number: str = Field(..., description="手机号，E.164 格式，如 +86138xxxxxxxx")
+
+
+class VerifyCodeRequest(BaseModel):
+    phone_number: str = Field(..., description="手机号，E.164 格式")
+    code: str = Field(..., description="6 位验证码")
+
+
+class FcmTokenRequest(BaseModel):
+    fcm_token: str = Field(..., description="Firebase Cloud Messaging 设备 Token")
+    platform: Literal["ios", "android"] = Field(..., description="设备平台")
+
+
+class MessageResponse(BaseModel):
+    message: str
+
+
+# ========== P1: User Profile ==========
+
+class UserProfileUpdateRequest(BaseModel):
+    target_language: str | None = None
+    allergen_list: str | None = None
+    ui_language: str | None = None
+    home_currency: str | None = None
+    destination_country: str | None = None
+    disliked_ingredients: str | None = None
+    liked_flavors: str | None = None
+
+
+# ========== P2: Dish Interactions ==========
+
+class OrderPhraseResponse(BaseModel):
+    phrase_text: str
+
+
+class DishLoreResponse(BaseModel):
+    lore_text: str
+
+
+class FavoriteResponse(BaseModel):
+    id: int
+    dish_id: int
+    original_name: str
+    translated_name: str | None = None
+    note: str | None = None
+    created_at: str
+
+
+class FavoritesListResponse(BaseModel):
+    items: list[FavoriteResponse]
+    total: int
+
+
+class UploadSignatureResponse(BaseModel):
+    signature: str
+    timestamp: int
+    api_key: str | None = None
+    cloud_name: str | None = None
+    upload_preset: str | None = None
+
+
+# ========== Admin Dashboard ==========
+
+class AdminLoginRequest(BaseModel):
+    email: str
+    password: str
+
+
+class AdminTokenResponse(BaseModel):
+    access_token: str
+    token_type: str = "bearer"
+    expires_in: int
+
+
+class AdminResponse(BaseModel):
+    id: int
+    email: str
+    name: str | None = None
+    role: str
+    tenant_id: int | None = None
+
+
+class DashboardStatsResponse(BaseModel):
+    total_users: int
+    today_new_users: int
+    today_active_users: int
+    today_menu_analyses: int
+    total_menu_sessions: int
+    total_orders_recorded: int
+    top_destination_countries: list[dict] = []
+    top_allergens: list[dict] = []
+
+
+class AdminUserListResponse(BaseModel):
+    items: list[UserResponse]
+    total: int
+
+
+class AdminMenuSessionListResponse(BaseModel):
+    items: list[MenuSessionResponse]
+    total: int
+
+
+class OrderCreateRequest(BaseModel):
+    dish_name: str
+    restaurant_name: str | None = None
+    price_original: str | None = None
+    price_converted: str | None = None
+    currency: str | None = None
+    note: str | None = None
+
+
+class OrderResponse(BaseModel):
+    id: int
+    dish_name: str
+    restaurant_name: str | None = None
+    price_original: str | None = None
+    price_converted: str | None = None
+    currency: str | None = None
+    created_at: str
+    note: str | None = None
+
+
+class OrdersListResponse(BaseModel):
+    items: list[OrderResponse]
+    total: int
+
+
+class AdminOrdersListResponse(BaseModel):
+    items: list[OrderResponse]
+    total: int
+
+
+# ========== Phase 2: Tenant / Merchant ==========
+
+class TenantCreateRequest(BaseModel):
+    name: str
+    slug: str = Field(..., description="URL 标识，如 'bali-cafe'")
+    logo_url: str | None = None
+    address: str | None = None
+    contact_email: str | None = None
+    contact_phone: str | None = None
+
+
+class TenantUpdateRequest(BaseModel):
+    name: str | None = None
+    slug: str | None = None
+    logo_url: str | None = None
+    address: str | None = None
+    contact_email: str | None = None
+    contact_phone: str | None = None
+    status: Literal["active", "inactive"] | None = None
+
+
+class TenantResponse(BaseModel):
+    id: int
+    name: str
+    slug: str
+    logo_url: str | None = None
+    address: str | None = None
+    contact_email: str | None = None
+    contact_phone: str | None = None
+    status: str
+    created_at: str
+
+
+class TenantListResponse(BaseModel):
+    items: list[TenantResponse]
+    total: int
+
+
+class TenantAdminCreateRequest(BaseModel):
+    email: str
+    password: str
+    name: str | None = None
+
+
+class TenantAdminResponse(BaseModel):
+    id: int
+    email: str
+    name: str | None = None
+    role: str
+    tenant_id: int
+    status: str
+
+
+class TenantMenuItemCreateRequest(BaseModel):
+    seq: int = 0
+    original_name: str
+    translated_name: str | None = None
+    price: str | None = None
+    description: str | None = None
+    allergens: list[str] | None = None
+    attributes: list[str] | None = None
+    image_url: str | None = None
+
+
+class TenantMenuItemUpdateRequest(BaseModel):
+    seq: int | None = None
+    original_name: str | None = None
+    translated_name: str | None = None
+    price: str | None = None
+    description: str | None = None
+    allergens: list[str] | None = None
+    attributes: list[str] | None = None
+    image_url: str | None = None
+    status: Literal["active", "inactive"] | None = None
+
+
+class TenantMenuItemResponse(BaseModel):
+    id: int
+    tenant_id: int
+    seq: int
+    original_name: str
+    translated_name: str | None = None
+    price: str | None = None
+    description: str | None = None
+    allergens: list[str] | None = None
+    attributes: list[str] | None = None
+    image_url: str | None = None
+    status: str
+
+
+class TenantMenuListResponse(BaseModel):
+    items: list[TenantMenuItemResponse]
     total: int
