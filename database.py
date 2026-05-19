@@ -1,13 +1,34 @@
 """SQLite 用户档案存储。WAL + busy_timeout 保证小规模并发安全。"""
+import asyncio
 import datetime
 import logging
 import sqlite3
 from contextlib import contextmanager
-from typing import Any
+from typing import Any, Callable
 
 from config import settings
 
 logger = logging.getLogger(__name__)
+
+# 允许动态 UPDATE/INSERT 的列名白名单（防止 SQL 注入）
+_ALLOWED_USER_PROFILE_COLUMNS = {
+    "target_language",
+    "allergen_list",
+    "ui_language",
+    "home_currency",
+    "destination_country",
+    "state",
+    "disliked_ingredients",
+    "liked_flavors",
+    "fcm_token",
+    "platform",
+    "phone_number",
+    "whatsapp_id",
+    "auth_provider",
+    "provider_user_id",
+    "daily_usage_count",
+    "last_reset_date",
+}
 
 
 @contextmanager
@@ -320,6 +341,16 @@ def init_db() -> None:
             "CREATE INDEX IF NOT EXISTS idx_tenant_menu_items_tenant ON tenant_menu_items(tenant_id)"
         )
 
+        # Refresh Token 黑名单（用于主动撤销）
+        conn.execute(
+            """
+            CREATE TABLE IF NOT EXISTS refresh_token_blacklist (
+                jti TEXT PRIMARY KEY,
+                revoked_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+            )
+            """
+        )
+
 
 def get_user_profile(whatsapp_id: str) -> dict[str, Any] | None:
     with _connect() as conn:
@@ -432,6 +463,9 @@ def merge_users(whatsapp_user_id: int, app_user_id: int) -> int:
 def upsert_user_by_provider(auth_provider: str, provider_user_id: str, **kwargs: Any) -> int:
     """按 OAuth provider 查找或创建用户，返回 user_id。"""
     now = datetime.datetime.now()
+    allowed_kwargs = {
+        k: v for k, v in kwargs.items() if k in _ALLOWED_USER_PROFILE_COLUMNS
+    }
     with _connect() as conn:
         row = conn.execute(
             "SELECT id FROM user_profiles WHERE auth_provider = ? AND provider_user_id = ?",
@@ -439,9 +473,9 @@ def upsert_user_by_provider(auth_provider: str, provider_user_id: str, **kwargs:
         ).fetchone()
         if row:
             user_id = row["id"]
-            if kwargs:
-                assignments = ", ".join(f"{k} = ?" for k in kwargs)
-                params = [*kwargs.values(), now, user_id]
+            if allowed_kwargs:
+                assignments = ", ".join(f"{k} = ?" for k in allowed_kwargs)
+                params = [*allowed_kwargs.values(), now, user_id]
                 conn.execute(
                     f"UPDATE user_profiles SET {assignments}, last_interaction = ? WHERE id = ?",
                     params,
@@ -455,7 +489,7 @@ def upsert_user_by_provider(auth_provider: str, provider_user_id: str, **kwargs:
 
         columns = ["auth_provider", "provider_user_id", "last_interaction"]
         values = [auth_provider, provider_user_id, now]
-        for k, v in kwargs.items():
+        for k, v in allowed_kwargs.items():
             columns.append(k)
             values.append(v)
         placeholders = ", ".join("?" for _ in values)
@@ -468,10 +502,13 @@ def upsert_user_by_provider(auth_provider: str, provider_user_id: str, **kwargs:
 
 def update_user_profile_by_id(user_id: int, **kwargs: Any) -> None:
     now = datetime.datetime.now()
+    allowed_kwargs = {
+        k: v for k, v in kwargs.items() if k in _ALLOWED_USER_PROFILE_COLUMNS
+    }
     with _connect() as conn:
-        if kwargs:
-            assignments = ", ".join(f"{k} = ?" for k in kwargs)
-            params = [*kwargs.values(), now, user_id]
+        if allowed_kwargs:
+            assignments = ", ".join(f"{k} = ?" for k in allowed_kwargs)
+            params = [*allowed_kwargs.values(), now, user_id]
             conn.execute(
                 f"UPDATE user_profiles SET {assignments}, last_interaction = ? WHERE id = ?",
                 params,
@@ -885,6 +922,9 @@ def update_admin_last_login(admin_id: int) -> None:
         )
 
 
+_COMMON_PASSWORDS = {"password", "123456", "changeme", "changeme_now", "admin", "qwerty", "letmein"}
+
+
 def seed_default_admin() -> None:
     """如果 admin_accounts 表为空且环境变量配置了默认账号，自动创建超级管理员。"""
     from config import settings
@@ -897,9 +937,13 @@ def seed_default_admin() -> None:
         if count > 0:
             return
 
+    password = settings.admin_default_password
+    if password.lower() in _COMMON_PASSWORDS:
+        logger.warning("Default admin password is weak. Change it immediately.")
+
     import auth.admin_auth as admin_auth
 
-    hashed = admin_auth.hash_password(settings.admin_default_password)
+    hashed = admin_auth.hash_password(password)
     admin_id = create_admin_account(
         email=settings.admin_default_email,
         password_hash=hashed,
@@ -1049,6 +1093,72 @@ def update_tenant_menu_item(item_id: int, **fields: Any) -> None:
 def delete_tenant_menu_item(item_id: int) -> None:
     with _connect() as conn:
         conn.execute("DELETE FROM tenant_menu_items WHERE id = ?", (item_id,))
+
+
+# ========== Refresh Token Blacklist ==========
+
+
+def revoke_refresh_token(jti: str) -> None:
+    """将 refresh token jti 加入黑名单。"""
+    with _connect() as conn:
+        conn.execute(
+            "INSERT OR IGNORE INTO refresh_token_blacklist (jti) VALUES (?)",
+            (jti,),
+        )
+
+
+def is_refresh_token_revoked(jti: str) -> bool:
+    """检查 refresh token jti 是否在黑名单中。"""
+    with _connect() as conn:
+        row = conn.execute(
+            "SELECT 1 FROM refresh_token_blacklist WHERE jti = ?", (jti,)
+        ).fetchone()
+        return row is not None
+
+
+def cleanup_expired_revoked_tokens(before_date: str) -> int:
+    """清理指定日期之前的撤销记录，返回删除数量。"""
+    with _connect() as conn:
+        cursor = conn.execute(
+            "DELETE FROM refresh_token_blacklist WHERE revoked_at < ?",
+            (before_date,),
+        )
+        return cursor.rowcount
+
+
+# ========== Async wrappers for critical paths ==========
+# 以下函数将同步 DB 调用放到线程池中执行，避免阻塞 async 事件循环。
+# 仅对高频/时间敏感路径做包装，不全量重构。
+
+
+def _to_thread(func: Callable[..., Any], *args: Any, **kwargs: Any) -> Any:
+    """在线程池中执行同步函数。"""
+    try:
+        loop = asyncio.get_running_loop()
+    except RuntimeError:
+        # 无非事件循环（如同步脚本、测试），直接同步执行
+        return func(*args, **kwargs)
+    return asyncio.to_thread(func, *args, **kwargs)
+
+
+async def get_user_profile_async(whatsapp_id: str) -> dict[str, Any] | None:
+    return await _to_thread(get_user_profile, whatsapp_id)
+
+
+async def check_and_reserve_usage_async(whatsapp_id: str, limit: int) -> tuple[bool, int]:
+    return await _to_thread(check_and_reserve_usage, whatsapp_id, limit)
+
+
+async def update_user_profile_async(whatsapp_id: str, **kwargs: Any) -> None:
+    return await _to_thread(update_user_profile, whatsapp_id, **kwargs)
+
+
+async def get_user_profile_by_id_async(user_id: int) -> dict[str, Any] | None:
+    return await _to_thread(get_user_profile_by_id, user_id)
+
+
+async def check_and_reserve_usage_by_id_async(user_id: int, limit: int) -> tuple[bool, int]:
+    return await _to_thread(check_and_reserve_usage_by_id, user_id, limit)
 
 
 if __name__ == "__main__":
