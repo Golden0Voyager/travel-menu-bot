@@ -289,3 +289,18 @@ class TenantMenuItemResponse(BaseModel):
 class TenantMenuListResponse(BaseModel):
     items: list[TenantMenuItemResponse]
     total: int
+
+
+# ========== Push Notifications (Admin) ==========
+
+class AdminPushRequest(BaseModel):
+    title: str = Field(..., description="通知标题")
+    body: str = Field(..., description="通知正文")
+    user_id: int | None = Field(None, description="目标用户 ID，留空则广播给所有在线设备")
+    data: dict[str, str] | None = Field(None, description="自定义数据载荷")
+
+
+class AdminPushResponse(BaseModel):
+    sent: int
+    failed: int
+    message: str
