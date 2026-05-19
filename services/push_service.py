@@ -1,6 +1,7 @@
 """Firebase Cloud Messaging 推送服务。"""
 from __future__ import annotations
 
+import asyncio
 import logging
 from typing import Any
 
@@ -102,3 +103,25 @@ def send_push_to_user(
         logger.debug("No FCM token for user %s, skip push", user_id)
         return None
     return send_push(token, title, body, data)
+
+
+async def send_push_async(
+    fcm_token: str,
+    title: str,
+    body: str,
+    data: dict[str, str] | None = None,
+) -> str | None:
+    """异步发送推送（在线程池中执行同步 FCM SDK）。"""
+    loop = asyncio.get_running_loop()
+    return await loop.run_in_executor(None, send_push, fcm_token, title, body, data)
+
+
+async def send_push_to_user_async(
+    user_id: int,
+    title: str,
+    body: str,
+    data: dict[str, str] | None = None,
+) -> str | None:
+    """异步通过 user_id 发送推送。"""
+    loop = asyncio.get_running_loop()
+    return await loop.run_in_executor(None, send_push_to_user, user_id, title, body, data)
