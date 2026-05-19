@@ -1,5 +1,5 @@
 """集中式配置管理：启动时即校验必填环境变量。"""
-from pydantic import Field
+from pydantic import Field, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -65,9 +65,18 @@ class Settings(BaseSettings):
     admin_default_email: str | None = Field(None, description="种子超级管理员邮箱")
     admin_default_password: str | None = Field(None, description="种子超级管理员密码（仅首次初始化用）")
 
+    # CORS 白名单（生产环境必须配置）
+    cors_origins: str | None = Field(None, description="CORS 白名单，逗号分隔，如 https://app.example.com,https://admin.example.com")
+
     # Firebase Cloud Messaging（推送通知，Phase 6）
     firebase_project_id: str | None = Field(None, description="Firebase Project ID")
     firebase_service_account_path: str | None = Field(None, description="Firebase Admin SDK Service Account JSON 路径")
+
+    @model_validator(mode="after")
+    def _check_secrets(self):
+        if self.admin_jwt_secret and self.admin_jwt_secret == self.jwt_secret:
+            raise ValueError("ADMIN_JWT_SECRET must differ from JWT_SECRET")
+        return self
 
 
 settings = Settings()  # type: ignore[call-arg]
