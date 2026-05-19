@@ -1,6 +1,7 @@
 """移动端业务逻辑：OAuth 登录、菜单分析任务调度、手机号绑定。"""
 import asyncio
 import logging
+import time
 import uuid
 from typing import Any
 
@@ -162,10 +163,10 @@ async def login_with_oauth(provider: str, id_token: str) -> TokenResponse:
     )
 
 
-def create_analysis_task(menu_tasks: dict[str, Any]) -> str:
+def create_analysis_task(menu_tasks: dict[str, Any], user_id: int) -> str:
     """创建菜单分析异步任务，返回 task_id。"""
     task_id = str(uuid.uuid4())
-    menu_tasks[task_id] = {"status": "queued", "result": None}
+    menu_tasks[task_id] = {"status": "queued", "result": None, "user_id": user_id, "created_at": time.time()}
     return task_id
 
 
