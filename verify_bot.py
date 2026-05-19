@@ -2553,7 +2553,7 @@ def test_new_user_first_image_no_pre_onboarding(client, monkeypatch):
     r = c.post("/webhook", data={
         "From": "whatsapp:+8613800000202",
         "NumMedia": "1",
-        "MediaUrl0": "http://twilio/img.jpg",
+        "MediaUrl0": "https://api.twilio.com/2010-04-01/Accounts/ACxxx/Messages/SMxxx/Media/MExxx",
     })
     assert r.status_code == 200
 
@@ -2577,7 +2577,7 @@ def test_new_user_first_image_schedules_post_analysis_tips(client, monkeypatch):
     r = c.post("/webhook", data={
         "From": "whatsapp:+8613800000299",
         "NumMedia": "1",
-        "MediaUrl0": "http://twilio/img.jpg",
+        "MediaUrl0": "https://api.twilio.com/2010-04-01/Accounts/ACxxx/Messages/SMxxx/Media/MExxx",
     })
     assert r.status_code == 200
     # 分析后会有一条带 photo_tips_full 关键词的消息
@@ -2753,6 +2753,7 @@ async def test_dish_lore_returns_friendly_on_api_error(monkeypatch):
 @pytest.fixture
 def jwt_secret(monkeypatch):
     monkeypatch.setattr(settings, "jwt_secret", "super-secret-key-for-testing-only-32")
+    monkeypatch.setattr(settings, "admin_jwt_secret", "admin-secret-key-for-testing-only-32")
 
 
 def test_jwt_create_and_verify_access_token(jwt_secret):
@@ -3039,10 +3040,11 @@ async def test_login_with_oauth_unsupported_provider(jwt_secret):
 def test_analysis_task_lifecycle():
     import services.mobile_service as mobile_svc
     tasks = {}
-    task_id = mobile_svc.create_analysis_task(tasks)
+    task_id = mobile_svc.create_analysis_task(tasks, user_id=42)
     assert task_id
     assert tasks[task_id]["status"] == "queued"
     assert tasks[task_id]["result"] is None
+    assert tasks[task_id]["user_id"] == 42
 
     task = mobile_svc.get_analysis_task(tasks, task_id)
     assert task["status"] == "queued"
@@ -3158,8 +3160,8 @@ def test_mobile_auth_refresh_invalid(mobile_client):
 
 
 def test_mobile_profile_success(mobile_client, monkeypatch, jwt_secret):
-    import routers.mobile as mobile_router
-    monkeypatch.setattr(mobile_router, "get_user_profile_by_id", lambda uid: {
+    import database as db_module
+    monkeypatch.setattr(db_module, "get_user_profile_by_id", lambda uid: {
         "id": uid,
         "target_language": "zh",
         "allergen_list": "peanut",
@@ -3191,12 +3193,12 @@ def test_mobile_profile_not_found(mobile_client, monkeypatch, jwt_secret):
 
 
 def test_mobile_analyze_success(mobile_client, monkeypatch, jwt_secret):
-    import routers.mobile as mobile_router
-    monkeypatch.setattr(mobile_router, "check_and_reserve_usage_by_id", lambda uid, limit: (True, 19))
+    import database as db_module
+    monkeypatch.setattr(db_module, "check_and_reserve_usage_by_id", lambda uid, limit: (True, 19))
     resp = mobile_client.post(
         "/api/v1/menu/analyze",
         headers=_mobile_auth_header(42),
-        files={"image": ("menu.jpg", b"fake_image", "image/jpeg")},
+        files={"image": ("menu.jpg", b"\xff\xd8\xff fake_image", "image/jpeg")},
     )
     assert resp.status_code == 200
     data = resp.json()
@@ -3210,14 +3212,14 @@ def test_mobile_analyze_quota_exceeded(mobile_client, monkeypatch, jwt_secret):
     resp = mobile_client.post(
         "/api/v1/menu/analyze",
         headers=_mobile_auth_header(42),
-        files={"image": ("menu.jpg", b"fake_image", "image/jpeg")},
+        files={"image": ("menu.jpg", b"\xff\xd8\xff fake_image", "image/jpeg")},
     )
     assert resp.status_code == 429
 
 
 def test_mobile_analyze_status_success(mobile_client, monkeypatch, jwt_secret):
     import services.mobile_service as mobile_svc
-    task_id = mobile_svc.create_analysis_task(mobile_client.app.state.menu_tasks)
+    task_id = mobile_svc.create_analysis_task(mobile_client.app.state.menu_tasks, user_id=42)
     mobile_svc.update_analysis_task(mobile_client.app.state.menu_tasks, task_id, "completed", "report text")
     resp = mobile_client.get(f"/api/v1/menu/analyze/{task_id}", headers=_mobile_auth_header(42))
     assert resp.status_code == 200
