@@ -23,13 +23,17 @@ from database import (
     get_menu_session_by_id,
     get_menu_sessions_by_user,
     get_orders_by_user,
+    get_user_fcm_token,
     get_user_profile_by_id,
+    list_users_with_fcm_token,
     update_admin_last_login,
 )
 from models.schemas import (
     AdminLoginRequest,
     AdminMenuSessionListResponse,
     AdminOrdersListResponse,
+    AdminPushRequest,
+    AdminPushResponse,
     AdminResponse,
     AdminTokenResponse,
     AdminUserListResponse,
@@ -807,3 +811,51 @@ async def merchant_menu_delete(
 
     delete_tenant_menu_item(item_id)
     return MessageResponse(message="菜品已删除")
+
+
+@router.post("/push", response_model=AdminPushResponse)
+async def admin_send_push(
+    admin: SuperAdminRequired,
+    body: AdminPushRequest,
+) -> AdminPushResponse:
+    """Superadmin 手动发送推送通知（支持单用户或广播）。"""
+    from services.push_service import send_push, send_push_to_user
+
+    sent = 0
+    failed = 0
+
+    if body.user_id is not None:
+        # 单用户推送
+        message_id = send_push_to_user(
+            body.user_id,
+            body.title,
+            body.body,
+            body.data,
+        )
+        if message_id:
+            sent = 1
+        else:
+            failed = 1
+    else:
+        # 广播推送：所有拥有 FCM Token 的用户
+        users = list_users_with_fcm_token()
+        for user in users:
+            token = user.get("fcm_token")
+            if not token:
+                continue
+            message_id = send_push(
+                token,
+                body.title,
+                body.body,
+                body.data,
+            )
+            if message_id:
+                sent += 1
+            else:
+                failed += 1
+
+    return AdminPushResponse(
+        sent=sent,
+        failed=failed,
+        message=f"推送完成：成功 {sent}，失败 {failed}",
+    )
