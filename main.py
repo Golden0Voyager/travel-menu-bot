@@ -2,6 +2,7 @@
 
 Twilio WhatsApp 业务逻辑已迁移至 routers/webhook.py 与 services/whatsapp_service.py。
 """
+import asyncio
 import logging
 from contextlib import asynccontextmanager
 
@@ -27,6 +28,49 @@ from services.whatsapp_service import (
 
 logger = logging.getLogger(__name__)
 
+# TTL 配置
+_MENU_CONTEXT_TTL_SECONDS = 30 * 60  # 30 分钟
+_MENU_TASK_TTL_SECONDS = 30 * 60  # 30 分钟
+_CLEANUP_INTERVAL_SECONDS = 60  # 每分钟清理一次
+
+
+async def _periodic_cleanup(app: FastAPI) -> None:
+    """定期清理过期的 menu_context 和 menu_tasks，防止内存泄漏。"""
+    import datetime
+    import time
+
+    while True:
+        try:
+            await asyncio.sleep(_CLEANUP_INTERVAL_SECONDS)
+        except asyncio.CancelledError:
+            break
+
+        now = time.time()
+        # menu_context 格式: {wid: {"dishes": [...], "ts": timestamp}}
+        expired_ctx = [
+            wid
+            for wid, ctx in app.state.menu_context.items()
+            if now - ctx.get("ts", 0) > _MENU_CONTEXT_TTL_SECONDS
+        ]
+        for wid in expired_ctx:
+            del app.state.menu_context[wid]
+
+        # menu_tasks 格式: {task_id: {"status": ..., "created_at": timestamp, ...}}
+        expired_tasks = [
+            tid
+            for tid, task in app.state.menu_tasks.items()
+            if now - task.get("created_at", 0) > _MENU_TASK_TTL_SECONDS
+        ]
+        for tid in expired_tasks:
+            del app.state.menu_tasks[tid]
+
+        if expired_ctx or expired_tasks:
+            logger.debug(
+                "cleaned up %d expired menu_contexts, %d expired menu_tasks",
+                len(expired_ctx),
+                len(expired_tasks),
+            )
+
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
@@ -47,6 +91,9 @@ async def lifespan(app: FastAPI):
 
     app.state.menu_context = {}
     app.state.menu_tasks = {}
+    # 启动后台 TTL 清理任务
+    cleanup_task = asyncio.create_task(_periodic_cleanup(app))
+    app.state._cleanup_task = cleanup_task
     app.state.exchange_rates = await fetch_rates_from_api()
     if app.state.exchange_rates:
         logger.info("exchange rates loaded: %d currencies", len(app.state.exchange_rates))
@@ -62,14 +109,27 @@ async def lifespan(app: FastAPI):
     try:
         yield
     finally:
+        if hasattr(app.state, "_cleanup_task"):
+            app.state._cleanup_task.cancel()
+            try:
+                await app.state._cleanup_task
+            except asyncio.CancelledError:
+                pass
         await app.state.http.close()
         logger.info("app shutdown")
 
 
 app = FastAPI(lifespan=lifespan, docs_url="/docs", redoc_url="/redoc")
+
+# CORS 白名单：生产环境必须显式配置，未配置时只允许本地开发地址
+if settings.cors_origins:
+    _origins = [o.strip() for o in settings.cors_origins.split(",") if o.strip()]
+else:
+    _origins = ["http://localhost:3000", "http://localhost:8080", "http://localhost:9090"]
+    logger.warning("CORS_ORIGINS not set; falling back to localhost only. Configure for production!")
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["*"],
+    allow_origins=_origins,
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],
