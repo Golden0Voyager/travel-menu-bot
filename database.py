@@ -511,6 +511,16 @@ def get_user_fcm_token(user_id: int) -> str | None:
         return row["fcm_token"] if row else None
 
 
+def list_users_with_fcm_token() -> list[dict[str, Any]]:
+    """获取所有拥有 FCM Token 的用户列表（用于广播推送）。"""
+    with _connect() as conn:
+        conn.row_factory = sqlite3.Row
+        rows = conn.execute(
+            "SELECT id, fcm_token, platform FROM user_profiles WHERE fcm_token IS NOT NULL"
+        ).fetchall()
+        return [dict(r) for r in rows]
+
+
 def check_and_reserve_usage_by_id(user_id: int, limit: int) -> tuple[bool, int]:
     """原子操作：按 user_id 跨天重置 → 判断是否超限 → 自增。"""
     today = datetime.date.today()
