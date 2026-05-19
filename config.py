@@ -65,5 +65,9 @@ class Settings(BaseSettings):
     admin_default_email: str | None = Field(None, description="种子超级管理员邮箱")
     admin_default_password: str | None = Field(None, description="种子超级管理员密码（仅首次初始化用）")
 
+    # Firebase Cloud Messaging（推送通知，Phase 6）
+    firebase_project_id: str | None = Field(None, description="Firebase Project ID")
+    firebase_service_account_path: str | None = Field(None, description="Firebase Admin SDK Service Account JSON 路径")
+
 
 settings = Settings()  # type: ignore[call-arg]
