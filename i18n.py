@@ -783,6 +783,48 @@ _TEMPLATES: dict[str, dict[str, str]] = {
         "tl": "⚠️ Maling pagpili. May {max_index} ulam ang menu. Halimbawa: `order 1,3`",
     },
 
+    # --- WhatsApp favorites + orders ---
+
+    "save_ok": {
+        "en": "⭐ *Saved to favorites:* {dish}",
+        "zh": "⭐ *已收藏：*{dish}",
+    },
+
+    "save_invalid": {
+        "en": "⚠️ Invalid selection. Menu has {max_index} dishes. Example: `save 1`",
+        "zh": "⚠️ 无效的选择。当前菜单共 {max_index} 道菜。示例：`save 1`",
+    },
+
+    "favorites_empty": {
+        "en": "📭 *No favorites yet.*\nReply `save 1` after analyzing a menu to bookmark a dish.",
+        "zh": "📭 *暂无收藏。*\n分析菜单后回复 `save 1` 即可收藏菜品。",
+    },
+
+    "favorites_header": {
+        "en": "⭐ *Your favorites ({count} dishes):*",
+        "zh": "⭐ *我的收藏（{count} 道菜）：*",
+    },
+
+    "ate_ok": {
+        "en": "📝 *Recorded:* {dish}",
+        "zh": "📝 *已记录：*{dish}",
+    },
+
+    "records_empty": {
+        "en": "📭 *No consumption records yet.*\nReply `ate <dish name>` to log a meal.",
+        "zh": "📭 *暂无消费记录。*\n回复 `吃了 菜名` 或 `ate 菜名` 即可记一笔。",
+    },
+
+    "records_header": {
+        "en": "📝 *Consumption records ({count}):*",
+        "zh": "📝 *消费记录（{count} 条）：*",
+    },
+
+    "profile_missing": {
+        "en": "⚠️ Please send a message or photo first to initialize your profile.",
+        "zh": "⚠️ 请先发送一条消息或照片以初始化档案。",
+    },
+
     "generating_phrase": {
         "en": "🗣️ *Generating ordering phrases for {count} dish(es)...*\n_About 5-10 seconds_",
         "zh": "🗣️ *正在生成 {count} 道菜的点餐话术...*\n_约需 5-10 秒_",
