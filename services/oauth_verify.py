@@ -56,3 +56,35 @@ async def verify_google_id_token(id_token: str) -> str:
         issuer=["https://accounts.google.com", "accounts.google.com"],
     )
     return payload["sub"]
+
+
+async def verify_wechat_code(code: str) -> str:
+    """微信登录：用临时 code 换取 openid，返回 provider_user_id（openid）。
+
+    微信 OAuth2 文档：https://developers.weixin.qq.com/doc/oplatform/Mobile_App/WeChat_Login/Development_Guide.html
+    """
+    if not settings.wechat_app_id or not settings.wechat_app_secret:
+        raise RuntimeError("微信 AppID / AppSecret 未配置")
+
+    token_url = (
+        "https://api.weixin.qq.com/sns/oauth2/access_token"
+        f"?appid={settings.wechat_app_id}"
+        f"&secret={settings.wechat_app_secret}"
+        f"&code={code}"
+        "&grant_type=authorization_code"
+    )
+    async with httpx.AsyncClient(timeout=10.0) as client:
+        resp = await client.get(token_url)
+        resp.raise_for_status()
+        data: dict[str, Any] = resp.json()
+
+    if "errcode" in data:
+        logger.warning("wechat oauth error: %s %s", data.get("errcode"), data.get("errmsg"))
+        raise ValueError(f"微信登录失败: {data.get('errmsg', '未知错误')}")
+
+    openid = data.get("openid")
+    if not openid:
+        raise ValueError("微信登录返回数据缺少 openid")
+
+    logger.info("wechat login success, openid=%s...", openid[:8])
+    return openid
