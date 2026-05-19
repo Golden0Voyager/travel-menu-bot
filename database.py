@@ -43,7 +43,9 @@ def init_db() -> None:
                 home_currency TEXT DEFAULT 'USD',
                 destination_country TEXT,
                 disliked_ingredients TEXT,
-                liked_flavors TEXT
+                liked_flavors TEXT,
+                fcm_token TEXT,
+                platform TEXT
             )
             """
         )
@@ -67,6 +69,12 @@ def init_db() -> None:
         if "liked_flavors" not in cols:
             conn.execute("ALTER TABLE user_profiles ADD COLUMN liked_flavors TEXT")
             logger.info("schema migrated: added liked_flavors column")
+        if "fcm_token" not in cols:
+            conn.execute("ALTER TABLE user_profiles ADD COLUMN fcm_token TEXT")
+            logger.info("schema migrated: added fcm_token column")
+        if "platform" not in cols:
+            conn.execute("ALTER TABLE user_profiles ADD COLUMN platform TEXT")
+            logger.info("schema migrated: added platform column")
 
         # 主键迁移：whatsapp_id TEXT PK -> id INTEGER PK AUTOINCREMENT
         if "id" not in cols:
@@ -91,7 +99,9 @@ def init_db() -> None:
                     home_currency TEXT DEFAULT 'USD',
                     destination_country TEXT,
                     disliked_ingredients TEXT,
-                    liked_flavors TEXT
+                    liked_flavors TEXT,
+                    fcm_token TEXT,
+                    platform TEXT
                 )
                 """
             )
@@ -101,13 +111,13 @@ def init_db() -> None:
                     whatsapp_id, phone_number, target_language, allergen_list,
                     state, daily_usage_count, last_reset_date, last_interaction,
                     ui_language, home_currency, destination_country,
-                    disliked_ingredients, liked_flavors
+                    disliked_ingredients, liked_flavors, fcm_token, platform
                 )
                 SELECT
                     whatsapp_id, whatsapp_id as phone_number, target_language, allergen_list,
                     state, daily_usage_count, last_reset_date, last_interaction,
                     ui_language, home_currency, destination_country,
-                    disliked_ingredients, liked_flavors
+                    disliked_ingredients, liked_flavors, fcm_token, platform
                 FROM user_profiles
                 """
             )
@@ -154,10 +164,21 @@ def init_db() -> None:
                 image_type TEXT,
                 status TEXT DEFAULT 'completed',
                 result_text TEXT,
-                report_json TEXT
+                report_json TEXT,
+                image_url TEXT,
+                cloudinary_public_id TEXT
             )
             """
         )
+        # 旧库迁移：menu_sessions 图片存储字段
+        session_cols = {row["name"] for row in conn.execute("PRAGMA table_info(menu_sessions)")}
+        if "image_url" not in session_cols:
+            conn.execute("ALTER TABLE menu_sessions ADD COLUMN image_url TEXT")
+            logger.info("schema migrated: added image_url column to menu_sessions")
+        if "cloudinary_public_id" not in session_cols:
+            conn.execute("ALTER TABLE menu_sessions ADD COLUMN cloudinary_public_id TEXT")
+            logger.info("schema migrated: added cloudinary_public_id column to menu_sessions")
+
         conn.execute(
             "CREATE INDEX IF NOT EXISTS idx_sessions_user ON menu_sessions(user_id)"
         )
@@ -178,6 +199,125 @@ def init_db() -> None:
         )
         conn.execute(
             "CREATE INDEX IF NOT EXISTS idx_dishes_session ON menu_dishes(session_id)"
+        )
+
+        # 收藏表（P2）
+        conn.execute(
+            """
+            CREATE TABLE IF NOT EXISTS favorites (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                user_id INTEGER NOT NULL,
+                dish_id INTEGER NOT NULL,
+                note TEXT,
+                created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+                UNIQUE(user_id, dish_id)
+            )
+            """
+        )
+        conn.execute(
+            "CREATE INDEX IF NOT EXISTS idx_favorites_user ON favorites(user_id)"
+        )
+
+        # 消费记录表（P2）
+        conn.execute(
+            """
+            CREATE TABLE IF NOT EXISTS orders (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                user_id INTEGER NOT NULL,
+                session_id INTEGER,
+                dish_name TEXT NOT NULL,
+                restaurant_name TEXT,
+                price_original TEXT,
+                price_converted TEXT,
+                currency TEXT,
+                note TEXT,
+                created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+            )
+            """
+        )
+        conn.execute(
+            "CREATE INDEX IF NOT EXISTS idx_orders_user ON orders(user_id)"
+        )
+
+        # 管理后台账号（独立体系）
+        conn.execute(
+            """
+            CREATE TABLE IF NOT EXISTS admin_accounts (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                email TEXT UNIQUE NOT NULL,
+                password_hash TEXT NOT NULL,
+                name TEXT,
+                role TEXT DEFAULT 'superadmin',
+                tenant_id INTEGER,
+                status TEXT DEFAULT 'active',
+                created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+                last_login TIMESTAMP
+            )
+            """
+        )
+        conn.execute(
+            "CREATE INDEX IF NOT EXISTS idx_admin_email ON admin_accounts(email)"
+        )
+
+        # 租户/商家（阶段2预留）
+        conn.execute(
+            """
+            CREATE TABLE IF NOT EXISTS tenants (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                name TEXT NOT NULL,
+                slug TEXT UNIQUE,
+                logo_url TEXT,
+                address TEXT,
+                contact_email TEXT,
+                contact_phone TEXT,
+                status TEXT DEFAULT 'active',
+                created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+            )
+            """
+        )
+
+        # 租户-用户关联（阶段2预留）
+        conn.execute(
+            """
+            CREATE TABLE IF NOT EXISTS tenant_memberships (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                tenant_id INTEGER NOT NULL,
+                user_id INTEGER NOT NULL,
+                role TEXT DEFAULT 'staff',
+                joined_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+                UNIQUE(tenant_id, user_id)
+            )
+            """
+        )
+        conn.execute(
+            "CREATE INDEX IF NOT EXISTS idx_tenant_memberships_user ON tenant_memberships(user_id)"
+        )
+        conn.execute(
+            "CREATE INDEX IF NOT EXISTS idx_tenant_memberships_tenant ON tenant_memberships(tenant_id)"
+        )
+
+        # 商家菜单菜品（阶段2）
+        conn.execute(
+            """
+            CREATE TABLE IF NOT EXISTS tenant_menu_items (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                tenant_id INTEGER NOT NULL,
+                seq INTEGER NOT NULL DEFAULT 0,
+                original_name TEXT NOT NULL,
+                translated_name TEXT,
+                price TEXT,
+                description TEXT,
+                allergens TEXT,
+                attributes TEXT,
+                image_url TEXT,
+                status TEXT DEFAULT 'active',
+                created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+                updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+            )
+            """
+        )
+        conn.execute(
+            "CREATE INDEX IF NOT EXISTS idx_tenant_menu_items_tenant ON tenant_menu_items(tenant_id)"
         )
 
 
@@ -204,6 +344,89 @@ def get_user_profile_by_provider(auth_provider: str, provider_user_id: str) -> d
             (auth_provider, provider_user_id),
         ).fetchone()
         return dict(row) if row else None
+
+
+def get_user_profile_by_phone(phone_number: str) -> dict[str, Any] | None:
+    with _connect() as conn:
+        row = conn.execute(
+            "SELECT * FROM user_profiles WHERE phone_number = ?", (phone_number,)
+        ).fetchone()
+        return dict(row) if row else None
+
+
+def delete_user_profile_by_id(user_id: int) -> None:
+    with _connect() as conn:
+        conn.execute("DELETE FROM user_profiles WHERE id = ?", (user_id,))
+
+
+def merge_users(whatsapp_user_id: int, app_user_id: int) -> int:
+    """合并两个用户记录：以 WhatsApp 记录为基准，App 数据补充空字段。
+
+    返回统一后的 user_id（即 WhatsApp 用户的 id）。
+    """
+    with _connect() as conn:
+        conn.execute("BEGIN IMMEDIATE")
+        try:
+            wa = conn.execute(
+                "SELECT * FROM user_profiles WHERE id = ?", (whatsapp_user_id,)
+            ).fetchone()
+            app = conn.execute(
+                "SELECT * FROM user_profiles WHERE id = ?", (app_user_id,)
+            ).fetchone()
+
+            if not wa or not app:
+                conn.execute("ROLLBACK")
+                raise ValueError("合并失败：其中一个用户不存在")
+
+            # 以 WhatsApp 为基准，App 数据仅补充 WhatsApp 为空的字段
+            # 部分默认值在 WhatsApp 场景下应视为"未设置"
+            fields = [
+                "target_language", "allergen_list", "state",
+                "daily_usage_count", "last_reset_date", "last_interaction",
+                "ui_language", "home_currency", "destination_country",
+                "disliked_ingredients", "liked_flavors",
+            ]
+            wa_default_overrides = {"ui_language": "en", "home_currency": "USD"}
+            updates = {}
+            for f in fields:
+                wa_val = wa[f]
+                app_val = app[f]
+                wa_is_empty = wa_val is None or (f in wa_default_overrides and wa_val == wa_default_overrides[f])
+                if wa_is_empty and app_val is not None:
+                    updates[f] = app_val
+
+            # 保留较大的 daily_usage_count（跨渠道限额累计）
+            wa_count = wa["daily_usage_count"] or 0
+            app_count = app["daily_usage_count"] or 0
+            if app_count > wa_count:
+                updates["daily_usage_count"] = app_count
+                # 同时保留 App 的 last_reset_date
+                if app["last_reset_date"]:
+                    updates["last_reset_date"] = app["last_reset_date"]
+
+            if updates:
+                assignments = ", ".join(f"{k} = ?" for k in updates)
+                params = [*updates.values(), whatsapp_user_id]
+                conn.execute(
+                    f"UPDATE user_profiles SET {assignments} WHERE id = ?",
+                    params,
+                )
+
+            # 将 menu_sessions 的 user_id 从 app 改为 whatsapp
+            conn.execute(
+                "UPDATE menu_sessions SET user_id = ? WHERE user_id = ?",
+                (whatsapp_user_id, app_user_id),
+            )
+
+            # 删除 App 的重复记录
+            conn.execute("DELETE FROM user_profiles WHERE id = ?", (app_user_id,))
+
+            conn.execute("COMMIT")
+            logger.info("users merged: wa_id=%s app_id=%s updates=%s", whatsapp_user_id, app_user_id, list(updates.keys()))
+            return whatsapp_user_id
+        except Exception:
+            conn.execute("ROLLBACK")
+            raise
 
 
 def upsert_user_by_provider(auth_provider: str, provider_user_id: str, **kwargs: Any) -> int:
@@ -258,6 +481,24 @@ def update_user_profile_by_id(user_id: int, **kwargs: Any) -> None:
                 "UPDATE user_profiles SET last_interaction = ? WHERE id = ?",
                 (now, user_id),
             )
+
+
+def update_user_fcm_token(user_id: int, fcm_token: str, platform: str) -> None:
+    """更新用户 FCM Token（登录/Token 刷新时调用）。"""
+    with _connect() as conn:
+        conn.execute(
+            "UPDATE user_profiles SET fcm_token = ?, platform = ?, last_interaction = ? WHERE id = ?",
+            (fcm_token, platform, datetime.datetime.now(), user_id),
+        )
+
+
+def clear_user_fcm_token(user_id: int) -> None:
+    """清除用户 FCM Token（退出登录时调用）。"""
+    with _connect() as conn:
+        conn.execute(
+            "UPDATE user_profiles SET fcm_token = NULL, platform = NULL WHERE id = ?",
+            (user_id,),
+        )
 
 
 def check_and_reserve_usage_by_id(user_id: int, limit: int) -> tuple[bool, int]:
@@ -454,6 +695,340 @@ def get_menu_dishes_by_session(session_id: int) -> list[dict[str, Any]]:
             (session_id,),
         ).fetchall()
         return [dict(row) for row in rows]
+
+
+def get_menu_dish_by_session_and_seq(session_id: int, seq: int) -> dict[str, Any] | None:
+    """按 session_id + seq 查单条菜品记录。"""
+    with _connect() as conn:
+        row = conn.execute(
+            "SELECT * FROM menu_dishes WHERE session_id = ? AND seq = ?",
+            (session_id, seq),
+        ).fetchone()
+        return dict(row) if row else None
+
+
+# ========== Favorites CRUD ==========
+
+def create_favorite(user_id: int, dish_id: int, note: str | None = None) -> int:
+    """创建收藏记录，返回 favorite_id。"""
+    with _connect() as conn:
+        try:
+            conn.execute(
+                "INSERT INTO favorites (user_id, dish_id, note) VALUES (?, ?, ?)",
+                (user_id, dish_id, note),
+            )
+            return conn.execute("SELECT last_insert_rowid()").fetchone()[0]
+        except sqlite3.IntegrityError:
+            # 已存在，返回现有记录 id
+            row = conn.execute(
+                "SELECT id FROM favorites WHERE user_id = ? AND dish_id = ?",
+                (user_id, dish_id),
+            ).fetchone()
+            return row["id"] if row else 0
+
+
+def delete_favorite(user_id: int, dish_id: int) -> None:
+    """删除收藏记录。"""
+    with _connect() as conn:
+        conn.execute(
+            "DELETE FROM favorites WHERE user_id = ? AND dish_id = ?",
+            (user_id, dish_id),
+        )
+
+
+def get_favorites_by_user(user_id: int) -> list[dict[str, Any]]:
+    """查询用户收藏列表，JOIN menu_dishes 返回菜品名称。"""
+    with _connect() as conn:
+        rows = conn.execute(
+            """
+            SELECT f.id, f.dish_id, f.note, f.created_at,
+                   d.original_name, d.translated_name
+            FROM favorites f
+            JOIN menu_dishes d ON f.dish_id = d.id
+            WHERE f.user_id = ?
+            ORDER BY f.created_at DESC
+            """,
+            (user_id,),
+        ).fetchall()
+        return [dict(row) for row in rows]
+
+
+# ========== Orders CRUD ==========
+
+def create_order(
+    user_id: int,
+    dish_name: str,
+    restaurant_name: str | None = None,
+    price_original: str | None = None,
+    price_converted: str | None = None,
+    currency: str | None = None,
+    note: str | None = None,
+    session_id: int | None = None,
+) -> int:
+    """创建消费记录，返回 order_id。"""
+    with _connect() as conn:
+        conn.execute(
+            """
+            INSERT INTO orders (user_id, session_id, dish_name, restaurant_name, price_original, price_converted, currency, note)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+            """,
+            (user_id, session_id, dish_name, restaurant_name, price_original, price_converted, currency, note),
+        )
+        return conn.execute("SELECT last_insert_rowid()").fetchone()[0]
+
+
+def get_orders_by_user(user_id: int, limit: int = 50, offset: int = 0) -> list[dict[str, Any]]:
+    """分页查询用户消费记录。"""
+    with _connect() as conn:
+        rows = conn.execute(
+            "SELECT * FROM orders WHERE user_id = ? ORDER BY created_at DESC LIMIT ? OFFSET ?",
+            (user_id, limit, offset),
+        ).fetchall()
+        return [dict(row) for row in rows]
+
+
+def delete_order(order_id: int) -> None:
+    """删除单条消费记录。"""
+    with _connect() as conn:
+        conn.execute("DELETE FROM orders WHERE id = ?", (order_id,))
+
+
+# ========== 级联删除（GDPR/PDP 合规）==========
+
+def delete_user_data_cascade(user_id: int) -> None:
+    """彻底删除用户的所有数据：档案、菜单历史、收藏、消费记录。"""
+    with _connect() as conn:
+        conn.execute("BEGIN IMMEDIATE")
+        try:
+            # 1. 删除收藏
+            conn.execute("DELETE FROM favorites WHERE user_id = ?", (user_id,))
+            # 2. 删除消费记录
+            conn.execute("DELETE FROM orders WHERE user_id = ?", (user_id,))
+            # 3. 删除菜品明细（通过 menu_sessions 级联）
+            session_ids = conn.execute(
+                "SELECT id FROM menu_sessions WHERE user_id = ?", (user_id,)
+            ).fetchall()
+            for sid in session_ids:
+                conn.execute("DELETE FROM menu_dishes WHERE session_id = ?", (sid["id"],))
+            # 4. 删除菜单会话
+            conn.execute("DELETE FROM menu_sessions WHERE user_id = ?", (user_id,))
+            # 5. 删除用户档案
+            conn.execute("DELETE FROM user_profiles WHERE id = ?", (user_id,))
+            conn.execute("COMMIT")
+        except Exception:
+            conn.execute("ROLLBACK")
+            raise
+
+
+# ========== Admin Account CRUD ==========
+
+def get_admin_by_email(email: str) -> dict[str, Any] | None:
+    with _connect() as conn:
+        row = conn.execute(
+            "SELECT * FROM admin_accounts WHERE email = ?", (email,)
+        ).fetchone()
+        return dict(row) if row else None
+
+
+def get_admin_by_id(admin_id: int) -> dict[str, Any] | None:
+    with _connect() as conn:
+        row = conn.execute(
+            "SELECT * FROM admin_accounts WHERE id = ?", (admin_id,)
+        ).fetchone()
+        return dict(row) if row else None
+
+
+def create_admin_account(
+    email: str,
+    password_hash: str,
+    name: str | None = None,
+    role: str = "superadmin",
+    tenant_id: int | None = None,
+) -> int:
+    with _connect() as conn:
+        conn.execute(
+            """
+            INSERT INTO admin_accounts (email, password_hash, name, role, tenant_id)
+            VALUES (?, ?, ?, ?, ?)
+            """,
+            (email, password_hash, name, role, tenant_id),
+        )
+        return conn.execute("SELECT last_insert_rowid()").fetchone()[0]
+
+
+def update_admin_last_login(admin_id: int) -> None:
+    now = datetime.datetime.now()
+    with _connect() as conn:
+        conn.execute(
+            "UPDATE admin_accounts SET last_login = ? WHERE id = ?",
+            (now, admin_id),
+        )
+
+
+def seed_default_admin() -> None:
+    """如果 admin_accounts 表为空且环境变量配置了默认账号，自动创建超级管理员。"""
+    from config import settings
+
+    if not settings.admin_default_email or not settings.admin_default_password:
+        return
+
+    with _connect() as conn:
+        count = conn.execute("SELECT COUNT(*) FROM admin_accounts").fetchone()[0]
+        if count > 0:
+            return
+
+    import auth.admin_auth as admin_auth
+
+    hashed = admin_auth.hash_password(settings.admin_default_password)
+    admin_id = create_admin_account(
+        email=settings.admin_default_email,
+        password_hash=hashed,
+        name="Super Admin",
+        role="superadmin",
+    )
+    logger.info("seed_default_admin: created superadmin id=%s email=%s", admin_id, settings.admin_default_email)
+
+
+# ========== Tenant CRUD ==========
+
+
+def create_tenant(
+    name: str,
+    slug: str,
+    logo_url: str | None = None,
+    address: str | None = None,
+    contact_email: str | None = None,
+    contact_phone: str | None = None,
+) -> int:
+    with _connect() as conn:
+        conn.execute(
+            """
+            INSERT INTO tenants (name, slug, logo_url, address, contact_email, contact_phone)
+            VALUES (?, ?, ?, ?, ?, ?)
+            """,
+            (name, slug, logo_url, address, contact_email, contact_phone),
+        )
+        return conn.execute("SELECT last_insert_rowid()").fetchone()[0]
+
+
+def get_tenant_by_id(tenant_id: int) -> dict[str, Any] | None:
+    with _connect() as conn:
+        row = conn.execute("SELECT * FROM tenants WHERE id = ?", (tenant_id,)).fetchone()
+        return dict(row) if row else None
+
+
+def get_tenant_by_slug(slug: str) -> dict[str, Any] | None:
+    with _connect() as conn:
+        row = conn.execute("SELECT * FROM tenants WHERE slug = ?", (slug,)).fetchone()
+        return dict(row) if row else None
+
+
+def list_tenants(limit: int = 20, offset: int = 0) -> list[dict[str, Any]]:
+    with _connect() as conn:
+        rows = conn.execute(
+            "SELECT * FROM tenants ORDER BY id DESC LIMIT ? OFFSET ?",
+            (limit, offset),
+        ).fetchall()
+        return [dict(r) for r in rows]
+
+
+def count_tenants() -> int:
+    with _connect() as conn:
+        return conn.execute("SELECT COUNT(*) FROM tenants").fetchone()[0]
+
+
+def update_tenant(tenant_id: int, **fields: Any) -> None:
+    allowed = {"name", "slug", "logo_url", "address", "contact_email", "contact_phone", "status"}
+    updates = {k: v for k, v in fields.items() if k in allowed and v is not None}
+    if not updates:
+        return
+    set_clause = ", ".join(f"{k} = ?" for k in updates)
+    values = list(updates.values()) + [tenant_id]
+    with _connect() as conn:
+        conn.execute(f"UPDATE tenants SET {set_clause} WHERE id = ?", values)
+
+
+# ========== Tenant Admin CRUD ==========
+
+
+def list_tenant_admins(tenant_id: int) -> list[dict[str, Any]]:
+    with _connect() as conn:
+        rows = conn.execute(
+            "SELECT * FROM admin_accounts WHERE tenant_id = ? ORDER BY id DESC",
+            (tenant_id,),
+        ).fetchall()
+        return [dict(r) for r in rows]
+
+
+def delete_admin_account(admin_id: int) -> None:
+    with _connect() as conn:
+        conn.execute("DELETE FROM admin_accounts WHERE id = ?", (admin_id,))
+
+
+# ========== Tenant Menu Item CRUD ==========
+
+
+def create_tenant_menu_item(
+    tenant_id: int,
+    seq: int,
+    original_name: str,
+    translated_name: str | None = None,
+    price: str | None = None,
+    description: str | None = None,
+    allergens: str | None = None,
+    attributes: str | None = None,
+    image_url: str | None = None,
+) -> int:
+    with _connect() as conn:
+        conn.execute(
+            """
+            INSERT INTO tenant_menu_items
+            (tenant_id, seq, original_name, translated_name, price, description, allergens, attributes, image_url)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+            """,
+            (tenant_id, seq, original_name, translated_name, price, description, allergens, attributes, image_url),
+        )
+        return conn.execute("SELECT last_insert_rowid()").fetchone()[0]
+
+
+def get_tenant_menu_item(item_id: int) -> dict[str, Any] | None:
+    with _connect() as conn:
+        row = conn.execute("SELECT * FROM tenant_menu_items WHERE id = ?", (item_id,)).fetchone()
+        return dict(row) if row else None
+
+
+def list_tenant_menu_items(tenant_id: int, status: str | None = None) -> list[dict[str, Any]]:
+    with _connect() as conn:
+        if status:
+            rows = conn.execute(
+                "SELECT * FROM tenant_menu_items WHERE tenant_id = ? AND status = ? ORDER BY seq ASC, id ASC",
+                (tenant_id, status),
+            ).fetchall()
+        else:
+            rows = conn.execute(
+                "SELECT * FROM tenant_menu_items WHERE tenant_id = ? ORDER BY seq ASC, id ASC",
+                (tenant_id,),
+            ).fetchall()
+        return [dict(r) for r in rows]
+
+
+def update_tenant_menu_item(item_id: int, **fields: Any) -> None:
+    allowed = {
+        "seq", "original_name", "translated_name", "price",
+        "description", "allergens", "attributes", "image_url", "status",
+    }
+    updates = {k: v for k, v in fields.items() if k in allowed and v is not None}
+    if not updates:
+        return
+    set_clause = ", ".join(f"{k} = ?" for k in updates)
+    values = list(updates.values()) + [item_id]
+    with _connect() as conn:
+        conn.execute(f"UPDATE tenant_menu_items SET {set_clause} WHERE id = ?", values)
+
+
+def delete_tenant_menu_item(item_id: int) -> None:
+    with _connect() as conn:
+        conn.execute("DELETE FROM tenant_menu_items WHERE id = ?", (item_id,))
 
 
 if __name__ == "__main__":
