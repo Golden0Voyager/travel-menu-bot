@@ -7,14 +7,17 @@ from contextlib import asynccontextmanager
 
 import aiohttp
 from fastapi import FastAPI
+from fastapi.middleware.cors import CORSMiddleware
 from twilio.rest import Client as TwilioClient
 
 from config import settings
-from database import init_db
+from database import init_db, seed_default_admin
 from exchange_rate import fetch_rates_from_api
 from knowledge_base import build_grounding_context, load_all_dishes, load_knowledge_base
 from logging_conf import setup_logging
+from routers.admin import router as admin_router
 from routers.mobile import router as mobile_router
+from routers.public import router as public_router
 from routers.webhook import router as webhook_router
 from services.whatsapp_service import (
     _clear_menu_context,
@@ -29,6 +32,10 @@ logger = logging.getLogger(__name__)
 async def lifespan(app: FastAPI):
     setup_logging(settings.log_level)
     init_db()
+    try:
+        seed_default_admin()
+    except Exception:
+        logger.exception("admin seed failed; continuing without it")
     try:
         count = load_knowledge_base()
         logger.info("knowledge base seeded: %d dishes", count)
@@ -59,9 +66,18 @@ async def lifespan(app: FastAPI):
         logger.info("app shutdown")
 
 
-app = FastAPI(lifespan=lifespan)
+app = FastAPI(lifespan=lifespan, docs_url="/docs", redoc_url="/redoc")
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=["*"],
+    allow_credentials=True,
+    allow_methods=["*"],
+    allow_headers=["*"],
+)
 app.include_router(webhook_router)
 app.include_router(mobile_router)
+app.include_router(admin_router)
+app.include_router(public_router)
 
 
 @app.get("/healthz")
