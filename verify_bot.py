@@ -1122,6 +1122,130 @@ def test_delete_invalid_arg(client):
     assert "delete: all" in text
 
 
+def test_delete_all_cascades(client):
+    """delete: all 应级联删除菜单历史、收藏和消费记录。"""
+    c, _ = client
+    import database as db
+    user = "whatsapp:+8613800000072"
+    db.update_user_profile(user, allergen_list="peanut", target_language="zh")
+    profile = db.get_user_profile(user)
+    uid = profile["id"]
+
+    # 创建菜单历史
+    sid = db.create_menu_session(user_id=uid, image_type="menu", status="completed", result_text="r", report_json=None)
+    db.create_menu_dish(sid, 1, "1", "Nasi", "炒饭", "safe", None, None)
+    dish = db.get_menu_dish_by_session_and_seq(sid, 1)
+    # 创建收藏和消费记录
+    db.create_favorite(uid, dish["id"])
+    db.create_order(uid, dish_name="Nasi")
+
+    r = c.post("/webhook", data={"From": user, "Body": "delete: all", "NumMedia": "0"})
+    text = _decoded(r)
+    assert r.status_code == 200
+    assert db.get_user_profile(user) is None
+    assert db.get_menu_session_by_id(sid) is None
+    assert len(db.get_favorites_by_user(uid)) == 0
+    assert len(db.get_orders_by_user(uid)) == 0
+
+
+def test_whatsapp_save_favorite(client):
+    c, _ = client
+    import database as db
+    user = "whatsapp:+8613800000073"
+    db.update_user_profile(user, target_language="zh")
+    uid = db.get_user_profile(user)["id"]
+    sid = db.create_menu_session(user_id=uid, image_type="menu", status="completed", result_text="r", report_json=None)
+    db.create_menu_dish(sid, 1, "1", "Nasi Goreng", "印尼炒饭", "safe", None, None)
+
+    r = c.post("/webhook", data={"From": user, "Body": "save 1", "NumMedia": "0"})
+    text = _decoded(r)
+    assert r.status_code == 200
+    assert "收藏" in text or "Saved" in text
+    favs = db.get_favorites_by_user(uid)
+    assert len(favs) == 1
+    assert favs[0]["original_name"] == "Nasi Goreng"
+
+
+def test_whatsapp_save_invalid(client):
+    c, _ = client
+    import database as db
+    user = "whatsapp:+8613800000074"
+    db.update_user_profile(user, target_language="zh")
+    uid = db.get_user_profile(user)["id"]
+    sid = db.create_menu_session(user_id=uid, image_type="menu", status="completed", result_text="r", report_json=None)
+    db.create_menu_dish(sid, 1, "1", "Nasi", "炒饭", "safe", None, None)
+
+    r = c.post("/webhook", data={"From": user, "Body": "save 99", "NumMedia": "0"})
+    text = _decoded(r)
+    assert r.status_code == 200
+    assert "无效" in text or "Invalid" in text
+
+
+def test_whatsapp_favorites_list(client):
+    c, _ = client
+    import database as db
+    user = "whatsapp:+8613800000075"
+    db.update_user_profile(user, target_language="zh")
+    uid = db.get_user_profile(user)["id"]
+    sid = db.create_menu_session(user_id=uid, image_type="menu", status="completed", result_text="r", report_json=None)
+    db.create_menu_dish(sid, 1, "1", "Sate", "沙嗲", "safe", None, None)
+    dish = db.get_menu_dish_by_session_and_seq(sid, 1)
+    db.create_favorite(uid, dish["id"])
+
+    r = c.post("/webhook", data={"From": user, "Body": "favorites", "NumMedia": "0"})
+    text = _decoded(r)
+    assert r.status_code == 200
+    assert "Sate" in text or "沙嗲" in text
+
+
+def test_whatsapp_favorites_empty(client):
+    c, _ = client
+    user = "whatsapp:+8613800000076"
+    r = c.post("/webhook", data={"From": user, "Body": "favorites", "NumMedia": "0"})
+    text = _decoded(r)
+    assert r.status_code == 200
+    assert "暂无" in text or "No favorites" in text
+
+
+def test_whatsapp_record_order(client):
+    c, _ = client
+    import database as db
+    user = "whatsapp:+8613800000077"
+    db.update_user_profile(user, target_language="zh")
+    uid = db.get_user_profile(user)["id"]
+
+    r = c.post("/webhook", data={"From": user, "Body": "ate Pad Thai at Mamak 15 MYR", "NumMedia": "0"})
+    text = _decoded(r)
+    assert r.status_code == 200
+    assert "Pad Thai" in text
+    orders = db.get_orders_by_user(uid)
+    assert len(orders) == 1
+    assert orders[0]["dish_name"] == "Pad Thai at Mamak 15 MYR"
+
+
+def test_whatsapp_records_list(client):
+    c, _ = client
+    import database as db
+    user = "whatsapp:+8613800000078"
+    db.update_user_profile(user, target_language="zh")
+    uid = db.get_user_profile(user)["id"]
+    db.create_order(uid, dish_name="Roti Canai", restaurant_name="Mamak", price_original="5 MYR")
+
+    r = c.post("/webhook", data={"From": user, "Body": "records", "NumMedia": "0"})
+    text = _decoded(r)
+    assert r.status_code == 200
+    assert "Roti Canai" in text
+
+
+def test_whatsapp_records_empty(client):
+    c, _ = client
+    user = "whatsapp:+8613800000079"
+    r = c.post("/webhook", data={"From": user, "Body": "records", "NumMedia": "0"})
+    text = _decoded(r)
+    assert r.status_code == 200
+    assert "暂无" in text or "No consumption" in text
+
+
 def test_order_without_recent_menu(client):
     c, _ = client
     r = c.post("/webhook", data={
@@ -2966,6 +3090,57 @@ def test_mobile_auth_login_bad_provider(mobile_client):
     assert resp.status_code == 422
 
 
+def test_mobile_auth_login_wechat_success(mobile_client, monkeypatch, jwt_secret):
+    import services.mobile_service as mobile_svc
+    monkeypatch.setattr(
+        mobile_svc, "verify_wechat_code", AsyncMock(return_value="wechat_openid_123"),
+    )
+    resp = mobile_client.post("/api/v1/auth/login", json={"provider": "wechat", "id_token": "fake_code"})
+    assert resp.status_code == 200
+    data = resp.json()
+    assert data["access_token"]
+    assert data["refresh_token"]
+    assert data["token_type"] == "bearer"
+
+
+def test_mobile_auth_login_wechat_missing_config(mobile_client, jwt_secret):
+    resp = mobile_client.post("/api/v1/auth/login", json={"provider": "wechat", "id_token": "fake_code"})
+    assert resp.status_code == 401
+
+
+def test_oauth_verify_wechat_code_success(monkeypatch):
+    import json as _json
+    from services import oauth_verify
+    fake_resp = MagicMock()
+    fake_resp.json.return_value = {"openid": "wx_openid_abc", "access_token": "at123", "expires_in": 7200}
+    fake_resp.raise_for_status = MagicMock()
+    monkeypatch.setattr(
+        oauth_verify, "settings",
+        MagicMock(wechat_app_id="wx_appid", wechat_app_secret="wx_secret"),
+    )
+    monkeypatch.setattr(oauth_verify.httpx.AsyncClient, "__aenter__", AsyncMock(return_value=MagicMock(get=AsyncMock(return_value=fake_resp))))
+    monkeypatch.setattr(oauth_verify.httpx.AsyncClient, "__aexit__", AsyncMock(return_value=False))
+    import asyncio
+    openid = asyncio.run(oauth_verify.verify_wechat_code("test_code"))
+    assert openid == "wx_openid_abc"
+
+
+def test_oauth_verify_wechat_code_error(monkeypatch):
+    from services import oauth_verify
+    fake_resp = MagicMock()
+    fake_resp.json.return_value = {"errcode": 40029, "errmsg": "invalid code"}
+    fake_resp.raise_for_status = MagicMock()
+    monkeypatch.setattr(
+        oauth_verify, "settings",
+        MagicMock(wechat_app_id="wx_appid", wechat_app_secret="wx_secret"),
+    )
+    monkeypatch.setattr(oauth_verify.httpx.AsyncClient, "__aenter__", AsyncMock(return_value=MagicMock(get=AsyncMock(return_value=fake_resp))))
+    monkeypatch.setattr(oauth_verify.httpx.AsyncClient, "__aexit__", AsyncMock(return_value=False))
+    import asyncio
+    with pytest.raises(ValueError, match="微信登录失败"):
+        asyncio.run(oauth_verify.verify_wechat_code("bad_code"))
+
+
 def test_mobile_auth_refresh_success(mobile_client, monkeypatch, jwt_secret):
     from auth import jwt_auth
     refresh = jwt_auth.create_refresh_token(user_id=77)
@@ -3189,6 +3364,923 @@ def test_mobile_menu_session_detail_forbidden(mobile_client, jwt_secret):
     sid = db.create_menu_session(user_id=99, image_type="menu", status="completed", result_text="report", report_json=None)
     resp = mobile_client.get(f"/api/v1/menu/{sid}", headers=_mobile_auth_header(42))
     assert resp.status_code == 403
+
+
+# ========== Phase 5: phone binding ==========
+
+def test_mobile_bind_phone_success(mobile_client, jwt_secret, monkeypatch):
+    import routers.mobile as mobile_router
+    monkeypatch.setattr(mobile_router, "send_phone_verification", AsyncMock(return_value="VAxxx"))
+    resp = mobile_client.post(
+        "/api/v1/auth/bind-phone",
+        json={"phone_number": "+8613800000000"},
+        headers=_mobile_auth_header(42),
+    )
+    assert resp.status_code == 200
+    assert resp.json()["message"] == "验证码已发送"
+
+
+def test_mobile_bind_phone_missing_config(mobile_client, jwt_secret):
+    resp = mobile_client.post(
+        "/api/v1/auth/bind-phone",
+        json={"phone_number": "+8613800000000"},
+        headers=_mobile_auth_header(42),
+    )
+    assert resp.status_code == 503
+
+
+def test_mobile_bind_phone_invalid_format(mobile_client, jwt_secret):
+    resp = mobile_client.post(
+        "/api/v1/auth/bind-phone",
+        json={"phone_number": "13800000000"},
+        headers=_mobile_auth_header(42),
+    )
+    assert resp.status_code == 400
+
+
+def test_mobile_verify_code_success(mobile_client, jwt_secret, monkeypatch):
+    import routers.mobile as mobile_router
+    monkeypatch.setattr(mobile_router, "verify_phone_code", AsyncMock(return_value=True))
+    import database as db
+    uid = db.upsert_user_by_provider("apple", "apple_sub_123", target_language="zh")
+    resp = mobile_client.post(
+        "/api/v1/auth/verify-code",
+        json={"phone_number": "+8613800000000", "code": "123456"},
+        headers=_mobile_auth_header(uid),
+    )
+    assert resp.status_code == 200
+    assert resp.json()["message"] == "绑定成功"
+    user = db.get_user_profile_by_id(uid)
+    assert user["phone_number"] == "+8613800000000"
+
+
+def test_mobile_verify_code_merge_user(mobile_client, jwt_secret, monkeypatch):
+    import routers.mobile as mobile_router
+    monkeypatch.setattr(mobile_router, "verify_phone_code", AsyncMock(return_value=True))
+    import database as db
+    # 创建 WhatsApp 用户（已有手机号和过敏原设置）
+    db.update_user_profile(
+        "whatsapp:+8611111111111",
+        phone_number="+8611111111111",
+        target_language="zh",
+        allergen_list="peanuts",
+        daily_usage_count=5,
+    )
+    wa = db.get_user_profile("whatsapp:+8611111111111")
+    # 创建 App 用户（OAuth 登录）
+    app_uid = db.upsert_user_by_provider("apple", "apple_sub_456", target_language="ja", ui_language="ja", daily_usage_count=10)
+    resp = mobile_client.post(
+        "/api/v1/auth/verify-code",
+        json={"phone_number": "+8611111111111", "code": "123456"},
+        headers=_mobile_auth_header(app_uid),
+    )
+    assert resp.status_code == 200
+    assert "重新登录" in resp.json()["message"]
+    # 验证合并结果：保留 WhatsApp 记录 id
+    merged = db.get_user_profile_by_id(wa["id"])
+    assert merged is not None
+    assert merged["auth_provider"] == "apple"
+    assert merged["provider_user_id"] == "apple_sub_456"
+    assert merged["target_language"] == "zh"          # WhatsApp 优先
+    assert merged["allergen_list"] == "peanuts"       # WhatsApp 优先
+    assert merged["ui_language"] == "ja"              # App 补充空字段
+    assert merged["daily_usage_count"] == 10          # 取较大值
+    # App 记录已删除
+    assert db.get_user_profile_by_id(app_uid) is None
+
+
+def test_mobile_verify_code_wrong_code(mobile_client, jwt_secret, monkeypatch):
+    import routers.mobile as mobile_router
+    monkeypatch.setattr(mobile_router, "verify_phone_code", AsyncMock(return_value=False))
+    resp = mobile_client.post(
+        "/api/v1/auth/verify-code",
+        json={"phone_number": "+8613800000000", "code": "000000"},
+        headers=_mobile_auth_header(42),
+    )
+    assert resp.status_code == 400
+    assert "错误" in resp.json()["detail"] or "过期" in resp.json()["detail"]
+
+
+def test_db_get_user_profile_by_phone(client):
+    import database as db
+    db.update_user_profile("wa_test", phone_number="+8611111111111", target_language="zh")
+    user = db.get_user_profile_by_phone("+8611111111111")
+    assert user is not None
+    assert user["phone_number"] == "+8611111111111"
+    assert db.get_user_profile_by_phone("+8600000000000") is None
+
+
+def test_db_merge_users(client):
+    import database as db
+    # WhatsApp 用户
+    db.update_user_profile("wa_merge", phone_number="+8622222222222", target_language="zh", allergen_list="shellfish", daily_usage_count=3)
+    wa = db.get_user_profile("wa_merge")
+    # App 用户
+    app_uid = db.upsert_user_by_provider("google", "google_sub", target_language="ko", ui_language="ko", daily_usage_count=8)
+    merged_id = db.merge_users(wa["id"], app_uid)
+    assert merged_id == wa["id"]
+    merged = db.get_user_profile_by_id(wa["id"])
+    assert merged["target_language"] == "zh"        # WA 优先
+    assert merged["allergen_list"] == "shellfish"   # WA 优先
+    assert merged["ui_language"] == "ko"            # App 补充
+    assert merged["daily_usage_count"] == 8         # 取大值
+    assert db.get_user_profile_by_id(app_uid) is None
+
+
+def test_db_merge_users_no_conflict(client):
+    import database as db
+    # WhatsApp 用户有部分字段，App 用户有其他字段
+    db.update_user_profile("wa_partial", phone_number="+8633333333333", target_language="zh", daily_usage_count=5)
+    wa = db.get_user_profile("wa_partial")
+    app_uid = db.upsert_user_by_provider("apple", "apple_partial", home_currency="EUR", destination_country="France")
+    db.merge_users(wa["id"], app_uid)
+    merged = db.get_user_profile_by_id(wa["id"])
+    assert merged["target_language"] == "zh"
+    assert merged["home_currency"] == "EUR"
+    assert merged["destination_country"] == "France"
+    assert merged["daily_usage_count"] == 5
+
+
+# ========== P0: Infrastructure ==========
+
+def test_cors_preflight(mobile_client):
+    resp = mobile_client.options("/api/v1/user/profile", headers={
+        "Origin": "http://localhost:3000",
+        "Access-Control-Request-Method": "PUT",
+        "Access-Control-Request-Headers": "Authorization",
+    })
+    assert resp.status_code == 200
+    assert resp.headers.get("access-control-allow-origin") == "http://localhost:3000"
+    assert "PUT" in (resp.headers.get("access-control-allow-methods") or "")
+
+
+def test_swagger_ui_available(mobile_client):
+    resp = mobile_client.get("/docs")
+    assert resp.status_code == 200
+    assert "swagger" in resp.text.lower()
+
+
+def test_db_favorites_crud(client):
+    import database as db
+    c, _ = client
+    db.init_db()
+    # 先创建菜单会话和菜品
+    sid = db.create_menu_session(user_id=1, image_type="menu", status="completed", result_text="r", report_json=None)
+    db.create_menu_dish(sid, 1, "1", "Nasi Goreng", "炒饭", "safe", None, None)
+    dish = db.get_menu_dish_by_session_and_seq(sid, 1)
+    dish_id = dish["id"]
+
+    fav_id = db.create_favorite(user_id=1, dish_id=dish_id, note="好吃")
+    assert fav_id > 0
+
+    rows = db.get_favorites_by_user(1)
+    assert len(rows) == 1
+    assert rows[0]["original_name"] == "Nasi Goreng"
+
+    db.delete_favorite(1, dish_id)
+    assert len(db.get_favorites_by_user(1)) == 0
+
+    # 重复收藏应返回已有 id
+    fid1 = db.create_favorite(1, dish_id)
+    fid2 = db.create_favorite(1, dish_id)
+    assert fid1 == fid2
+
+
+def test_db_orders_crud(client):
+    import database as db
+    c, _ = client
+    db.init_db()
+    oid = db.create_order(
+        user_id=1, dish_name="Pad Thai", restaurant_name="Thai Corner",
+        price_original="120 THB", price_converted="24 CNY", currency="THB", note="辣",
+    )
+    assert oid > 0
+
+    rows = db.get_orders_by_user(1, limit=10)
+    assert len(rows) == 1
+    assert rows[0]["dish_name"] == "Pad Thai"
+
+    db.delete_order(oid)
+    assert len(db.get_orders_by_user(1)) == 0
+
+
+def test_db_delete_user_cascades(client):
+    import database as db
+    c, _ = client
+    db.init_db()
+    uid = db.upsert_user_by_provider("apple", "del_test", target_language="zh")
+    sid = db.create_menu_session(user_id=uid, image_type="menu", status="completed", result_text="r", report_json=None)
+    db.create_menu_dish(sid, 1, "1", "Tom Yum", "冬阴功", "safe", None, None)
+    dish = db.get_menu_dish_by_session_and_seq(sid, 1)
+    db.create_favorite(uid, dish["id"])
+    db.create_order(uid, dish_name="Tom Yum")
+
+    db.delete_user_data_cascade(uid)
+    assert db.get_user_profile_by_id(uid) is None
+    assert len(db.get_favorites_by_user(uid)) == 0
+    assert len(db.get_orders_by_user(uid)) == 0
+    assert db.get_menu_session_by_id(sid) is None
+
+
+# ========== P1: User Profile CRUD ==========
+
+def test_update_profile_partial(mobile_client, jwt_secret):
+    import database as db
+    uid = db.upsert_user_by_provider("apple", "upd_test", target_language="zh", ui_language="en", home_currency="USD")
+    resp = mobile_client.put(
+        "/api/v1/user/profile",
+        json={"target_language": "ja", "destination_country": "Japan"},
+        headers=_mobile_auth_header(uid),
+    )
+    assert resp.status_code == 200
+    data = resp.json()
+    assert data["target_language"] == "ja"
+    assert data["destination_country"] == "Japan"
+    assert data["ui_language"] == "en"  # 未变更
+
+
+def test_update_profile_not_found(mobile_client, jwt_secret):
+    # user_id=99999 不存在
+    resp = mobile_client.put(
+        "/api/v1/user/profile",
+        json={"target_language": "ja"},
+        headers=_mobile_auth_header(99999),
+    )
+    assert resp.status_code == 404
+
+
+def test_delete_profile_success(mobile_client, jwt_secret):
+    import database as db
+    uid = db.upsert_user_by_provider("apple", "del_prof_test", target_language="zh")
+    resp = mobile_client.delete("/api/v1/user/profile", headers=_mobile_auth_header(uid))
+    assert resp.status_code == 200
+    assert "注销" in resp.json()["message"]
+    assert db.get_user_profile_by_id(uid) is None
+
+
+def test_delete_profile_cascades_data(mobile_client, jwt_secret):
+    import database as db
+    uid = db.upsert_user_by_provider("apple", "del_cascade_test", target_language="zh")
+    sid = db.create_menu_session(user_id=uid, image_type="menu", status="completed", result_text="r", report_json=None)
+    db.create_menu_dish(sid, 1, "1", "Ramen", "拉面", "safe", None, None)
+    dish = db.get_menu_dish_by_session_and_seq(sid, 1)
+    db.create_favorite(uid, dish["id"])
+    db.create_order(uid, dish_name="Ramen")
+
+    resp = mobile_client.delete("/api/v1/user/profile", headers=_mobile_auth_header(uid))
+    assert resp.status_code == 200
+    assert db.get_user_profile_by_id(uid) is None
+    assert len(db.get_favorites_by_user(uid)) == 0
+    assert len(db.get_orders_by_user(uid)) == 0
+
+
+# ========== P1.5: FCM Push Token ==========
+
+def test_fcm_token_update(mobile_client, jwt_secret):
+    import database as db
+    uid = db.upsert_user_by_provider("apple", "fcm_test", target_language="zh")
+    resp = mobile_client.post(
+        "/api/v1/user/fcm-token",
+        json={"fcm_token": "fake_fcm_token_123", "platform": "ios"},
+        headers=_mobile_auth_header(uid),
+    )
+    assert resp.status_code == 200
+    assert "已更新" in resp.json()["message"]
+    user = db.get_user_profile_by_id(uid)
+    assert user["fcm_token"] == "fake_fcm_token_123"
+    assert user["platform"] == "ios"
+
+
+def test_fcm_token_clear(mobile_client, jwt_secret):
+    import database as db
+    uid = db.upsert_user_by_provider("apple", "fcm_clear_test", target_language="zh")
+    db.update_user_fcm_token(uid, "token_to_clear", "android")
+
+    resp = mobile_client.delete("/api/v1/user/fcm-token", headers=_mobile_auth_header(uid))
+    assert resp.status_code == 200
+    assert "已清除" in resp.json()["message"]
+    user = db.get_user_profile_by_id(uid)
+    assert user["fcm_token"] is None
+    assert user["platform"] is None
+
+
+def test_fcm_token_update_not_found(mobile_client, jwt_secret):
+    resp = mobile_client.post(
+        "/api/v1/user/fcm-token",
+        json={"fcm_token": "fake", "platform": "android"},
+        headers=_mobile_auth_header(99999),
+    )
+    assert resp.status_code == 404
+
+
+# ========== P1.5: Cloudinary Upload Signature ==========
+
+def test_upload_signature_success(mobile_client, jwt_secret, monkeypatch):
+    import routers.mobile as mobile_router
+    monkeypatch.setattr(
+        mobile_router, "generate_upload_signature",
+        lambda: {
+            "signature": "abc123",
+            "timestamp": 1716048000,
+            "api_key": "test_key",
+            "cloud_name": "test-cloud",
+            "upload_preset": "test_preset",
+        },
+    )
+    resp = mobile_client.get("/api/v1/upload/signature", headers=_mobile_auth_header(42))
+    assert resp.status_code == 200
+    data = resp.json()
+    assert data["signature"] == "abc123"
+    assert data["timestamp"] == 1716048000
+    assert data["cloud_name"] == "test-cloud"
+
+
+def test_upload_signature_missing_config(mobile_client, jwt_secret):
+    # 测试环境中 Cloudinary 未配置，直接调用应返回 503
+    resp = mobile_client.get("/api/v1/upload/signature", headers=_mobile_auth_header(42))
+    assert resp.status_code == 503
+
+
+# ========== P2: Dish Interactions ==========
+
+def test_dish_order_phrase(mobile_client, jwt_secret, monkeypatch):
+    import database as db
+    import routers.mobile as mobile_router
+    monkeypatch.setattr(
+        mobile_router, "generate_ordering_phrases",
+        lambda dish_names, allergens, destination_lang, user_lang: "Mock phrase: " + dish_names[0],
+    )
+    uid = db.upsert_user_by_provider("apple", "phrase_test", target_language="zh")
+    sid = db.create_menu_session(user_id=uid, image_type="menu", status="completed", result_text="r", report_json=None)
+    db.create_menu_dish(sid, 1, "1", "Sate", "沙嗲", "safe", None, None)
+
+    resp = mobile_client.post(f"/api/v1/dishes/{sid}/1/order", headers=_mobile_auth_header(uid))
+    assert resp.status_code == 200
+    assert "Mock phrase: Sate" in resp.json()["phrase_text"]
+
+
+def test_dish_order_phrase_not_found(mobile_client, jwt_secret):
+    resp = mobile_client.post("/api/v1/dishes/99999/1/order", headers=_mobile_auth_header(42))
+    assert resp.status_code == 404
+
+
+def test_dish_lore(mobile_client, jwt_secret, monkeypatch):
+    import database as db
+    import routers.mobile as mobile_router
+    monkeypatch.setattr(
+        mobile_router, "generate_dish_lore",
+        lambda original_name, translated_name, target_language, allergen_list: f"Lore: {original_name}",
+    )
+    uid = db.upsert_user_by_provider("apple", "lore_test", target_language="zh")
+    sid = db.create_menu_session(user_id=uid, image_type="menu", status="completed", result_text="r", report_json=None)
+    db.create_menu_dish(sid, 1, "1", "Rendang", "巴东牛肉", "safe", None, None)
+
+    resp = mobile_client.get(f"/api/v1/dishes/{sid}/1/lore", headers=_mobile_auth_header(uid))
+    assert resp.status_code == 200
+    assert resp.json()["lore_text"] == "Lore: Rendang"
+
+
+def test_dish_lore_not_found(mobile_client, jwt_secret):
+    resp = mobile_client.get("/api/v1/dishes/99999/1/lore", headers=_mobile_auth_header(42))
+    assert resp.status_code == 404
+
+
+# ========== P2: Favorites ==========
+
+def test_favorite_create(mobile_client, jwt_secret):
+    import database as db
+    uid = db.upsert_user_by_provider("apple", "fav_test", target_language="zh")
+    sid = db.create_menu_session(user_id=uid, image_type="menu", status="completed", result_text="r", report_json=None)
+    db.create_menu_dish(sid, 1, "1", "Pho", "越南粉", "safe", None, None)
+
+    resp = mobile_client.post(f"/api/v1/dishes/{sid}/1/favorite", headers=_mobile_auth_header(uid))
+    assert resp.status_code == 200
+    data = resp.json()
+    assert data["original_name"] == "Pho"
+
+
+def test_favorite_delete(mobile_client, jwt_secret):
+    import database as db
+    uid = db.upsert_user_by_provider("apple", "fav_del_test", target_language="zh")
+    sid = db.create_menu_session(user_id=uid, image_type="menu", status="completed", result_text="r", report_json=None)
+    db.create_menu_dish(sid, 1, "1", "Laksa", "叻沙", "safe", None, None)
+    dish = db.get_menu_dish_by_session_and_seq(sid, 1)
+    db.create_favorite(uid, dish["id"])
+
+    resp = mobile_client.delete(f"/api/v1/dishes/{sid}/1/favorite", headers=_mobile_auth_header(uid))
+    assert resp.status_code == 200
+    assert "取消收藏" in resp.json()["message"]
+    assert len(db.get_favorites_by_user(uid)) == 0
+
+
+def test_favorites_list(mobile_client, jwt_secret):
+    import database as db
+    uid = db.upsert_user_by_provider("apple", "fav_list_test", target_language="zh")
+    sid = db.create_menu_session(user_id=uid, image_type="menu", status="completed", result_text="r", report_json=None)
+    db.create_menu_dish(sid, 1, "1", "Mee Goreng", "炒面", "safe", None, None)
+    dish = db.get_menu_dish_by_session_and_seq(sid, 1)
+    db.create_favorite(uid, dish["id"], note=" spicy")
+
+    resp = mobile_client.get("/api/v1/dishes/favorites", headers=_mobile_auth_header(uid))
+    assert resp.status_code == 200
+    data = resp.json()
+    assert data["total"] == 1
+    assert data["items"][0]["original_name"] == "Mee Goreng"
+
+
+# ========== P2: Orders ==========
+
+def test_order_create(mobile_client, jwt_secret):
+    uid = 42  # fixture 预置用户
+    resp = mobile_client.post(
+        "/api/v1/orders",
+        json={
+            "dish_name": "Nasi Lemak",
+            "restaurant_name": "Mamak",
+            "price_original": "15 MYR",
+            "price_converted": "23 CNY",
+            "currency": "MYR",
+            "note": "extra sambal",
+        },
+        headers=_mobile_auth_header(uid),
+    )
+    assert resp.status_code == 200
+    data = resp.json()
+    assert data["dish_name"] == "Nasi Lemak"
+    assert data["restaurant_name"] == "Mamak"
+
+
+def test_order_list(mobile_client, jwt_secret):
+    import database as db
+    uid = db.upsert_user_by_provider("apple", "order_list_test", target_language="zh")
+    db.create_order(uid, dish_name="Roti Canai", restaurant_name="Mamak", price_original="5 MYR")
+    db.create_order(uid, dish_name="Teh Tarik", restaurant_name="Mamak", price_original="3 MYR")
+
+    resp = mobile_client.get("/api/v1/orders?limit=10", headers=_mobile_auth_header(uid))
+    assert resp.status_code == 200
+    data = resp.json()
+    assert data["total"] == 2
+    names = {i["dish_name"] for i in data["items"]}
+    assert names == {"Roti Canai", "Teh Tarik"}
+
+
+def test_order_delete(mobile_client, jwt_secret):
+    import database as db
+    uid = db.upsert_user_by_provider("apple", "order_del_test", target_language="zh")
+    oid = db.create_order(uid, dish_name="Char Kway Teow")
+
+    resp = mobile_client.delete(f"/api/v1/orders/{oid}", headers=_mobile_auth_header(uid))
+    assert resp.status_code == 200
+    assert "已删除" in resp.json()["message"]
+    assert len(db.get_orders_by_user(uid)) == 0
+
+
+def test_order_delete_not_found(mobile_client, jwt_secret):
+    resp = mobile_client.delete("/api/v1/orders/99999", headers=_mobile_auth_header(42))
+    assert resp.status_code == 404
+
+
+# ========== Admin Dashboard ==========
+
+def _admin_auth_header(admin_id: int = 1, role: str = "superadmin", tenant_id: int | None = None) -> dict[str, str]:
+    from auth.admin_auth import create_admin_token
+    token = create_admin_token(admin_id, role, tenant_id=tenant_id)
+    return {"Authorization": f"Bearer {token}"}
+
+
+def test_admin_login_success(mobile_client, jwt_secret):
+    import database as db
+    from auth.admin_auth import hash_password
+    db.create_admin_account("admin@test.com", hash_password("secret123"), name="Admin", role="superadmin")
+
+    resp = mobile_client.post("/admin/api/v1/auth/login", json={"email": "admin@test.com", "password": "secret123"})
+    assert resp.status_code == 200
+    data = resp.json()
+    assert data["access_token"]
+    assert data["token_type"] == "bearer"
+
+
+def test_admin_login_wrong_password(mobile_client, jwt_secret):
+    import database as db
+    from auth.admin_auth import hash_password
+    db.create_admin_account("admin2@test.com", hash_password("rightpass"), name="Admin2", role="superadmin")
+
+    resp = mobile_client.post("/admin/api/v1/auth/login", json={"email": "admin2@test.com", "password": "wrongpass"})
+    assert resp.status_code == 401
+
+
+def test_admin_login_missing_account(mobile_client, jwt_secret):
+    resp = mobile_client.post("/admin/api/v1/auth/login", json={"email": "nobody@test.com", "password": "any"})
+    assert resp.status_code == 401
+
+
+def test_admin_auth_me(mobile_client, jwt_secret):
+    import database as db
+    from auth.admin_auth import hash_password
+    admin_id = db.create_admin_account("admin3@test.com", hash_password("pass"), name="Admin3", role="superadmin")
+
+    resp = mobile_client.get("/admin/api/v1/auth/me", headers=_admin_auth_header(admin_id, "superadmin"))
+    assert resp.status_code == 200
+    data = resp.json()
+    assert data["email"] == "admin3@test.com"
+    assert data["role"] == "superadmin"
+
+
+def test_admin_dashboard_stats(mobile_client, jwt_secret):
+    import database as db
+    from auth.admin_auth import hash_password
+    admin_id = db.create_admin_account("admin4@test.com", hash_password("pass"), name="Admin4", role="superadmin")
+    # 创建一些用户和会话数据
+    uid = db.upsert_user_by_provider("apple", "dash_test", target_language="zh", destination_country="Indonesia")
+    db.create_menu_session(user_id=uid, image_type="menu", status="completed", result_text="r", report_json=None)
+    db.create_order(uid, dish_name="Nasi Goreng")
+
+    resp = mobile_client.get("/admin/api/v1/dashboard/stats", headers=_admin_auth_header(admin_id))
+    assert resp.status_code == 200
+    data = resp.json()
+    assert data["total_users"] >= 1
+    assert data["total_menu_sessions"] >= 1
+    assert data["total_orders_recorded"] >= 1
+
+
+def test_admin_user_list(mobile_client, jwt_secret):
+    import database as db
+    from auth.admin_auth import hash_password
+    admin_id = db.create_admin_account("admin5@test.com", hash_password("pass"), name="Admin5", role="superadmin")
+    db.upsert_user_by_provider("apple", "list_user1", target_language="zh")
+    db.upsert_user_by_provider("apple", "list_user2", target_language="ja")
+
+    resp = mobile_client.get("/admin/api/v1/users?limit=10", headers=_admin_auth_header(admin_id))
+    assert resp.status_code == 200
+    data = resp.json()
+    assert data["total"] >= 2
+
+
+def test_admin_user_detail(mobile_client, jwt_secret):
+    import database as db
+    from auth.admin_auth import hash_password
+    admin_id = db.create_admin_account("admin6@test.com", hash_password("pass"), name="Admin6", role="superadmin")
+    uid = db.upsert_user_by_provider("apple", "detail_user", target_language="zh")
+
+    resp = mobile_client.get(f"/admin/api/v1/users/{uid}", headers=_admin_auth_header(admin_id))
+    assert resp.status_code == 200
+    data = resp.json()
+    assert data["id"] == uid
+    assert data["target_language"] == "zh"
+
+
+def test_admin_user_delete(mobile_client, jwt_secret):
+    import database as db
+    from auth.admin_auth import hash_password
+    admin_id = db.create_admin_account("admin7@test.com", hash_password("pass"), name="Admin7", role="superadmin")
+    uid = db.upsert_user_by_provider("apple", "del_user", target_language="zh")
+
+    resp = mobile_client.delete(f"/admin/api/v1/users/{uid}", headers=_admin_auth_header(admin_id))
+    assert resp.status_code == 200
+    assert db.get_user_profile_by_id(uid) is None
+
+
+def test_admin_menu_session_list(mobile_client, jwt_secret):
+    import database as db
+    from auth.admin_auth import hash_password
+    admin_id = db.create_admin_account("admin8@test.com", hash_password("pass"), name="Admin8", role="superadmin")
+    uid = db.upsert_user_by_provider("apple", "ms_user", target_language="zh")
+    db.create_menu_session(user_id=uid, image_type="menu", status="completed", result_text="r", report_json=None)
+
+    resp = mobile_client.get("/admin/api/v1/menu-sessions?limit=10", headers=_admin_auth_header(admin_id))
+    assert resp.status_code == 200
+    data = resp.json()
+    assert data["total"] >= 1
+
+
+def test_admin_menu_session_detail(mobile_client, jwt_secret):
+    import database as db
+    from auth.admin_auth import hash_password
+    admin_id = db.create_admin_account("admin9@test.com", hash_password("pass"), name="Admin9", role="superadmin")
+    uid = db.upsert_user_by_provider("apple", "msd_user", target_language="zh")
+    sid = db.create_menu_session(user_id=uid, image_type="menu", status="completed", result_text="r", report_json=None)
+    db.create_menu_dish(sid, 1, "1", "Pho", "越南粉", "safe", None, None)
+
+    resp = mobile_client.get(f"/admin/api/v1/menu-sessions/{sid}", headers=_admin_auth_header(admin_id))
+    assert resp.status_code == 200
+    data = resp.json()
+    assert data["id"] == sid
+    assert len(data["dishes"]) == 1
+    assert data["dishes"][0]["original_name"] == "Pho"
+
+
+def test_admin_orders_list(mobile_client, jwt_secret):
+    import database as db
+    from auth.admin_auth import hash_password
+    admin_id = db.create_admin_account("admin10@test.com", hash_password("pass"), name="Admin10", role="superadmin")
+    uid = db.upsert_user_by_provider("apple", "ord_user", target_language="zh")
+    db.create_order(uid, dish_name="Pad Thai")
+
+    resp = mobile_client.get("/admin/api/v1/orders?limit=10", headers=_admin_auth_header(admin_id))
+    assert resp.status_code == 200
+    data = resp.json()
+    assert data["total"] >= 1
+
+
+def test_admin_top_dishes(mobile_client, jwt_secret):
+    import database as db
+    from auth.admin_auth import hash_password
+    admin_id = db.create_admin_account("admin11@test.com", hash_password("pass"), name="Admin11", role="superadmin")
+    uid = db.upsert_user_by_provider("apple", "top_user", target_language="zh")
+    sid = db.create_menu_session(user_id=uid, image_type="menu", status="completed", result_text="r", report_json=None)
+    db.create_menu_dish(sid, 1, "1", "Ramen", "拉面", "safe", None, None)
+    db.create_menu_dish(sid, 2, "2", "Ramen", "拉面", "safe", None, None)
+
+    resp = mobile_client.get("/admin/api/v1/dishes/top?limit=5", headers=_admin_auth_header(admin_id))
+    assert resp.status_code == 200
+    data = resp.json()
+    assert len(data) >= 1
+    assert data[0]["original_name"] == "Ramen"
+    assert data[0]["count"] == 2
+
+
+def test_admin_endpoint_requires_auth(mobile_client, jwt_secret):
+    resp = mobile_client.get("/admin/api/v1/dashboard/stats")
+    assert resp.status_code == 401
+
+
+def test_admin_endpoint_role_check(mobile_client, jwt_secret):
+    # merchant_admin 角色不应能访问 superadmin 端点
+    resp = mobile_client.get("/admin/api/v1/dashboard/stats", headers=_admin_auth_header(99, "merchant_admin"))
+    assert resp.status_code == 403
+
+
+def test_admin_seed_default_account(client, monkeypatch):
+    c, _ = client
+    import database as db
+    from auth.admin_auth import hash_password
+    # 先清空 admin 表
+    with db._connect() as conn:
+        conn.execute("DELETE FROM admin_accounts")
+
+    monkeypatch.setattr(settings, "admin_default_email", "seed@test.com")
+    monkeypatch.setattr(settings, "admin_default_password", "seedpass123")
+
+    db.seed_default_admin()
+    admin = db.get_admin_by_email("seed@test.com")
+    assert admin is not None
+    assert admin["role"] == "superadmin"
+    assert admin["name"] == "Super Admin"
+    # 再次调用不应重复创建
+    db.seed_default_admin()
+    with db._connect() as conn:
+        count = conn.execute("SELECT COUNT(*) FROM admin_accounts WHERE email = ?", ("seed@test.com",)).fetchone()[0]
+    assert count == 1
+
+
+# ========== Phase 2: Tenant / Merchant ==========
+
+
+def test_tenant_create(mobile_client, jwt_secret):
+    """superadmin 可以创建商家。"""
+    import database as db
+    from auth.admin_auth import hash_password
+
+    admin_id = db.create_admin_account("sa@t.com", hash_password("pw"), role="superadmin")
+    resp = mobile_client.post(
+        "/admin/api/v1/tenants",
+        json={"name": "Bali Cafe", "slug": "bali-cafe", "address": "Ubud"},
+        headers=_admin_auth_header(admin_id),
+    )
+    assert resp.status_code == 200
+    data = resp.json()
+    assert data["name"] == "Bali Cafe"
+    assert data["slug"] == "bali-cafe"
+    assert data["status"] == "active"
+
+
+def test_tenant_list(mobile_client, jwt_secret):
+    """superadmin 可以分页查看商家列表。"""
+    import database as db
+    from auth.admin_auth import hash_password
+
+    admin_id = db.create_admin_account("sa2@t.com", hash_password("pw"), role="superadmin")
+    db.create_tenant("T1", "t1")
+    db.create_tenant("T2", "t2")
+    resp = mobile_client.get("/admin/api/v1/tenants?limit=10", headers=_admin_auth_header(admin_id))
+    assert resp.status_code == 200
+    data = resp.json()
+    assert data["total"] >= 2
+    assert len(data["items"]) >= 2
+
+
+def test_tenant_detail(mobile_client, jwt_secret):
+    """superadmin 可以查看商家详情。"""
+    import database as db
+    from auth.admin_auth import hash_password
+
+    admin_id = db.create_admin_account("sa3@t.com", hash_password("pw"), role="superadmin")
+    tid = db.create_tenant("Detail Cafe", "detail-cafe")
+    resp = mobile_client.get(f"/admin/api/v1/tenants/{tid}", headers=_admin_auth_header(admin_id))
+    assert resp.status_code == 200
+    data = resp.json()
+    assert data["name"] == "Detail Cafe"
+
+
+def test_tenant_update(mobile_client, jwt_secret):
+    """superadmin 可以更新商家信息。"""
+    import database as db
+    from auth.admin_auth import hash_password
+
+    admin_id = db.create_admin_account("sa4@t.com", hash_password("pw"), role="superadmin")
+    tid = db.create_tenant("Old Name", "old-name")
+    resp = mobile_client.put(
+        f"/admin/api/v1/tenants/{tid}",
+        json={"name": "New Name", "status": "inactive"},
+        headers=_admin_auth_header(admin_id),
+    )
+    assert resp.status_code == 200
+    data = resp.json()
+    assert data["name"] == "New Name"
+    assert data["status"] == "inactive"
+
+
+def test_tenant_admin_create(mobile_client, jwt_secret):
+    """superadmin 可以为商家创建 merchant_admin 账号。"""
+    import database as db
+    from auth.admin_auth import hash_password
+
+    admin_id = db.create_admin_account("sa5@t.com", hash_password("pw"), role="superadmin")
+    tid = db.create_tenant("Admin Cafe", "admin-cafe")
+    resp = mobile_client.post(
+        f"/admin/api/v1/tenants/{tid}/admins",
+        json={"email": "ma@t.com", "password": "merchant123", "name": "Merchant A"},
+        headers=_admin_auth_header(admin_id),
+    )
+    assert resp.status_code == 200
+    data = resp.json()
+    assert data["email"] == "ma@t.com"
+    assert data["role"] == "merchant_admin"
+    assert data["tenant_id"] == tid
+
+
+def test_tenant_admin_list(mobile_client, jwt_secret):
+    """superadmin 可以查看商家管理员列表。"""
+    import database as db
+    from auth.admin_auth import hash_password
+
+    admin_id = db.create_admin_account("sa6@t.com", hash_password("pw"), role="superadmin")
+    tid = db.create_tenant("List Cafe", "list-cafe")
+    db.create_admin_account("m1@t.com", hash_password("pw"), role="merchant_admin", tenant_id=tid)
+    db.create_admin_account("m2@t.com", hash_password("pw"), role="merchant_admin", tenant_id=tid)
+    resp = mobile_client.get(f"/admin/api/v1/tenants/{tid}/admins", headers=_admin_auth_header(admin_id))
+    assert resp.status_code == 200
+    data = resp.json()
+    assert len(data) == 2
+
+
+def test_tenant_admin_delete(mobile_client, jwt_secret):
+    """superadmin 可以删除商家管理员。"""
+    import database as db
+    from auth.admin_auth import hash_password
+
+    admin_id = db.create_admin_account("sa7@t.com", hash_password("pw"), role="superadmin")
+    tid = db.create_tenant("Del Cafe", "del-cafe")
+    maid = db.create_admin_account("md@t.com", hash_password("pw"), role="merchant_admin", tenant_id=tid)
+    resp = mobile_client.delete(
+        f"/admin/api/v1/tenants/{tid}/admins/{maid}",
+        headers=_admin_auth_header(admin_id),
+    )
+    assert resp.status_code == 200
+    assert db.get_admin_by_id(maid) is None
+
+
+def test_merchant_menu_create(mobile_client, jwt_secret):
+    """merchant_admin 可以为商家添加菜品。"""
+    import database as db
+    from auth.admin_auth import hash_password
+
+    tid = db.create_tenant("Menu Cafe", "menu-cafe")
+    maid = db.create_admin_account("mm@t.com", hash_password("pw"), role="merchant_admin", tenant_id=tid)
+    resp = mobile_client.post(
+        "/admin/api/v1/merchant/menu",
+        json={
+            "original_name": "Nasi Goreng",
+            "translated_name": "印尼炒饭",
+            "price": "25k",
+            "allergens": ["peanut", "shrimp"],
+            "attributes": ["spicy", "halal"],
+        },
+        headers=_admin_auth_header(maid, "merchant_admin", tenant_id=tid),
+    )
+    assert resp.status_code == 200
+    data = resp.json()
+    assert data["original_name"] == "Nasi Goreng"
+    assert data["price"] == "25k"
+    assert data["allergens"] == ["peanut", "shrimp"]
+    assert data["attributes"] == ["spicy", "halal"]
+
+
+def test_merchant_menu_list(mobile_client, jwt_secret):
+    """merchant_admin 可以查看商家菜单列表。"""
+    import database as db
+    from auth.admin_auth import hash_password
+
+    tid = db.create_tenant("ListMenu Cafe", "listmenu-cafe")
+    maid = db.create_admin_account("ml@t.com", hash_password("pw"), role="merchant_admin", tenant_id=tid)
+    db.create_tenant_menu_item(tid, 0, "Ramen", "拉面", "30k")
+    db.create_tenant_menu_item(tid, 1, "Sushi", "寿司", "40k")
+    resp = mobile_client.get("/admin/api/v1/merchant/menu", headers=_admin_auth_header(maid, "merchant_admin", tenant_id=tid))
+    assert resp.status_code == 200
+    data = resp.json()
+    assert data["total"] == 2
+    assert len(data["items"]) == 2
+
+
+def test_merchant_menu_update(mobile_client, jwt_secret):
+    """merchant_admin 可以更新菜品。"""
+    import database as db
+    from auth.admin_auth import hash_password
+
+    tid = db.create_tenant("Upd Cafe", "upd-cafe")
+    maid = db.create_admin_account("mu@t.com", hash_password("pw"), role="merchant_admin", tenant_id=tid)
+    item_id = db.create_tenant_menu_item(tid, 0, "Old Dish", "旧菜", "10k")
+    resp = mobile_client.put(
+        f"/admin/api/v1/merchant/menu/{item_id}",
+        json={"original_name": "New Dish", "price": "15k", "status": "inactive"},
+        headers=_admin_auth_header(maid, "merchant_admin", tenant_id=tid),
+    )
+    assert resp.status_code == 200
+    data = resp.json()
+    assert data["original_name"] == "New Dish"
+    assert data["price"] == "15k"
+    assert data["status"] == "inactive"
+
+
+def test_merchant_menu_delete(mobile_client, jwt_secret):
+    """merchant_admin 可以删除菜品。"""
+    import database as db
+    from auth.admin_auth import hash_password
+
+    tid = db.create_tenant("DelMenu Cafe", "delmenu-cafe")
+    maid = db.create_admin_account("mdel@t.com", hash_password("pw"), role="merchant_admin", tenant_id=tid)
+    item_id = db.create_tenant_menu_item(tid, 0, "ToDelete", "待删", "5k")
+    resp = mobile_client.delete(
+        f"/admin/api/v1/merchant/menu/{item_id}",
+        headers=_admin_auth_header(maid, "merchant_admin", tenant_id=tid),
+    )
+    assert resp.status_code == 200
+    assert db.get_tenant_menu_item(item_id) is None
+
+
+def test_merchant_cannot_access_other_tenant(mobile_client, jwt_secret):
+    """merchant_admin 不应能操作其他商家的数据。"""
+    import database as db
+    from auth.admin_auth import hash_password
+
+    tid1 = db.create_tenant("T1 Cafe", "t1-cafe")
+    tid2 = db.create_tenant("T2 Cafe", "t2-cafe")
+    maid = db.create_admin_account("other@t.com", hash_password("pw"), role="merchant_admin", tenant_id=tid1)
+    item_id = db.create_tenant_menu_item(tid2, 0, "Other Dish", "其他菜", "20k")
+    resp = mobile_client.put(
+        f"/admin/api/v1/merchant/menu/{item_id}",
+        json={"price": "99k"},
+        headers=_admin_auth_header(maid, "merchant_admin", tenant_id=tid1),
+    )
+    assert resp.status_code == 404
+
+
+def test_public_tenant_detail(mobile_client):
+    """公开 API 无需认证即可查看商家信息。"""
+    import database as db
+
+    tid = db.create_tenant("Public Cafe", "public-cafe", address="Street 1")
+    resp = mobile_client.get("/api/v1/tenants/public-cafe")
+    assert resp.status_code == 200
+    data = resp.json()
+    assert data["name"] == "Public Cafe"
+    assert data["address"] == "Street 1"
+
+
+def test_public_tenant_menu(mobile_client):
+    """公开 API 只返回 active 状态的菜品。"""
+    import database as db
+
+    tid = db.create_tenant("PubMenu Cafe", "pubmenu-cafe")
+    db.create_tenant_menu_item(tid, 0, "Active Dish", "在售菜", "10k")
+    # 创建 inactive 菜品（直接 SQL 插入 status）
+    with db._connect() as conn:
+        conn.execute(
+            "INSERT INTO tenant_menu_items (tenant_id, seq, original_name, status) VALUES (?, ?, ?, ?)",
+            (tid, 1, "Inactive Dish", "inactive"),
+        )
+    resp = mobile_client.get("/api/v1/tenants/pubmenu-cafe/menu")
+    assert resp.status_code == 200
+    data = resp.json()
+    assert data["total"] == 1
+    assert data["items"][0]["original_name"] == "Active Dish"
+
+
+def test_public_api_no_auth_required(mobile_client):
+    """公开 API 不需要认证头。"""
+    resp = mobile_client.get("/api/v1/tenants/nonexistent")
+    # 即使商家不存在，也应返回 404（而非 401）
+    assert resp.status_code == 404
 
 
 if __name__ == "__main__":
