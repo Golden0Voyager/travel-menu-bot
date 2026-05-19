@@ -20,6 +20,7 @@ from database import (
     get_menu_session_by_id,
     get_menu_sessions_by_user,
     get_orders_by_user,
+    get_user_fcm_token,
     get_user_profile_by_id,
     update_user_fcm_token,
     update_user_profile_by_id,
@@ -206,6 +207,18 @@ async def _run_menu_analysis(request: Request, task_id: str, image_bytes: bytes,
             except Exception:
                 logger.exception("persist analysis result failed task=%s user_id=%s", task_id, user_id)
             update_analysis_task(menu_tasks, task_id, "completed", report_text, session_id)
+
+            # Phase 6：推送通知（分析完成时提醒用户）
+            try:
+                from services.push_service import send_push_to_user
+                send_push_to_user(
+                    user_id,
+                    title="菜单分析完成",
+                    body="您的菜单已解析完毕，点击查看结果",
+                    data={"screen": "result", "session_id": str(session_id) if session_id else ""},
+                )
+            except Exception:
+                logger.exception("push notification failed task=%s user_id=%s", task_id, user_id)
     except Exception as exc:
         logger.exception("menu analysis failed task=%s", task_id)
         update_analysis_task(menu_tasks, task_id, "failed", "分析失败，请稍后重试")
