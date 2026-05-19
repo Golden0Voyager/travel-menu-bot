@@ -1,7 +1,7 @@
 """移动端 API Pydantic Schema。"""
 from typing import Literal
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, model_validator
 
 
 class LoginRequest(BaseModel):
@@ -83,13 +83,13 @@ class MessageResponse(BaseModel):
 # ========== P1: User Profile ==========
 
 class UserProfileUpdateRequest(BaseModel):
-    target_language: str | None = None
-    allergen_list: str | None = None
-    ui_language: str | None = None
-    home_currency: str | None = None
-    destination_country: str | None = None
-    disliked_ingredients: str | None = None
-    liked_flavors: str | None = None
+    target_language: str | None = Field(None, max_length=10)
+    allergen_list: str | None = Field(None, max_length=200)
+    ui_language: str | None = Field(None, max_length=10)
+    home_currency: str | None = Field(None, max_length=10)
+    destination_country: str | None = Field(None, max_length=50)
+    disliked_ingredients: str | None = Field(None, max_length=200)
+    liked_flavors: str | None = Field(None, max_length=200)
 
 
 # ========== P2: Dish Interactions ==========
@@ -294,10 +294,16 @@ class TenantMenuListResponse(BaseModel):
 # ========== Push Notifications (Admin) ==========
 
 class AdminPushRequest(BaseModel):
-    title: str = Field(..., description="通知标题")
-    body: str = Field(..., description="通知正文")
+    title: str = Field(..., max_length=100, description="通知标题")
+    body: str = Field(..., max_length=500, description="通知正文")
     user_id: int | None = Field(None, description="目标用户 ID，留空则广播给所有在线设备")
-    data: dict[str, str] | None = Field(None, description="自定义数据载荷")
+    data: dict[str, str] | None = Field(None, description="自定义数据载荷，只允许 screen 和 session_id 键")
+
+    @model_validator(mode="after")
+    def _check_data_keys(self):
+        if self.data and not set(self.data.keys()).issubset({"screen", "session_id"}):
+            raise ValueError("data 只允许包含 screen 和 session_id 键")
+        return self
 
 
 class AdminPushResponse(BaseModel):
