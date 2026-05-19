@@ -25,6 +25,43 @@ services:
         value: "True"
       - key: PUBLIC_BASE_URL
         sync: false
+      # === JWT / 移动端认证 ===
+      - key: JWT_SECRET
+        sync: false
+      - key: JWT_AUDIENCE
+        value: travel-menu
+      - key: JWT_ISSUER
+        value: tmb-api
+      - key: JWT_REFRESH_TOKEN_EXPIRE_DAYS
+        value: "30"
+      - key: APPLE_BUNDLE_ID
+        sync: false
+      - key: GOOGLE_CLIENT_ID
+        sync: false
+      # === 微信登录（可选）===
+      - key: WECHAT_APP_ID
+        sync: false
+      - key: WECHAT_APP_SECRET
+        sync: false
+      # === Twilio Verify（手机号绑定）===
+      - key: TWILIO_VERIFY_SERVICE_SID
+        sync: false
+      # === Cloudinary 图片云存储 ===
+      - key: CLOUDINARY_CLOUD_NAME
+        sync: false
+      - key: CLOUDINARY_API_KEY
+        sync: false
+      - key: CLOUDINARY_API_SECRET
+        sync: false
+      - key: CLOUDINARY_UPLOAD_PRESET
+        value: flutter_signed
+      # === 管理后台（Admin Dashboard）===
+      - key: ADMIN_JWT_SECRET
+        sync: false
+      - key: ADMIN_DEFAULT_EMAIL
+        sync: false
+      - key: ADMIN_DEFAULT_PASSWORD
+        sync: false
 # ⚠️ 不挂持久盘（Render 持久盘是付费功能）。
 # profiles.db 会随容器重启/冷启动清零，用户的过敏原/语言设置和今日额度都会丢。
 # 个人 demo 可接受；真正上线需要加 disk: 或换 Postgres / Turso。
