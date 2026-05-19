@@ -17,6 +17,7 @@ from auth.twilio_auth import verify_twilio_signature
 from config import settings
 from database import (
     check_and_reserve_usage,
+    check_and_reserve_usage_async,
     create_favorite,
     create_order,
     delete_user_data_cascade,
@@ -27,7 +28,9 @@ from database import (
     get_orders_by_user,
     get_remaining_quota,
     get_user_profile,
+    get_user_profile_async,
     update_user_profile,
+    update_user_profile_async,
 )
 from i18n import is_supported_language, t
 from language_detection import country_from_phone, detect_initial_language
@@ -68,6 +71,22 @@ from services.whatsapp_service import (
 logger = logging.getLogger(__name__)
 router = APIRouter()
 
+# 合法的 Twilio 媒体域名（防 SSRF）
+_TWILIO_MEDIA_DOMAINS = {"api.twilio.com", "media.twiliocdn.com"}
+
+
+def _is_twilio_media_url(url: str) -> bool:
+    """校验 URL 是否来自 Twilio 官方媒体域名。"""
+    try:
+        from urllib.parse import urlparse
+
+        parsed = urlparse(url)
+        if parsed.scheme != "https":
+            return False
+        return parsed.netloc.lower() in _TWILIO_MEDIA_DOMAINS
+    except Exception:
+        return False
+
 
 def _twiml(body: str) -> Response:
     resp = MessagingResponse()
@@ -95,7 +114,7 @@ async def whatsapp_webhook(
     _: None = Depends(verify_twilio_signature),
 ) -> Response:
     whatsapp_id = From
-    profile = get_user_profile(whatsapp_id)
+    profile = await get_user_profile_async(whatsapp_id)
     is_new_user = profile is None
     user_allergens = (profile or {}).get("allergen_list") or "None specified"
     if is_new_user:
@@ -104,7 +123,7 @@ async def whatsapp_webhook(
             whatsapp_id, Body, set(settings.supported_languages)
         )
         if lang != "en":
-            update_user_profile(whatsapp_id, ui_language=lang)
+            await update_user_profile_async(whatsapp_id, ui_language=lang)
             logger.info("language auto-detected user=%s lang=%s", whatsapp_id, lang)
     else:
         lang = _user_lang(profile)
@@ -113,7 +132,11 @@ async def whatsapp_webhook(
 
     # --- 情况 1：图片 ---
     if NumMedia > 0 and MediaUrl0:
-        ok, remaining = check_and_reserve_usage(whatsapp_id, settings.daily_limit)
+        if not _is_twilio_media_url(MediaUrl0):
+            logger.warning("invalid media_url rejected user=%s url=%s", whatsapp_id, MediaUrl0)
+            return _twiml(t("photo_error", lang))
+
+        ok, remaining = await check_and_reserve_usage_async(whatsapp_id, settings.daily_limit)
         if not ok:
             logger.info("daily limit hit user=%s", whatsapp_id)
             return _twiml(t("limit_reached", lang, limit=settings.daily_limit))
@@ -135,7 +158,7 @@ async def whatsapp_webhook(
 
         # 同步落 profile 防止短时间内连发多张图片重复触发新用户判定
         if is_new_user:
-            update_user_profile(whatsapp_id)
+            await update_user_profile_async(whatsapp_id)
 
         background_tasks.add_task(
             _safe_background_run,
