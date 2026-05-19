@@ -17,7 +17,14 @@ from auth.twilio_auth import verify_twilio_signature
 from config import settings
 from database import (
     check_and_reserve_usage,
+    create_favorite,
+    create_order,
+    delete_user_data_cascade,
     delete_user_profile,
+    get_favorites_by_user,
+    get_menu_dishes_by_session,
+    get_menu_sessions_by_user,
+    get_orders_by_user,
     get_remaining_quota,
     get_user_profile,
     update_user_profile,
@@ -26,11 +33,13 @@ from i18n import is_supported_language, t
 from language_detection import country_from_phone, detect_initial_language
 from services.whatsapp_service import (
     _ALLERGY_PREFIX,
+    _ATE_RE,
     _COMMA_NORMALIZE,
     _CURRENCY_PREFIX,
     _CURRENCY_RE,
     _DELETE_PREFIX,
     _DISLIKE_PREFIX,
+    _FAVORITES_TRIGGERS,
     _GREETING_TRIGGERS,
     _HELP_TRIGGERS,
     _LANG_PREFIX,
@@ -41,6 +50,8 @@ from services.whatsapp_service import (
     _MAX_QUESTION_LEN,
     _ORDER_PREFIX,
     _PUNCT_NORMALIZE,
+    _RECORDS_TRIGGERS,
+    _SAVE_RE,
     _TELL_ARGS_RE,
     _TELL_PREFIX,
     _TIPS_TRIGGERS,
@@ -283,12 +294,78 @@ async def whatsapp_webhook(
             arg = text_cmd[len(_DELETE_PREFIX):].strip().lower()
             if arg == "all":
                 _clear_menu_context(app, whatsapp_id)
-                delete_user_profile(whatsapp_id)
+                profile = get_user_profile(whatsapp_id)
+                if profile:
+                    delete_user_data_cascade(profile["id"])
+                else:
+                    delete_user_profile(whatsapp_id)
                 logger.info("user data deleted user=%s", whatsapp_id)
                 return _twiml(t("data_deleted", lang))
             return _twiml(t("delete_invalid", lang))
 
-        # 2c3. 点餐话术：'order 1,3' 或单个数字 '1'
+        # 2c3. 收藏菜品：save 1 或 收藏 1
+        m_save = _SAVE_RE.match(text_raw)
+        if m_save:
+            seq = int(m_save.group(1))
+            profile = get_user_profile(whatsapp_id)
+            if not profile:
+                return _twiml(t("no_recent_menu", lang))
+            user_id = profile["id"]
+            sessions = get_menu_sessions_by_user(user_id, limit=1)
+            if not sessions:
+                return _twiml(t("no_recent_menu", lang))
+            dishes = get_menu_dishes_by_session(sessions[0]["id"])
+            dish = next((d for d in dishes if d["seq"] == seq), None)
+            if not dish:
+                return _twiml(t("save_invalid", lang, max_index=len(dishes)))
+            create_favorite(user_id, dish["id"])
+            return _twiml(t("save_ok", lang, dish=dish.get("translated_name") or dish["original_name"]))
+
+        # 2c4. 查看收藏
+        if text_lower in _FAVORITES_TRIGGERS:
+            profile = get_user_profile(whatsapp_id)
+            if not profile:
+                return _twiml(t("favorites_empty", lang))
+            favs = get_favorites_by_user(profile["id"])
+            if not favs:
+                return _twiml(t("favorites_empty", lang))
+            lines = [t("favorites_header", lang, count=len(favs))]
+            for i, f in enumerate(favs, 1):
+                name = f.get("translated_name") or f["original_name"]
+                lines.append(f"{i}. {name}")
+            return _twiml("\n".join(lines))
+
+        # 2c5. 记录消费：ate <dish_name> 或 吃了 <dish_name> 或 记录 <dish_name>
+        m_ate = _ATE_RE.match(text_raw)
+        if m_ate:
+            dish_name = m_ate.group(1).strip()
+            profile = get_user_profile(whatsapp_id)
+            if not profile:
+                return _twiml(t("profile_missing", lang))
+            create_order(profile["id"], dish_name=dish_name)
+            return _twiml(t("ate_ok", lang, dish=dish_name))
+
+        # 2c6. 查看消费记录
+        if text_lower in _RECORDS_TRIGGERS:
+            profile = get_user_profile(whatsapp_id)
+            if not profile:
+                return _twiml(t("records_empty", lang))
+            orders = get_orders_by_user(profile["id"], limit=20)
+            if not orders:
+                return _twiml(t("records_empty", lang))
+            lines = [t("records_header", lang, count=len(orders))]
+            for i, o in enumerate(orders, 1):
+                price = o.get("price_original") or ""
+                rest = o.get("restaurant_name") or ""
+                line = f"{i}. {o['dish_name']}"
+                if rest:
+                    line += f" @ {rest}"
+                if price:
+                    line += f" — {price}"
+                lines.append(line)
+            return _twiml("\n".join(lines))
+
+        # 2c7. 点餐话术：'order 1,3' 或单个数字 '1'
         if text_lower.startswith(_ORDER_PREFIX) or text_lower.isdigit():
             menu_dicts = _get_menu_context(app, whatsapp_id)
             if not menu_dicts:
