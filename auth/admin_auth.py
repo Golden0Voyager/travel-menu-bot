@@ -35,11 +35,19 @@ def verify_password(plain: str, hashed: str) -> bool:
     return bcrypt.checkpw(plain.encode("utf-8"), hashed.encode("utf-8"))
 
 
+def _get_admin_secret() -> str:
+    """获取管理员 JWT 密钥，强制独立配置且与移动端密钥不同。"""
+    secret = settings.admin_jwt_secret
+    if not secret:
+        raise RuntimeError("ADMIN_JWT_SECRET is required")
+    if secret == settings.jwt_secret:
+        raise RuntimeError("ADMIN_JWT_SECRET must be different from JWT_SECRET")
+    return secret
+
+
 def create_admin_token(admin_id: int, role: str, tenant_id: int | None = None) -> str:
     """签发管理员 Access Token（默认 24 小时）。"""
-    secret = settings.admin_jwt_secret or settings.jwt_secret
-    if not secret:
-        raise RuntimeError("Admin JWT secret is not configured")
+    secret = _get_admin_secret()
     now = _now()
     payload: dict[str, Any] = {
         "sub": str(admin_id),
@@ -60,10 +68,11 @@ def verify_admin_token(token: str) -> dict[str, Any]:
 
     失败时抛出 HTTPException(401)。
     """
-    secret = settings.admin_jwt_secret or settings.jwt_secret
-    if not secret:
-        logger.warning("admin jwt secret missing")
-        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="认证配置错误")
+    try:
+        secret = _get_admin_secret()
+    except RuntimeError as exc:
+        logger.warning("admin jwt config error: %s", exc)
+        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="认证配置错误") from exc
 
     try:
         payload = jwt.decode(
