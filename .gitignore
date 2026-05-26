@@ -9,3 +9,6 @@ __pycache__/
 # Flutter build artifacts (prevent cross-project pollution)
 build/
 travel_menu_app/
+# Skill-generated analysis artifacts
+.understand-anything/
+.codegraph/
