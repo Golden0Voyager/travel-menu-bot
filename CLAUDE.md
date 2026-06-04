@@ -1,3 +1,10 @@
+## ⚠️ 环境约束（强制）
+
+- **包管理器**：`uv pip install <pkg>`（禁止 `pip` / `python -m pip`）
+- **运行脚本**：`uv run python <script>.py`（禁止直接 `python`）
+
+---
+
 # CLAUDE.md
 
 This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
@@ -9,7 +16,6 @@ WhatsApp 菜单翻译 + 过敏原研判机器人。用户发送外文菜单照�
 ## 常用命令
 
 ```bash
-# 依赖安装（本项目使用 uv，不用 pip）
 uv pip install -e ".[dev]"
 
 # 运行测试
