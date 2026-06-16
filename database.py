@@ -1161,9 +1161,13 @@ async def check_and_reserve_usage_by_id_async(user_id: int, limit: int) -> tuple
     return await _to_thread(check_and_reserve_usage_by_id, user_id, limit)
 
 
-if __name__ == "__main__":
+def _main_cli() -> None:
     from logging_conf import setup_logging
 
     setup_logging(settings.log_level)
     init_db()
     print("Database initialized at", settings.db_path)
+
+
+if __name__ == "__main__":  # pragma: no cover
+    _main_cli()

@@ -559,7 +559,7 @@ async def analyze_visual(
         return "⚠️ AI 输出格式异常，请稍后重试。"
 
 
-if __name__ == "__main__":
+def _main_cli() -> None:
     import asyncio
     import sys
     from logging_conf import setup_logging
@@ -579,3 +579,7 @@ if __name__ == "__main__":
         print(result)
     else:
         print(result.model_dump_json(indent=2))
+
+
+if __name__ == "__main__":  # pragma: no cover
+    _main_cli()

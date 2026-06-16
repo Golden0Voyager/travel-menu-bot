@@ -149,6 +149,6 @@ async def healthz() -> dict:
 __all__ = ["app", "lifespan", "_save_menu_context", "_get_menu_context", "_clear_menu_context"]
 
 
-if __name__ == "__main__":
+if __name__ == "__main__":  # pragma: no cover
     import uvicorn
     uvicorn.run(app, host="0.0.0.0", port=8000)

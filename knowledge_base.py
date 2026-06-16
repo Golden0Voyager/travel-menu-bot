@@ -198,7 +198,7 @@ def build_grounding_context(dishes: list[DishInfo]) -> str:
     return "\n".join(lines)
 
 
-if __name__ == "__main__":
+def _main_cli() -> None:
     from database import init_db
     from logging_conf import setup_logging
 
@@ -209,3 +209,7 @@ if __name__ == "__main__":
     matches = find_matching_dishes(["Nasi Goreng Ayam", "Rendang Padang", "Pad Thai"])
     for m in matches:
         print(m.as_grounding_line())
+
+
+if __name__ == "__main__":  # pragma: no cover
+    _main_cli()
