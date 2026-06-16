@@ -852,7 +852,7 @@ async def merchant_menu_delete(
 
 @router.post("/push", response_model=AdminPushResponse)
 async def admin_send_push(
-    admin: Annotated[dict[str, Any], Depends(SuperAdminRequired)],
+    admin: SuperAdminRequired,
     body: AdminPushRequest,
 ) -> AdminPushResponse:
     """Superadmin 手动发送推送通知（支持单用户或广播）。"""
