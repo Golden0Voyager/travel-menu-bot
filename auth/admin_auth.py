@@ -3,8 +3,8 @@
 与移动端 JWT（auth/jwt_auth.py）解耦，使用独立的 audience 和 token type。
 """
 import logging
-from datetime import datetime, timedelta, timezone
-from typing import Any
+from datetime import UTC, datetime, timedelta
+from typing import Annotated, Any
 
 import bcrypt
 import jwt
@@ -22,7 +22,7 @@ _ADMIN_ISSUER = "tmb-admin-api"
 
 
 def _now() -> datetime:
-    return datetime.now(timezone.utc)
+    return datetime.now(UTC)
 
 
 def hash_password(password: str) -> str:
@@ -83,11 +83,11 @@ def verify_admin_token(token: str) -> dict[str, Any]:
             issuer=_ADMIN_ISSUER,
             options={"require": ["sub", "exp", "iat", "aud", "iss"]},
         )
-    except jwt.ExpiredSignatureError:
-        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="token 已过期")
+    except jwt.ExpiredSignatureError as exc:
+        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="token 已过期") from exc
     except jwt.InvalidTokenError as exc:
         logger.debug("admin jwt invalid: %s", exc)
-        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="无效的 token")
+        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="无效的 token") from exc
 
     if payload.get("type") != "admin":
         raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="token 类型不匹配")
@@ -104,7 +104,7 @@ async def get_current_admin(token: str = Depends(oauth2_admin_scheme)) -> dict[s
 
 def require_role(*allowed_roles: str):
     """工厂函数：生成只允许指定角色的依赖。"""
-    async def _check_role(admin: dict[str, Any] = Depends(get_current_admin)) -> dict[str, Any]:
+    async def _check_role(admin: Annotated[dict[str, Any], Depends(get_current_admin)]) -> dict[str, Any]:
         role = admin.get("role", "")
         if role not in allowed_roles:
             raise HTTPException(
