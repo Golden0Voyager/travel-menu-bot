@@ -13,11 +13,11 @@ APPLE_JWKS_URL = "https://appleid.apple.com/auth/keys"
 GOOGLE_JWKS_URL = "https://www.googleapis.com/oauth2/v3/certs"
 
 
-async def _fetch_jwks(url: str) -> jwt.PyJWKSet:
+async def _fetch_jwks(url: str) -> Any:
     async with httpx.AsyncClient(timeout=10.0) as client:
         resp = await client.get(url)
         resp.raise_for_status()
-        return jwt.PyJWKSet(resp.text)
+        return jwt.PyJWKSet(resp.text)  # type: ignore[arg-type]
 
 
 async def verify_apple_id_token(id_token: str) -> str:
