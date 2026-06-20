@@ -3,8 +3,9 @@ import asyncio
 import datetime
 import logging
 import sqlite3
+from collections.abc import Callable
 from contextlib import contextmanager
-from typing import Any, Callable
+from typing import Any
 
 from config import settings
 
@@ -1134,7 +1135,7 @@ def cleanup_expired_revoked_tokens(before_date: str) -> int:
 def _to_thread(func: Callable[..., Any], *args: Any, **kwargs: Any) -> Any:
     """在线程池中执行同步函数。"""
     try:
-        loop = asyncio.get_running_loop()
+        _ = asyncio.get_running_loop()
     except RuntimeError:
         # 无非事件循环（如同步脚本、测试），直接同步执行
         return func(*args, **kwargs)
