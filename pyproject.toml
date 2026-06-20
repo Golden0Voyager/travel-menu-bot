@@ -31,6 +31,7 @@ build-backend = "hatchling.build"
 [dependency-groups]
 dev = [
     "pytest>=8.0",
+    "pytest-asyncio>=0.24.0",
     "pytest-cov>=5.0",
     "ruff>=0.5.0",
     "mypy>=1.10.0",
@@ -38,6 +39,7 @@ dev = [
 
 [tool.pytest.ini_options]
 testpaths = ["."]
+asyncio_mode = "auto"
 
 [tool.coverage.run]
 source = ["."]
@@ -56,3 +58,9 @@ ignore = ["E501"]
 
 [tool.mypy]
 ignore_missing_imports = true
+
+[tool.bandit]
+skips = ["B101", "B311", "B404", "B603"]
+
+[tool.hatch.build.targets.wheel]
+packages = ["auth", "models", "routers", "services"]
