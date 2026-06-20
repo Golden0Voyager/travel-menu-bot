@@ -5,6 +5,7 @@ __pycache__/
 *.db
 .DS_Store
 *.egg-info/
+.coverage
 
 # Flutter build artifacts (prevent cross-project pollution)
 build/
