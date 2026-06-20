@@ -11,10 +11,10 @@ from arq.connections import RedisSettings
 from arq.worker import func
 from twilio.rest import Client as TwilioClient
 
+import menu_service
 from config import settings
 from exchange_rate import get_exchange_rates
 from i18n import t  # noqa: F401  (保留导入避免误删除 i18n 模板)
-import menu_service
 from knowledge_base import build_grounding_context, load_all_dishes
 from logging_conf import setup_logging
 from session_state import save_menu_context
@@ -44,8 +44,9 @@ async def analyze_menu(
         if rates:
             exchange_rate = rates.get(home_currency)
 
-    async def _save_to_redis(wid: str, dishes: list[str]) -> None:
-        await save_menu_context(rate_redis, wid, dishes)
+    async def _save_to_redis(wid: str, dishes: list[dict]) -> None:
+        dish_names = [d.get("original_name", "") for d in dishes]
+        await save_menu_context(rate_redis, wid, dish_names)
 
     await menu_service.analyze_and_reply(
         http=http,
