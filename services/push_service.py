@@ -3,7 +3,6 @@ from __future__ import annotations
 
 import asyncio
 import logging
-from typing import Any
 
 from config import settings
 
@@ -25,7 +24,7 @@ def _ensure_initialized() -> bool:
 
     try:
         import firebase_admin
-        from firebase_admin import credentials, messaging
+        from firebase_admin import credentials
 
         cred = credentials.Certificate(settings.firebase_service_account_path)
         firebase_admin.initialize_app(cred)
