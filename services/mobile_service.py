@@ -10,7 +10,6 @@ from twilio.rest import Client as TwilioClient
 from auth.jwt_auth import create_access_token, create_refresh_token
 from config import settings
 from database import (
-    delete_user_profile_by_id,
     get_user_profile_by_id,
     get_user_profile_by_phone,
     get_user_profile_by_provider,
