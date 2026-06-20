@@ -5,6 +5,7 @@
     或 .venv/bin/python verify_bot.py
 """
 import asyncio
+import contextlib
 import datetime
 import html
 import json
@@ -12,8 +13,9 @@ import logging
 import os
 import time
 import uuid
-from unittest.mock import ANY, AsyncMock, MagicMock, patch
+from unittest.mock import AsyncMock, MagicMock, patch
 
+import jwt
 from fastapi import HTTPException
 
 # 测试前置：写入占位环境变量并关闭签名校验
@@ -27,10 +29,10 @@ import pytest
 from fastapi.testclient import TestClient
 from twilio.request_validator import RequestValidator
 
-from config import settings
-from database import check_and_reserve_usage, get_user_profile, init_db, update_user_profile
 import main as main_mod
 import menu_service as menu_svc_mod
+from config import settings
+from database import check_and_reserve_usage, get_user_profile, init_db, update_user_profile
 from main import app
 
 
@@ -226,7 +228,8 @@ def test_order_command_fullwidth_comma(client):
     user = "whatsapp:+8613811111121"
     update_user_profile(user, ui_language="zh", allergen_list="peanut")
 
-    from main import _save_menu_context, app as fastapi_app
+    from main import _save_menu_context
+    from main import app as fastapi_app
     _save_menu_context(fastapi_app, user, [
         {"seq": i, "original_number": str(i), "original_name": f"D{i}",
          "translated_name": f"菜{i}", "safety": "safe"} for i in (1, 2, 3, 4, 5)
@@ -245,7 +248,8 @@ def test_order_command_chinese_enum_comma(client):
     user = "whatsapp:+8613811111122"
     update_user_profile(user, ui_language="zh", allergen_list="peanut")
 
-    from main import _save_menu_context, app as fastapi_app
+    from main import _save_menu_context
+    from main import app as fastapi_app
     _save_menu_context(fastapi_app, user, [
         {"seq": i, "original_number": str(i), "original_name": f"D{i}",
          "translated_name": f"菜{i}", "safety": "safe"} for i in (1, 2, 3, 4, 5)
@@ -264,7 +268,8 @@ def test_order_command_mixed_commas(client):
     user = "whatsapp:+8613811111123"
     update_user_profile(user, ui_language="zh", allergen_list="peanut")
 
-    from main import _save_menu_context, app as fastapi_app
+    from main import _save_menu_context
+    from main import app as fastapi_app
     _save_menu_context(fastapi_app, user, [
         {"seq": i, "original_number": str(i), "original_name": f"D{i}",
          "translated_name": f"菜{i}", "safety": "safe"} for i in (1, 2, 3, 4, 5)
@@ -299,7 +304,6 @@ def test_image_webhook_enqueues_job(client):
         "NumMedia": "1",
         "MediaUrl0": "https://api.twilio.com/media/xyz.jpg",
     })
-    text = _decoded(r)
     assert r.status_code == 200
     fake_analyze.assert_awaited_once()
     kwargs = fake_analyze.await_args.kwargs
@@ -398,14 +402,17 @@ def test_daily_limit_atomic(tmp_path, monkeypatch):
     denied = 0
     for _ in range(settings.daily_limit + 5):
         ok, _ = check_and_reserve_usage(user, settings.daily_limit)
-        if ok: allowed += 1
-        else: denied += 1
+        if ok:
+            allowed += 1
+        else:
+            denied += 1
     assert allowed == settings.daily_limit
     assert denied == 5
 
 
 def test_cross_day_reset(tmp_path, monkeypatch):
     import datetime
+
     import database as db_mod
 
     monkeypatch.setattr(settings, "db_path", str(tmp_path / "xday.db"))
@@ -846,7 +853,8 @@ def test_menu_qa_triggers_when_context_present(client, monkeypatch):
     update_user_profile(user, ui_language="zh")
 
     # 先模拟一份 menu_context
-    from main import _save_menu_context, app as fastapi_app
+    from main import _save_menu_context
+    from main import app as fastapi_app
     _save_menu_context(fastapi_app, user, [
         {"seq": 1, "original_number": "1", "original_name": "Nasi Goreng",
          "translated_name": "印尼炒饭", "safety": "safe"},
@@ -904,7 +912,8 @@ def test_menu_qa_skipped_for_greetings(client, monkeypatch):
     user = "whatsapp:+8613899900102"
     update_user_profile(user, ui_language="zh")
 
-    from main import _save_menu_context, app as fastapi_app
+    from main import _save_menu_context
+    from main import app as fastapi_app
     _save_menu_context(fastapi_app, user, [
         {"seq": 1, "original_number": "1", "original_name": "X",
          "translated_name": "X", "safety": "safe"},
@@ -930,7 +939,8 @@ def test_menu_qa_does_not_consume_quota(client, monkeypatch):
     user = "whatsapp:+8613899900103"
     update_user_profile(user, ui_language="zh")
 
-    from main import _save_menu_context, app as fastapi_app
+    from main import _save_menu_context
+    from main import app as fastapi_app
     _save_menu_context(fastapi_app, user, [
         {"seq": 1, "original_number": "1", "original_name": "X",
          "translated_name": "X", "safety": "safe"},
@@ -958,7 +968,8 @@ def test_menu_qa_too_long_question_rejected(client, monkeypatch):
     user = "whatsapp:+8613899900104"
     update_user_profile(user, ui_language="zh")
 
-    from main import _save_menu_context, app as fastapi_app
+    from main import _save_menu_context
+    from main import app as fastapi_app
     _save_menu_context(fastapi_app, user, [
         {"seq": 1, "original_number": "1", "original_name": "X",
          "translated_name": "X", "safety": "safe"},
@@ -1008,8 +1019,9 @@ async def test_answer_menu_question_calls_gemini(monkeypatch):
 @pytest.mark.asyncio
 async def test_answer_menu_question_friendly_fallback_on_error(monkeypatch):
     """Gemini 出错时，menu_qa 返回友好的 str（不抛）。"""
-    import menu_qa
     from google.genai import errors as genai_errors
+
+    import menu_qa
 
     async def fake_generate(*_args, **_kwargs):
         raise genai_errors.APIError(429, {"error": {"message": "rate limit"}})
@@ -1185,7 +1197,6 @@ def test_delete_all_cascades(client):
     db.create_order(uid, dish_name="Nasi")
 
     r = c.post("/webhook", data={"From": user, "Body": "delete: all", "NumMedia": "0"})
-    text = _decoded(r)
     assert r.status_code == 200
     assert db.get_user_profile(user) is None
     assert db.get_menu_session_by_id(sid) is None
@@ -1320,7 +1331,6 @@ def test_order_with_menu_context_enqueues_phrase(client):
     ])
 
     r = c.post("/webhook", data={"From": user, "Body": "order 1,3", "NumMedia": "0"})
-    text = _decoded(r)
     assert r.status_code == 200
     fake_phrase.assert_awaited_once()
     kwargs = fake_phrase.await_args.kwargs
@@ -1457,8 +1467,9 @@ def test_dish_schema_minimum_fields():
 
 def test_dish_schema_spice_level_bounds():
     """spice_level 必须在 0-3 之间。"""
-    from ai_engine import Dish, DishSafety
     from pydantic import ValidationError
+
+    from ai_engine import Dish, DishSafety
 
     Dish(seq=1, original_name="A", translated_name="A", safety=DishSafety.SAFE, spice_level=0)
     Dish(seq=1, original_name="A", translated_name="A", safety=DishSafety.SAFE, spice_level=3)
@@ -1651,7 +1662,7 @@ def test_visual_report_unknown_with_hint():
 
 def _sample_menu_report():
     """构造覆盖 safe/caution/unsafe + 编号/无编号 + 辣度/top_pick + 价格的样本。"""
-    from ai_engine import Allergen, Dish, DishSafety, DishAttribute, MenuReport, TopPickReason
+    from ai_engine import Allergen, Dish, DishAttribute, DishSafety, MenuReport, TopPickReason
     return MenuReport(
         risk_summary="2 dishes contain peanuts.",
         dishes=[
@@ -1823,6 +1834,7 @@ def test_renderer_shows_top3_block_for_multi_dish_menu():
 def test_renderer_warns_on_unknown_top3_seq(caplog):
     """top3_reasons 引用不存在的 seq 时，应产生 warning 日志而非静默丢弃。"""
     import logging
+
     from ai_engine import Dish, DishSafety, MenuReport, TopPickReason
     from renderer import render_menu_report
 
@@ -2093,8 +2105,9 @@ async def test_analyze_menu_returns_menu_report_on_valid_json(monkeypatch):
 @pytest.mark.asyncio
 async def test_analyze_menu_returns_friendly_string_on_api_error(monkeypatch):
     """Gemini 抛 APIError (429) 时，返回面向用户的 str 提示而非异常。"""
-    import ai_engine
     from google.genai import errors as genai_errors
+
+    import ai_engine
 
     async def fake_generate(*_args, **_kwargs):
         raise genai_errors.APIError(429, {"error": {"message": "rate limit"}})
@@ -2281,8 +2294,9 @@ async def test_analyze_visual_unknown_returns_routing_note(monkeypatch):
 @pytest.mark.asyncio
 async def test_analyze_visual_returns_friendly_string_on_api_error(monkeypatch):
     """API 错误时返回 str friendly 提示，不抛异常。"""
-    import ai_engine
     from google.genai import errors as genai_errors
+
+    import ai_engine
 
     async def fake_generate(*_args, **_kwargs):
         raise genai_errors.APIError(429, {"error": {"message": "rate limit"}})
@@ -2792,8 +2806,9 @@ async def test_dish_lore_returns_string_on_success(monkeypatch):
 @pytest.mark.asyncio
 async def test_dish_lore_returns_friendly_on_api_error(monkeypatch):
     """Gemini API 异常时返回友好提示，不抛。"""
-    import dish_lore
     from google.genai import errors as genai_errors
+
+    import dish_lore
 
     async def fake_generate(*_a, **_kw):
         raise genai_errors.APIError(429, {"error": {"message": "rate"}})
@@ -2830,9 +2845,10 @@ def test_jwt_create_and_verify_refresh_token(jwt_secret):
 
 
 def test_jwt_verify_expired_token(jwt_secret):
-    from auth.jwt_auth import verify_token
     import jwt as pyjwt_lib
-    past = datetime.datetime.now(datetime.timezone.utc) - datetime.timedelta(hours=1)
+
+    from auth.jwt_auth import verify_token
+    past = datetime.datetime.now(datetime.UTC) - datetime.timedelta(hours=1)
     token = pyjwt_lib.encode(
         {
             "sub": "1",
@@ -2851,8 +2867,9 @@ def test_jwt_verify_expired_token(jwt_secret):
 
 
 def test_jwt_verify_invalid_signature(jwt_secret):
-    from auth.jwt_auth import verify_token
     import jwt as pyjwt_lib
+
+    from auth.jwt_auth import verify_token
     bad_token = pyjwt_lib.encode({"sub": "1"}, "wrong-secret", algorithm="HS256")
     with pytest.raises(HTTPException) as exc_info:
         verify_token(bad_token)
@@ -2868,10 +2885,11 @@ def test_jwt_verify_wrong_token_type(jwt_secret):
 
 
 def test_jwt_verify_missing_required_claims(jwt_secret):
-    from auth.jwt_auth import verify_token
     import jwt as pyjwt_lib
+
+    from auth.jwt_auth import verify_token
     token = pyjwt_lib.encode(
-        {"sub": "1", "exp": datetime.datetime.now(datetime.timezone.utc) + datetime.timedelta(hours=1)},
+        {"sub": "1", "exp": datetime.datetime.now(datetime.UTC) + datetime.timedelta(hours=1)},
         settings.jwt_secret,
         algorithm="HS256",
     )
@@ -2920,15 +2938,16 @@ async def test_get_current_user_id_missing_token():
 
 @pytest.mark.asyncio
 async def test_jwt_get_current_user_id_invalid_sub(jwt_secret):
-    from auth.jwt_auth import get_current_user_id
     import jwt as pyjwt_lib
+
+    from auth.jwt_auth import get_current_user_id
     from config import settings
 
     token = pyjwt_lib.encode(
         {
             "sub": "not-a-number",
-            "iat": datetime.datetime.now(datetime.timezone.utc),
-            "exp": datetime.datetime.now(datetime.timezone.utc) + datetime.timedelta(hours=1),
+            "iat": datetime.datetime.now(datetime.UTC),
+            "exp": datetime.datetime.now(datetime.UTC) + datetime.timedelta(hours=1),
             "aud": settings.jwt_audience,
             "iss": settings.jwt_issuer,
             "type": "access",
@@ -2944,8 +2963,8 @@ async def test_jwt_get_current_user_id_invalid_sub(jwt_secret):
 # ========== Phase 2: OAuth verification ==========
 
 def _make_rsa_keypair():
-    from cryptography.hazmat.primitives.asymmetric import rsa
     from cryptography.hazmat.primitives import serialization
+    from cryptography.hazmat.primitives.asymmetric import rsa
     private_key = rsa.generate_private_key(public_exponent=65537, key_size=2048)
     public_pem = private_key.public_key().public_bytes(
         encoding=serialization.Encoding.PEM,
@@ -2956,9 +2975,13 @@ def _make_rsa_keypair():
 
 def _make_test_jwk(public_pem: bytes):
     import base64
+
     import jwt as pyjwt_lib
+    from cryptography.hazmat.primitives.asymmetric.rsa import RSAPublicKey
     from cryptography.hazmat.primitives.serialization import load_pem_public_key
     pub = load_pem_public_key(public_pem)
+    if not isinstance(pub, RSAPublicKey):
+        raise TypeError("test key must be RSA")
     public_numbers = pub.public_numbers()
     n_bytes = public_numbers.n.to_bytes((public_numbers.n.bit_length() + 7) // 8, "big")
     e_bytes = public_numbers.e.to_bytes((public_numbers.e.bit_length() + 7) // 8, "big")
@@ -2984,7 +3007,7 @@ class _FakeJWKSet:
 
 def _make_apple_token(private_key, sub: str = "apple-user-123"):
     import jwt as pyjwt_lib
-    now = datetime.datetime.now(datetime.timezone.utc)
+    now = datetime.datetime.now(datetime.UTC)
     return pyjwt_lib.encode(
         {
             "sub": sub,
@@ -3001,7 +3024,7 @@ def _make_apple_token(private_key, sub: str = "apple-user-123"):
 
 def _make_google_token(private_key, sub: str = "google-user-456"):
     import jwt as pyjwt_lib
-    now = datetime.datetime.now(datetime.timezone.utc)
+    now = datetime.datetime.now(datetime.UTC)
     return pyjwt_lib.encode(
         {
             "sub": sub,
@@ -3077,14 +3100,14 @@ async def test_verify_apple_id_token_bad_signature(monkeypatch):
     jwk = _make_test_jwk(public_pem)
     fake_jwks = _FakeJWKSet(jwk)
 
-    monkeypatch.setattr(oauth_verify, "_fetch_jwks", lambda url: fake_jwks)
+    monkeypatch.setattr(oauth_verify, "_fetch_jwks", AsyncMock(return_value=fake_jwks))
     monkeypatch.setattr(settings, "apple_bundle_id", "com.test.bundle")
 
     # 用另一个密钥签发 token，导致签名不匹配
     other_private, _ = _make_rsa_keypair()
     bad_token = _make_apple_token(other_private, sub="x")
 
-    with pytest.raises(Exception):
+    with pytest.raises(jwt.InvalidTokenError):
         await oauth_verify.verify_apple_id_token(bad_token)
 
 
@@ -3093,7 +3116,6 @@ async def test_verify_apple_id_token_bad_signature(monkeypatch):
 @pytest.mark.asyncio
 async def test_login_with_oauth_apple_new_user(monkeypatch, jwt_secret):
     import services.mobile_service as mobile_svc
-    from auth import jwt_auth
 
     monkeypatch.setattr(mobile_svc, "verify_apple_id_token", AsyncMock(return_value="apple-uid-123"))
     monkeypatch.setattr(mobile_svc, "verify_google_id_token", AsyncMock())
@@ -3200,7 +3222,6 @@ def test_mobile_auth_login_wechat_missing_config(mobile_client, jwt_secret):
 
 
 def test_oauth_verify_wechat_code_success(monkeypatch):
-    import json as _json
     from services import oauth_verify
     fake_resp = MagicMock()
     fake_resp.json.return_value = {"openid": "wx_openid_abc", "access_token": "at123", "expires_in": 7200}
@@ -3297,7 +3318,7 @@ def test_mobile_analyze_success(mobile_client, monkeypatch, jwt_secret):
 
 def test_mobile_analyze_quota_exceeded(mobile_client, monkeypatch, jwt_secret):
     import routers.mobile as mobile_router
-    monkeypatch.setattr(mobile_router, "check_and_reserve_usage_by_id", lambda uid, limit: (False, 0))
+    monkeypatch.setattr(mobile_router, "check_and_reserve_usage_by_id_async", AsyncMock(return_value=(False, 0)))
     resp = mobile_client.post(
         "/api/v1/menu/analyze",
         headers=_mobile_auth_header(42),
@@ -3363,8 +3384,8 @@ def test_get_menu_sessions_by_user_ordering(client):
 
 def test_persist_analysis_result_menu_type(client, monkeypatch):
     c, _ = client
-    from services import shared_core
     from ai_engine import Dish, DishSafety, ImageType, MenuReport, VisualReport
+    from services import shared_core
 
     calls = []
     monkeypatch.setattr(shared_core, "create_menu_session", lambda **kw: calls.append(("session", kw)) or 42)
@@ -3392,8 +3413,8 @@ def test_persist_analysis_result_menu_type(client, monkeypatch):
 
 def test_persist_analysis_result_dish_type(client, monkeypatch):
     c, _ = client
-    from services import shared_core
     from ai_engine import DishReport, ImageType, VisualReport
+    from services import shared_core
 
     calls = []
     monkeypatch.setattr(shared_core, "create_menu_session", lambda **kw: calls.append(("session", kw)) or 99)
@@ -4104,7 +4125,6 @@ def test_admin_endpoint_role_check(mobile_client, jwt_secret):
 def test_admin_seed_default_account(client, monkeypatch):
     c, _ = client
     import database as db
-    from auth.admin_auth import hash_password
     # 先清空 admin 表
     with db._connect() as conn:
         conn.execute("DELETE FROM admin_accounts")
@@ -4340,7 +4360,7 @@ def test_public_tenant_detail(mobile_client):
     """公开 API 无需认证即可查看商家信息。"""
     import database as db
 
-    tid = db.create_tenant("Public Cafe", "public-cafe", address="Street 1")
+    _ = db.create_tenant("Public Cafe", "public-cafe", address="Street 1")
     resp = mobile_client.get("/api/v1/tenants/public-cafe")
     assert resp.status_code == 200
     data = resp.json()
@@ -4533,7 +4553,7 @@ def test_worker_analyze_menu_save_to_redis(monkeypatch):
     async def _mock_analyze(*args, **kwargs):
         cb = kwargs.get("on_dishes_extracted")
         if cb:
-            await cb("wa:+1", ["dish1"])
+            await cb("wa:+1", [{"original_name": "dish1"}])
 
     fake_save = AsyncMock()
     fake_rates = AsyncMock(return_value={"USD": 0.000064})
@@ -4601,24 +4621,6 @@ def test_push_service_send_exception(monkeypatch):
 
     with patch.dict("sys.modules", {"firebase_admin.messaging": fake_messaging}):
         assert push_service.send_push("token", "title", "body") is None
-
-
-def test_push_service_to_user_no_token(monkeypatch):
-    """用户没有 FCM token 时跳过发送。"""
-    from services import push_service
-
-    monkeypatch.setattr("database.get_user_fcm_token", lambda uid: None)
-    assert push_service.send_push_to_user(1, "title", "body") is None
-
-
-def test_push_service_to_user_success(monkeypatch):
-    """通过 user_id 查找 token 并发送。"""
-    from services import push_service
-
-    monkeypatch.setattr("database.get_user_fcm_token", lambda uid: "token-1")
-    monkeypatch.setattr(settings, "firebase_service_account_path", None)
-    push_service._initialized = False
-    assert push_service.send_push_to_user(1, "title", "body") is None
 
 
 def test_push_service_to_user_no_token(monkeypatch):
@@ -4858,7 +4860,6 @@ def test_menu_service_analyze_and_reply_error_result(monkeypatch):
 def test_menu_service_generate_dish_lore_and_reply(monkeypatch):
     """tell N 命令的 dish_lore 路径。"""
     import dish_lore
-
     from menu_service import generate_dish_lore_and_reply
 
     fake_lore = AsyncMock(return_value="lore text")
@@ -4875,7 +4876,6 @@ def test_menu_service_generate_dish_lore_and_reply(monkeypatch):
 def test_menu_service_generate_menu_qa_and_reply(monkeypatch):
     """菜单 QA 路径。"""
     import menu_qa
-
     from menu_service import generate_menu_qa_and_reply
 
     fake_answer = AsyncMock(return_value="answer")
@@ -5057,8 +5057,9 @@ def test_admin_push_request_valid_data():
 
 def test_admin_push_request_invalid_data_keys():
     """AdminPushRequest data 含不允许的键时抛出 ValueError。"""
-    from models.schemas import AdminPushRequest
     from pydantic import ValidationError
+
+    from models.schemas import AdminPushRequest
 
     with pytest.raises((ValueError, ValidationError)):
         AdminPushRequest(title="test", body="test", data={"evil": "yes"})
@@ -5430,29 +5431,9 @@ def test_mobile_bind_phone_connection_error(mobile_client, monkeypatch, jwt_secr
     assert "网络连接异常" in resp.json()["detail"]
 
 
-def test_mobile_verify_code_wrong_code(mobile_client, monkeypatch, jwt_secret):
-    """验证码错误返回400。"""
-    import routers.mobile as mobile_router
-
-    async def mock_verify(*args, **kwargs):
-        return False
-
-    monkeypatch.setattr(mobile_router, "verify_phone_code", mock_verify)
-    headers = _mobile_auth_header(42)
-
-    resp = mobile_client.post(
-        "/api/v1/auth/verify-code",
-        json={"phone_number": "+628123456789", "code": "000000"},
-        headers=headers,
-    )
-    assert resp.status_code == 400
-    assert "验证码错误" in resp.json()["detail"]
-
-
 def test_mobile_menu_analyze_invalid_image_type(mobile_client, monkeypatch, jwt_secret):
     """上传不支持的图片类型返回400。"""
     import database as db
-    from routers.mobile import _ALLOWED_IMAGE_TYPES
 
     # 先创建用户并确保有额度
     uid = db.upsert_user_by_provider("apple", "invalid_img_test")
@@ -5538,9 +5519,11 @@ def test_mobile_favorite_delete_dish_not_found(mobile_client, monkeypatch, jwt_s
 
 def test_ai_engine_compress_image(monkeypatch):
     """测试图片压缩功能。"""
-    from ai_engine import _compress_image
-    from PIL import Image
     from io import BytesIO
+
+    from PIL import Image
+
+    from ai_engine import _compress_image
 
     # 创建一个大图片
     img = Image.new("RGB", (2000, 1000), color="red")
@@ -5559,9 +5542,11 @@ def test_ai_engine_compress_image(monkeypatch):
 
 def test_ai_engine_compress_image_png(monkeypatch):
     """测试PNG图片压缩。"""
-    from ai_engine import _compress_image
-    from PIL import Image
     from io import BytesIO
+
+    from PIL import Image
+
+    from ai_engine import _compress_image
 
     # 创建一个PNG图片
     img = Image.new("RGBA", (1500, 800), color=(255, 0, 0, 128))
@@ -5635,8 +5620,9 @@ def test_ai_engine_build_visual_prompt_with_preferences():
 
 def test_exchange_rate_fetch_connection_error(monkeypatch):
     """测试汇率API连接异常处理。"""
-    from exchange_rate import fetch_rates_from_api
     import aiohttp
+
+    from exchange_rate import fetch_rates_from_api
 
     async def mock_get(*args, **kwargs):
         raise aiohttp.ClientError("Connection refused")
@@ -5679,8 +5665,8 @@ def test_exchange_rate_fetch_empty_rates(monkeypatch):
 
 def test_exchange_rate_refresh_and_cache(monkeypatch):
     """测试汇率刷新和Redis缓存。"""
-    from exchange_rate import refresh_exchange_rates, _REDIS_KEY, _CACHE_TTL
-    import json
+
+    from exchange_rate import _CACHE_TTL, _REDIS_KEY, refresh_exchange_rates
 
     mock_redis = AsyncMock()
     mock_redis.set = AsyncMock()
@@ -5817,8 +5803,8 @@ def test_database_cleanup_expired_revoked_tokens():
 
 def test_database_seed_default_admin_weak_password(monkeypatch, caplog):
     """弱密码时应该记录警告。覆盖 942 行。"""
-    from config import settings
     import database as db
+    from config import settings
 
     monkeypatch.setattr(settings, "admin_default_email", "weak@test.com")
     monkeypatch.setattr(settings, "admin_default_password", "password")
@@ -5847,6 +5833,7 @@ def test_database_schema_migration_existing_columns():
 def test_database_schema_migration_add_columns(monkeypatch, tmp_path):
     """测试 schema 迁移：给旧库添加 image_url / cloudinary_public_id 列。覆盖 197-201 行。"""
     import sqlite3
+
     import database as db
     from config import settings
 
@@ -5912,7 +5899,7 @@ def test_phrase_generator_empty_dishes():
 
 def test_phrase_generator_build_prompt():
     """测试提示词构建。"""
-    from phrase_generator import _build_phrase_prompt, _DESTINATION_LANGUAGES
+    from phrase_generator import _build_phrase_prompt
 
     prompt = _build_phrase_prompt(["Nasi Goreng"], "peanut", "id", "en")
     assert "Nasi Goreng" in prompt
@@ -5932,8 +5919,9 @@ def test_phrase_generator_supported_languages():
 
 def test_phrase_generator_api_error(monkeypatch):
     """测试 API 错误处理。"""
-    from phrase_generator import generate_ordering_phrases
     from google.genai import errors
+
+    from phrase_generator import generate_ordering_phrases
 
     async def mock_generate(*args, **kwargs):
         raise errors.APIError(code=429, response_json={"error": "rate limit"})
@@ -5996,8 +5984,9 @@ def test_phrase_generator_success(monkeypatch):
 
 def test_dish_lore_api_error(monkeypatch):
     """测试 API 错误处理。"""
-    from dish_lore import generate_dish_lore
     from google.genai import errors
+
+    from dish_lore import generate_dish_lore
 
     async def mock_generate(*args, **kwargs):
         raise errors.APIError(code=500, response_json={"error": "server error"})
@@ -6066,8 +6055,9 @@ def test_menu_qa_format_menu_summary_with_dishes():
 
 def test_menu_qa_api_error_429(monkeypatch):
     """测试 429 错误处理。"""
-    from menu_qa import answer_menu_question
     from google.genai import errors
+
+    from menu_qa import answer_menu_question
 
     async def mock_generate(*args, **kwargs):
         raise errors.APIError(code=429, response_json={"error": "rate limit"})
@@ -6081,8 +6071,9 @@ def test_menu_qa_api_error_429(monkeypatch):
 
 def test_menu_qa_api_error_other(monkeypatch):
     """测试其他 API 错误处理。"""
-    from menu_qa import answer_menu_question
     from google.genai import errors
+
+    from menu_qa import answer_menu_question
 
     async def mock_generate(*args, **kwargs):
         raise errors.APIError(code=500, response_json={"error": "server error"})
@@ -6127,17 +6118,6 @@ def test_menu_qa_empty_response(monkeypatch):
 # ========== menu_service.py 补充测试 ==========
 
 
-def test_menu_service_send_whatsapp_short():
-    """测试短消息发送。"""
-    from menu_service import send_whatsapp
-
-    mock_twilio = MagicMock()
-    mock_twilio.messages.create = MagicMock()
-
-    asyncio.run(send_whatsapp(mock_twilio, "whatsapp:+1234567890", "Hello"))
-    mock_twilio.messages.create.assert_called_once()
-
-
 def test_menu_service_send_whatsapp_long():
     """测试长消息分片发送。"""
     from menu_service import send_whatsapp
@@ -6148,17 +6128,6 @@ def test_menu_service_send_whatsapp_long():
     long_msg = "A" * 3000
     asyncio.run(send_whatsapp(mock_twilio, "whatsapp:+1234567890", long_msg))
     assert mock_twilio.messages.create.call_count >= 2
-
-
-def test_menu_service_notify_failure():
-    """测试失败通知。"""
-    from menu_service import notify_failure
-
-    mock_twilio = MagicMock()
-    mock_twilio.messages.create = MagicMock()
-
-    asyncio.run(notify_failure(mock_twilio, "whatsapp:+1234567890"))
-    mock_twilio.messages.create.assert_called_once()
 
 
 def test_menu_service_download_media_non_200(monkeypatch):
@@ -6221,18 +6190,18 @@ def test_admin_auth_secret_same_as_jwt(monkeypatch):
 
 def test_admin_auth_token_type_mismatch():
     """测试 token 类型不匹配时返回 401。"""
-    from auth.admin_auth import verify_admin_token, create_admin_token
-
     # 创建一个假的 token，类型字段不是 "admin"
     import jwt
+
+    from auth.admin_auth import verify_admin_token
     from config import settings
 
     settings.admin_jwt_secret = "admin-secret-key-for-testing-only-32"
     payload = {
         "sub": "1",
         "role": "superadmin",
-        "iat": datetime.datetime.now(datetime.timezone.utc),
-        "exp": datetime.datetime.now(datetime.timezone.utc) + datetime.timedelta(hours=1),
+        "iat": datetime.datetime.now(datetime.UTC),
+        "exp": datetime.datetime.now(datetime.UTC) + datetime.timedelta(hours=1),
         "aud": "tmb-admin",
         "iss": "tmb-admin-api",
         "type": "not_admin",  # 错误的类型
@@ -6259,7 +6228,7 @@ def test_admin_auth_get_current_admin_no_token():
 
 def test_admin_auth_require_role_wrong_role(jwt_secret):
     """测试角色不匹配时返回 403。"""
-    from auth.admin_auth import require_role, create_admin_token
+    from auth.admin_auth import create_admin_token, require_role
 
     token = create_admin_token(1, "merchant_admin")
 
@@ -6279,10 +6248,10 @@ def test_admin_auth_require_role_wrong_role(jwt_secret):
 
 def test_shared_core_persist_analysis_result_menu(tmp_path):
     """测试 MENU 类型分析结果持久化。"""
-    from config import settings
     import database as db
+    from ai_engine import Dish, DishSafety, ImageType, MenuReport, VisualReport
+    from config import settings
     from services.shared_core import persist_analysis_result
-    from ai_engine import VisualReport, MenuReport, Dish, DishSafety, ImageType
 
     monkeypatch_module = pytest.MonkeyPatch()
     db_file = tmp_path / "test_persist.db"
@@ -6315,10 +6284,10 @@ def test_shared_core_persist_analysis_result_menu(tmp_path):
 
 def test_shared_core_persist_analysis_result_dish(tmp_path):
     """测试 DISH 类型分析结果持久化（不写菜品明细）。"""
-    from config import settings
     import database as db
+    from ai_engine import DishReport, ImageType, VisualReport
+    from config import settings
     from services.shared_core import persist_analysis_result
-    from ai_engine import VisualReport, ImageType, DishReport
 
     monkeypatch_module = pytest.MonkeyPatch()
     db_file = tmp_path / "test_persist_dish.db"
@@ -6346,8 +6315,8 @@ def test_shared_core_persist_analysis_result_dish(tmp_path):
 
 def test_shared_core_persist_analysis_result_exception(tmp_path, monkeypatch):
     """测试持久化异常时返回 None。"""
-    from config import settings
     import database as db
+    from config import settings
     from services.shared_core import persist_analysis_result
 
     db_file = tmp_path / "test_persist_err.db"
@@ -6382,8 +6351,8 @@ def test_mobile_service_normalize_phone_no_plus():
 
 def test_mobile_service_send_verification_no_config(monkeypatch):
     """测试 Twilio Verify 未配置时抛出 RuntimeError。"""
-    from services.mobile_service import send_phone_verification
     from config import settings
+    from services.mobile_service import send_phone_verification
 
     monkeypatch.setattr(settings, "twilio_verify_service_sid", "")
 
@@ -6396,8 +6365,8 @@ def test_mobile_service_send_verification_no_config(monkeypatch):
 
 def test_mobile_service_verify_code_no_config(monkeypatch):
     """测试 Twilio Verify 未配置时校验验证码抛出 RuntimeError。"""
-    from services.mobile_service import verify_phone_code
     from config import settings
+    from services.mobile_service import verify_phone_code
 
     monkeypatch.setattr(settings, "twilio_verify_service_sid", "")
 
@@ -6410,8 +6379,8 @@ def test_mobile_service_verify_code_no_config(monkeypatch):
 
 def test_mobile_service_bind_phone_already_bound():
     """测试绑定已绑定的手机号（同一用户）直接返回。"""
-    from services.mobile_service import bind_phone_to_user
     import database as db
+    from services.mobile_service import bind_phone_to_user
 
     uid = db.upsert_user_by_provider("apple", "bind_same", phone_number="+628999999999")
 
@@ -6424,8 +6393,8 @@ def test_mobile_service_bind_phone_already_bound():
 
 def test_mobile_service_bind_phone_new_number():
     """测试绑定新手机号。"""
-    from services.mobile_service import bind_phone_to_user
     import database as db
+    from services.mobile_service import bind_phone_to_user
 
     uid = db.upsert_user_by_provider("apple", "bind_new")
 
@@ -6440,7 +6409,7 @@ def test_mobile_service_bind_phone_new_number():
 
 def test_mobile_service_task_lifecycle_extended():
     """测试任务生命周期的扩展场景。"""
-    from services.mobile_service import create_analysis_task, update_analysis_task, get_analysis_task
+    from services.mobile_service import create_analysis_task, get_analysis_task, update_analysis_task
 
     tasks = {}
     task_id = create_analysis_task(tasks, user_id=100)
@@ -6530,9 +6499,11 @@ def test_webhook_signature_validation(client):
 
 def test_ai_engine_compress_image_grayscale():
     """测试灰度图片压缩。"""
-    from ai_engine import _compress_image
-    from PIL import Image
     from io import BytesIO
+
+    from PIL import Image
+
+    from ai_engine import _compress_image
 
     img = Image.new("L", (800, 600), color=128)
     buf = BytesIO()
@@ -6547,9 +6518,11 @@ def test_ai_engine_compress_image_grayscale():
 
 def test_ai_engine_compress_image_small():
     """测试小图片不压缩。"""
-    from ai_engine import _compress_image
-    from PIL import Image
     from io import BytesIO
+
+    from PIL import Image
+
+    from ai_engine import _compress_image
 
     img = Image.new("RGB", (100, 100), color="blue")
     buf = BytesIO()
@@ -6674,7 +6647,7 @@ def test_knowledge_base_build_grounding_context_empty():
 
 def test_knowledge_base_build_grounding_context_with_dishes():
     """测试有菜谱时构建 grounding context。"""
-    from knowledge_base import build_grounding_context, DishInfo
+    from knowledge_base import DishInfo, build_grounding_context
 
     dishes = [
         DishInfo(
@@ -6693,8 +6666,8 @@ def test_knowledge_base_build_grounding_context_with_dishes():
 
 def test_oauth_verify_apple_no_config(monkeypatch):
     """测试 Apple OAuth 未配置时抛出 RuntimeError。"""
-    from services.oauth_verify import verify_apple_id_token
     from config import settings
+    from services.oauth_verify import verify_apple_id_token
 
     monkeypatch.setattr(settings, "apple_bundle_id", "")
 
@@ -6707,8 +6680,8 @@ def test_oauth_verify_apple_no_config(monkeypatch):
 
 def test_oauth_verify_google_no_config(monkeypatch):
     """测试 Google OAuth 未配置时抛出 RuntimeError。"""
-    from services.oauth_verify import verify_google_id_token
     from config import settings
+    from services.oauth_verify import verify_google_id_token
 
     monkeypatch.setattr(settings, "google_client_id", "")
 
@@ -6721,8 +6694,8 @@ def test_oauth_verify_google_no_config(monkeypatch):
 
 def test_oauth_verify_wechat_no_config(monkeypatch):
     """测试微信 OAuth 未配置时抛出 RuntimeError。"""
-    from services.oauth_verify import verify_wechat_code
     from config import settings
+    from services.oauth_verify import verify_wechat_code
 
     monkeypatch.setattr(settings, "wechat_app_id", "")
     monkeypatch.setattr(settings, "wechat_app_secret", "")
@@ -6736,8 +6709,8 @@ def test_oauth_verify_wechat_no_config(monkeypatch):
 
 def test_oauth_verify_wechat_error_response(monkeypatch):
     """测试微信 OAuth 错误响应。"""
-    from services.oauth_verify import verify_wechat_code
     from config import settings
+    from services.oauth_verify import verify_wechat_code
 
     monkeypatch.setattr(settings, "wechat_app_id", "test_app_id")
     monkeypatch.setattr(settings, "wechat_app_secret", "test_app_secret")
@@ -6762,7 +6735,6 @@ def test_oauth_verify_wechat_error_response(monkeypatch):
             return MockResponse()
 
     import services.oauth_verify as oauth_mod
-    original_client = oauth_mod.httpx.AsyncClient
 
     def mock_client(*args, **kwargs):
         return MockClient()
@@ -6779,8 +6751,8 @@ def test_oauth_verify_wechat_error_response(monkeypatch):
 
 def test_oauth_verify_wechat_no_openid(monkeypatch):
     """测试微信 OAuth 返回数据缺少 openid。"""
-    from services.oauth_verify import verify_wechat_code
     from config import settings
+    from services.oauth_verify import verify_wechat_code
 
     monkeypatch.setattr(settings, "wechat_app_id", "test_app_id")
     monkeypatch.setattr(settings, "wechat_app_secret", "test_app_secret")
@@ -6824,10 +6796,10 @@ def test_oauth_verify_wechat_no_openid(monkeypatch):
 
 def test_database_find_matching_dishes_with_data(tmp_path):
     """测试菜谱匹配查询。"""
-    from config import settings
+
     import database as db
-    from knowledge_base import load_knowledge_base, find_matching_dishes
-    from pathlib import Path
+    from config import settings
+    from knowledge_base import find_matching_dishes, load_knowledge_base
 
     monkeypatch_module = pytest.MonkeyPatch()
     db_file = tmp_path / "test_kb.db"
@@ -6885,8 +6857,9 @@ def test_menu_service_send_whatsapp_with_paragraphs():
 
 def _make_valid_jpeg():
     """创建一个有效的 JPEG 图片用于测试。"""
-    from PIL import Image
     from io import BytesIO
+
+    from PIL import Image
 
     img = Image.new("RGB", (100, 100), color="red")
     buf = BytesIO()
@@ -6896,8 +6869,9 @@ def _make_valid_jpeg():
 
 def test_ai_engine_api_error_429(monkeypatch):
     """测试 API 429 错误处理。"""
-    from ai_engine import analyze_menu_with_allergens
     from google.genai import errors
+
+    from ai_engine import analyze_menu_with_allergens
 
     async def mock_generate(*args, **kwargs):
         raise errors.APIError(code=429, response_json={"error": "rate limit"})
@@ -6912,8 +6886,9 @@ def test_ai_engine_api_error_429(monkeypatch):
 
 def test_ai_engine_api_error_404(monkeypatch):
     """测试 API 404 错误处理。"""
-    from ai_engine import analyze_menu_with_allergens
     from google.genai import errors
+
+    from ai_engine import analyze_menu_with_allergens
 
     async def mock_generate(*args, **kwargs):
         raise errors.APIError(code=404, response_json={"error": "not found"})
@@ -6928,8 +6903,9 @@ def test_ai_engine_api_error_404(monkeypatch):
 
 def test_ai_engine_api_error_400(monkeypatch):
     """测试 API 400 错误处理。"""
-    from ai_engine import analyze_menu_with_allergens
     from google.genai import errors
+
+    from ai_engine import analyze_menu_with_allergens
 
     async def mock_generate(*args, **kwargs):
         raise errors.APIError(code=400, response_json={"error": "bad request"})
@@ -6944,8 +6920,9 @@ def test_ai_engine_api_error_400(monkeypatch):
 
 def test_ai_engine_api_error_other(monkeypatch):
     """测试其他 API 错误处理。"""
-    from ai_engine import analyze_menu_with_allergens
     from google.genai import errors
+
+    from ai_engine import analyze_menu_with_allergens
 
     async def mock_generate(*args, **kwargs):
         raise errors.APIError(code=500, response_json={"error": "server error"})
@@ -6993,8 +6970,9 @@ def test_ai_engine_empty_response(monkeypatch):
 
 def test_ai_engine_visual_api_error_429(monkeypatch):
     """测试 visual API 429 错误处理。"""
-    from ai_engine import analyze_visual
     from google.genai import errors
+
+    from ai_engine import analyze_visual
 
     async def mock_generate(*args, **kwargs):
         raise errors.APIError(code=429, response_json={"error": "rate limit"})
@@ -7009,8 +6987,9 @@ def test_ai_engine_visual_api_error_429(monkeypatch):
 
 def test_ai_engine_visual_api_error_404(monkeypatch):
     """测试 visual API 404 错误处理。"""
-    from ai_engine import analyze_visual
     from google.genai import errors
+
+    from ai_engine import analyze_visual
 
     async def mock_generate(*args, **kwargs):
         raise errors.APIError(code=404, response_json={"error": "not found"})
@@ -7025,8 +7004,9 @@ def test_ai_engine_visual_api_error_404(monkeypatch):
 
 def test_ai_engine_visual_api_error_400(monkeypatch):
     """测试 visual API 400 错误处理。"""
-    from ai_engine import analyze_visual
     from google.genai import errors
+
+    from ai_engine import analyze_visual
 
     async def mock_generate(*args, **kwargs):
         raise errors.APIError(code=400, response_json={"error": "bad request"})
@@ -7077,9 +7057,9 @@ def test_ai_engine_visual_empty_response(monkeypatch):
 
 def test_main_lifespan_grounding_failed(monkeypatch, tmp_path):
     """测试 lifespan 中 grounding context 加载失败。"""
-    from main import lifespan
-    from config import settings
     import database as db
+    from config import settings
+    from main import lifespan
 
     monkeypatch.setattr(settings, "db_path", str(tmp_path / "test_lifespan.db"))
     db.init_db()
@@ -7153,16 +7133,18 @@ def test_mobile_menu_analyze_status_forbidden(mobile_client, jwt_secret):
 
 def test_admin_auth_verify_token_expired(jwt_secret):
     """测试过期 token 返回 401。"""
-    from auth.admin_auth import verify_admin_token
-    import jwt
-    from config import settings
     import datetime
+
+    import jwt
+
+    from auth.admin_auth import verify_admin_token
+    from config import settings
 
     payload = {
         "sub": "1",
         "role": "superadmin",
-        "iat": datetime.datetime.now(datetime.timezone.utc) - datetime.timedelta(hours=25),
-        "exp": datetime.datetime.now(datetime.timezone.utc) - datetime.timedelta(hours=1),
+        "iat": datetime.datetime.now(datetime.UTC) - datetime.timedelta(hours=25),
+        "exp": datetime.datetime.now(datetime.UTC) - datetime.timedelta(hours=1),
         "aud": "tmb-admin",
         "iss": "tmb-admin-api",
         "type": "admin",
@@ -7220,8 +7202,8 @@ def test_mobile_service_get_twilio_verify_client():
 
 def test_mobile_service_send_verification_success(monkeypatch):
     """测试发送验证码成功。"""
-    from services.mobile_service import send_phone_verification
     from config import settings
+    from services.mobile_service import send_phone_verification
 
     monkeypatch.setattr(settings, "twilio_verify_service_sid", "VA" + "0" * 32)
 
@@ -7261,8 +7243,8 @@ def test_mobile_service_send_verification_success(monkeypatch):
 
 def test_mobile_service_verify_code_success(monkeypatch):
     """测试验证码校验成功。"""
-    from services.mobile_service import verify_phone_code
     from config import settings
+    from services.mobile_service import verify_phone_code
 
     monkeypatch.setattr(settings, "twilio_verify_service_sid", "VA" + "0" * 32)
 
@@ -7482,7 +7464,7 @@ def test_database_update_user_profile_by_whatsapp_id():
     """按 whatsapp_id 更新用户档案。"""
     import database as db
 
-    uid = db.upsert_user_by_provider("whatsapp", "update_wa_test2", phone_number="+628188888888")
+    _ = db.upsert_user_by_provider("whatsapp", "update_wa_test2", phone_number="+628188888888")
     db.update_user_profile("+628188888888", target_language="en")
     profile = db.get_user_profile("+628188888888")
     assert profile["target_language"] == "en"
@@ -7763,9 +7745,9 @@ def test_menu_service_analyze_and_reply_error_path(monkeypatch):
 
 def test_menu_service_analyze_and_reply_success_menu(monkeypatch):
     """测试 analyze_and_reply 成功路径（菜单类型）。"""
-    from menu_service import analyze_and_reply
-    from ai_engine import VisualReport, MenuReport, Dish, DishSafety, ImageType
     import renderer as renderer_mod
+    from ai_engine import Dish, DishSafety, ImageType, MenuReport, VisualReport
+    from menu_service import analyze_and_reply
 
     async def mock_download(*args, **kwargs):
         return b"fake_image"
@@ -7819,10 +7801,10 @@ def test_menu_service_generate_phrase_and_reply(monkeypatch):
     mock_send.assert_called_once()
 
 
-def test_menu_service_generate_dish_lore_and_reply(monkeypatch):
-    """测试 generate_dish_lore_and_reply。"""
-    from menu_service import generate_dish_lore_and_reply
+def test_menu_service_generate_dish_lore_and_reply_chinese(monkeypatch):
+    """测试 generate_dish_lore_and_reply（中文场景）。"""
     import dish_lore as dl_mod
+    from menu_service import generate_dish_lore_and_reply
 
     async def mock_generate(*args, **kwargs):
         return "菜品背景内容"
@@ -7842,10 +7824,10 @@ def test_menu_service_generate_dish_lore_and_reply(monkeypatch):
     mock_send.assert_called_once()
 
 
-def test_menu_service_generate_menu_qa_and_reply(monkeypatch):
-    """测试 generate_menu_qa_and_reply。"""
-    from menu_service import generate_menu_qa_and_reply
+def test_menu_service_generate_menu_qa_and_reply_chinese(monkeypatch):
+    """测试 generate_menu_qa_and_reply（中文场景）。"""
     import menu_qa as mq_mod
+    from menu_service import generate_menu_qa_and_reply
 
     async def mock_answer(*args, **kwargs):
         return "回答内容"
@@ -7869,10 +7851,11 @@ def test_menu_service_generate_menu_qa_and_reply(monkeypatch):
 
 def test_knowledge_base_load_and_query(tmp_path):
     """测试加载知识库并查询。"""
-    from config import settings
-    import database as db
-    from knowledge_base import load_knowledge_base, find_matching_dishes, load_all_dishes
     import json
+
+    import database as db
+    from config import settings
+    from knowledge_base import find_matching_dishes, load_all_dishes, load_knowledge_base
 
     monkeypatch_module = pytest.MonkeyPatch()
     db_file = tmp_path / "test_kb2.db"
@@ -7940,10 +7923,11 @@ def test_knowledge_base_load_and_query(tmp_path):
 
 def test_knowledge_base_load_rollback(tmp_path):
     """测试加载失败时回滚。"""
-    from config import settings
-    import database as db
-    from knowledge_base import load_knowledge_base
     import json
+
+    import database as db
+    from config import settings
+    from knowledge_base import load_knowledge_base
 
     monkeypatch_module = pytest.MonkeyPatch()
     db_file = tmp_path / "test_kb3.db"
@@ -7961,10 +7945,8 @@ def test_knowledge_base_load_rollback(tmp_path):
     json_path = tmp_path / "invalid_dishes.json"
     json_path.write_text(json.dumps(test_data))
 
-    try:
+    with contextlib.suppress(Exception):
         load_knowledge_base(json_path)
-    except Exception:
-        pass  # 预期失败
 
     monkeypatch_module.undo()
 
@@ -8074,6 +8056,7 @@ def test_main_cors_with_origins(monkeypatch):
 
     # 重新导入 main 以触发 CORS 配置
     import importlib
+
     import main as main_mod
     importlib.reload(main_mod)
 
@@ -8083,7 +8066,6 @@ def test_main_cors_with_origins(monkeypatch):
 
 def test_oauth_verify_wechat_missing_code(monkeypatch):
     """测试微信 OAuth 缺少 code 参数。"""
-    from services.oauth_verify import verify_wechat_code
     from config import settings
 
     monkeypatch.setattr(settings, "wechat_app_id", "test_app_id")
@@ -8201,11 +8183,10 @@ def test_database_check_and_reserve_usage_by_id_user_not_exist():
 
 def test_main_lifespan_cleanup_task_cancelled():
     """测试 lifespan 中 cleanup task 取消逻辑。"""
-    import time as time_mod
-    from main import _periodic_cleanup, _MENU_CONTEXT_TTL_SECONDS
+
+    from main import _periodic_cleanup
 
     mock_app = MagicMock()
-    now = time_mod.time()
     mock_app.state.menu_context = {}
     mock_app.state.menu_tasks = {}
 
@@ -8492,8 +8473,8 @@ def test_admin_dashboard_stats_with_data(mobile_client, jwt_secret):
 
 def test_oauth_verify_wechat_success(monkeypatch):
     """测试微信登录成功。"""
-    from services.oauth_verify import verify_wechat_code
     from config import settings
+    from services.oauth_verify import verify_wechat_code
 
     monkeypatch.setattr(settings, "wechat_app_id", "test_app_id")
     monkeypatch.setattr(settings, "wechat_app_secret", "test_app_secret")
@@ -8566,8 +8547,6 @@ def test_database_check_and_reserve_usage_by_id_async():
 def test_main_lifespan_exchange_rates_loaded(monkeypatch):
     """测试 lifespan 中汇率加载。"""
     from main import lifespan
-    from config import settings
-    import database as db
 
     async def mock_fetch():
         return {"USD": 0.000066}
@@ -8608,8 +8587,9 @@ def test_database_get_remaining_quota():
 
 def test_database_get_remaining_quota_used():
     """测试已使用额度时的剩余额度。"""
-    import database as db
     import datetime
+
+    import database as db
 
     uid = db.upsert_user_by_provider("apple", f"quota_used_{uuid.uuid4().hex[:8]}")
     today = datetime.date.today()
@@ -8647,7 +8627,7 @@ def test_database_cleanup_expired_tokens():
     db.revoke_refresh_token("cleanup_test_token_2")
 
     # 清理（使用过去日期，会删除）
-    deleted = db.cleanup_expired_revoked_tokens("2099-12-31")
+    _ = db.cleanup_expired_revoked_tokens("2099-12-31")
     # 由于 revoked_at 默认是 CURRENT_TIMESTAMP，使用未来日期不会删除
     # 使用过去日期来测试清理
     deleted2 = db.cleanup_expired_revoked_tokens("1970-01-01")
@@ -8660,8 +8640,6 @@ def test_database_cleanup_expired_tokens():
 def test_main_lifespan_startup_shutdown(monkeypatch):
     """测试 lifespan 启动和关闭。"""
     from main import lifespan
-    from config import settings
-    import database as db
 
     async def mock_fetch():
         return {"USD": 0.000066}
@@ -8740,8 +8718,8 @@ def test_admin_dashboard_stats_countries(mobile_client, jwt_secret):
 
 def test_oauth_verify_wechat_invalid_code(monkeypatch):
     """测试微信 OAuth 无效 code。"""
-    from services.oauth_verify import verify_wechat_code
     from config import settings
+    from services.oauth_verify import verify_wechat_code
 
     monkeypatch.setattr(settings, "wechat_app_id", "test_app_id")
     monkeypatch.setattr(settings, "wechat_app_secret", "test_app_secret")
@@ -8800,7 +8778,6 @@ def test_database_check_and_reserve_usage_by_id_exception(monkeypatch):
 def test_main_lifespan_cleanup_error(monkeypatch):
     """测试 lifespan 中 seed_default_admin 失败。"""
     from main import lifespan
-    from config import settings
 
     def mock_seed():
         raise RuntimeError("seed failed")
@@ -8820,7 +8797,6 @@ def test_main_lifespan_cleanup_error(monkeypatch):
 def test_main_lifespan_kb_error(monkeypatch):
     """测试 lifespan 中知识库加载失败。"""
     from main import lifespan
-    from config import settings
 
     async def mock_load_kb():
         raise RuntimeError("kb load failed")
@@ -8840,7 +8816,6 @@ def test_main_lifespan_kb_error(monkeypatch):
 def test_main_lifespan_grounding_error(monkeypatch):
     """测试 lifespan 中 grounding context 加载失败。"""
     from main import lifespan
-    from config import settings
 
     async def mock_load_dishes():
         raise RuntimeError("load failed")
@@ -8862,8 +8837,9 @@ def test_main_lifespan_grounding_error(monkeypatch):
 
 def test_database_check_and_reserve_usage_by_id_reached_limit():
     """测试达到使用限额。"""
-    import database as db
     import datetime
+
+    import database as db
 
     uid = db.upsert_user_by_provider("apple", f"limit_test_{uuid.uuid4().hex[:8]}")
     today = datetime.date.today()
@@ -8876,8 +8852,9 @@ def test_database_check_and_reserve_usage_by_id_reached_limit():
 
 def test_database_check_and_reserve_usage_by_id_cross_day():
     """测试跨天重置。"""
-    import database as db
     import datetime
+
+    import database as db
 
     uid = db.upsert_user_by_provider("apple", f"crossday_test_{uuid.uuid4().hex[:8]}")
     # 设置昨天的日期
@@ -8927,9 +8904,9 @@ def test_database_get_user_profile_by_phone_not_exists():
 
 def test_main_lifespan_cleanup_success(monkeypatch):
     """测试 lifespan 中 cleanup task 正常执行。"""
-    from main import lifespan, _periodic_cleanup, _MENU_CONTEXT_TTL_SECONDS
-    from config import settings
     import time as time_mod
+
+    from main import _MENU_CONTEXT_TTL_SECONDS
 
     async def run():
         mock_app = MagicMock()
@@ -8994,8 +8971,8 @@ def test_admin_push_rate_limit_broadcast_then_single():
 
 def test_oauth_verify_wechat_missing_openid(monkeypatch):
     """测试微信登录返回数据缺少 openid。"""
-    from services.oauth_verify import verify_wechat_code
     from config import settings
+    from services.oauth_verify import verify_wechat_code
 
     monkeypatch.setattr(settings, "wechat_app_id", "test_app_id")
     monkeypatch.setattr(settings, "wechat_app_secret", "test_app_secret")
@@ -9077,7 +9054,6 @@ def test_database_get_user_profile_by_id_not_exists():
 def test_main_lifespan_exchange_rates_none(monkeypatch):
     """测试 lifespan 中汇率加载失败。"""
     from main import lifespan
-    from config import settings
 
     async def mock_fetch():
         return None
@@ -9121,8 +9097,9 @@ def test_admin_auth_me_with_tenant(mobile_client, jwt_secret):
 
 def test_database_check_and_reserve_usage_reached_limit_today():
     """测试今日已达到使用限额（count >= limit）。覆盖 585-587 行。"""
-    import database as db
     import datetime
+
+    import database as db
 
     uid = db.upsert_user_by_provider("apple", f"limit_today_{uuid.uuid4().hex[:8]}")
     today = datetime.date.today()
@@ -9135,8 +9112,9 @@ def test_database_check_and_reserve_usage_reached_limit_today():
 
 def test_database_check_and_reserve_usage_cross_day_reset():
     """测试跨天自动重置。覆盖 582-583 行。"""
-    import database as db
     import datetime
+
+    import database as db
 
     uid = db.upsert_user_by_provider("apple", f"crossday_{uuid.uuid4().hex[:8]}")
     yesterday = datetime.date.today() - datetime.timedelta(days=1)
@@ -9180,7 +9158,8 @@ def test_database_delete_user_data_cascade_full():
 def test_main_periodic_cleanup_with_expired():
     """测试 _periodic_cleanup 清理过期数据。覆盖 48-68 行。"""
     import time as time_mod
-    from main import _periodic_cleanup, _MENU_CONTEXT_TTL_SECONDS, _MENU_TASK_TTL_SECONDS
+
+    from main import _periodic_cleanup
 
     class MockState:
         def __init__(self):
@@ -9228,6 +9207,7 @@ def test_main_periodic_cleanup_with_expired():
 def test_main_periodic_cleanup_no_expired():
     """测试 _periodic_cleanup 无过期数据时不执行删除。覆盖 67-72 行。"""
     import time as time_mod
+
     from main import _periodic_cleanup
 
     mock_app = MagicMock()
@@ -9261,8 +9241,8 @@ def test_main_periodic_cleanup_no_expired():
 
 def test_oauth_fetch_jwks_success(monkeypatch):
     """测试 _fetch_jwks 成功获取 JWKS。覆盖 17-20 行。"""
+
     from services.oauth_verify import _fetch_jwks
-    from jwt import PyJWKSet
 
     class MockResponse:
         status_code = 200
@@ -9292,20 +9272,19 @@ def test_oauth_fetch_jwks_success(monkeypatch):
     # 当 keys 为空时会抛出 PyJWKSetError，但 _fetch_jwks 本身不会捕获它
     # 所以我们测试的是 _fetch_jwks 正确调用了 httpx 和 PyJWKSet
     async def run():
-        try:
+        with contextlib.suppress(Exception):
             await _fetch_jwks("https://example.com/jwks")
-        except Exception:
-            pass  # PyJWKSet 空 keys 会抛异常，但 _fetch_jwks 的逻辑已覆盖
 
     asyncio.run(run())
 
 
 def test_oauth_apple_missing_kid(monkeypatch):
     """测试 Apple token 缺少 kid header。覆盖 30 行。"""
-    from services.oauth_verify import verify_apple_id_token
-    from config import settings
     import jwt as pyjwt
     from jwt import PyJWKSet
+
+    from config import settings
+    from services.oauth_verify import verify_apple_id_token
 
     monkeypatch.setattr(settings, "apple_bundle_id", "com.test.app")
 
@@ -9332,10 +9311,11 @@ def test_oauth_apple_missing_kid(monkeypatch):
 
 def test_oauth_google_missing_kid(monkeypatch):
     """测试 Google token 缺少 kid header。覆盖 49 行。"""
-    from services.oauth_verify import verify_google_id_token
-    from config import settings
     import jwt as pyjwt
     from jwt import PyJWKSet
+
+    from config import settings
+    from services.oauth_verify import verify_google_id_token
 
     monkeypatch.setattr(settings, "google_client_id", "test_client_id")
 
@@ -9494,8 +9474,9 @@ def test_admin_merchant_menu_delete_no_tenant(mobile_client, jwt_secret):
 
 def test_database_init_db_schema_migration_columns(tmp_path, monkeypatch):
     """测试 init_db 列迁移。覆盖 76-98 行。"""
-    from config import settings
     import sqlite3
+
+    from config import settings
 
     db_file = tmp_path / "migration_test.db"
     monkeypatch.setattr(settings, "db_path", str(db_file))
@@ -9537,8 +9518,9 @@ def test_database_init_db_schema_migration_columns(tmp_path, monkeypatch):
 
 def test_database_init_db_schema_migration_pk(tmp_path, monkeypatch):
     """测试 init_db 主键迁移（无 id 列）。覆盖 102-152 行。"""
-    from config import settings
     import sqlite3
+
+    from config import settings
 
     db_file = tmp_path / "pk_migration_test.db"
     monkeypatch.setattr(settings, "db_path", str(db_file))
@@ -9759,8 +9741,9 @@ def test_ai_engine_visual_price_convert(monkeypatch):
 
 def test_ai_engine_visual_other_error(monkeypatch):
     """测试 visual 其他 API 错误。覆盖 545 行。"""
-    from ai_engine import analyze_visual
     from google.genai import errors
+
+    from ai_engine import analyze_visual
 
     async def mock_generate(*args, **kwargs):
         raise errors.APIError(code=503, response_json={"error": "service unavailable"})
@@ -9835,8 +9818,8 @@ def test_ai_engine_main_cli_with_image_dict_result(monkeypatch, tmp_path, capsys
 
 def test_knowledge_base_find_matching_empty_db(tmp_path, monkeypatch):
     """测试空数据库时查询。覆盖 151 行。"""
-    from config import settings
     import database as db
+    from config import settings
     from knowledge_base import find_matching_dishes
 
     monkeypatch.setattr(settings, "db_path", str(tmp_path / "empty_kb.db"))
@@ -9848,10 +9831,11 @@ def test_knowledge_base_find_matching_empty_db(tmp_path, monkeypatch):
 
 def test_knowledge_base_find_matching_no_overlap(tmp_path, monkeypatch):
     """测试无重叠时查询。覆盖 173 行。"""
-    from config import settings
-    import database as db
-    from knowledge_base import load_knowledge_base, find_matching_dishes
     import json
+
+    import database as db
+    from config import settings
+    from knowledge_base import find_matching_dishes, load_knowledge_base
 
     monkeypatch.setattr(settings, "db_path", str(tmp_path / "no_overlap.db"))
     db.init_db()
@@ -9874,10 +9858,11 @@ def test_knowledge_base_find_matching_no_overlap(tmp_path, monkeypatch):
 
 def test_knowledge_base_find_matching_dedup(tmp_path, monkeypatch):
     """测试匹配去重。覆盖 184 行。"""
-    from config import settings
-    import database as db
-    from knowledge_base import load_knowledge_base, find_matching_dishes
     import json
+
+    import database as db
+    from config import settings
+    from knowledge_base import find_matching_dishes, load_knowledge_base
 
     monkeypatch.setattr(settings, "db_path", str(tmp_path / "dedup.db"))
     db.init_db()
@@ -9918,10 +9903,11 @@ def test_knowledge_base_main_cli(monkeypatch):
 
 def test_knowledge_base_find_matching_skip_empty_tokens(tmp_path, monkeypatch):
     """停用词构成的菜名 token 为空时跳过。覆盖 173 行。"""
-    from config import settings
-    import database as db
-    from knowledge_base import load_knowledge_base, find_matching_dishes
     import json
+
+    import database as db
+    from config import settings
+    from knowledge_base import find_matching_dishes, load_knowledge_base
 
     monkeypatch.setattr(settings, "db_path", str(tmp_path / "skip_empty.db"))
     db.init_db()
@@ -9974,9 +9960,11 @@ def test_parse_order_indices_invalid_number():
 
 def test_get_menu_context_expired():
     """过期的菜单上下文返回空列表并清理。"""
-    from services.whatsapp_service import _get_menu_context
-    from fastapi import FastAPI
     import time
+
+    from fastapi import FastAPI
+
+    from services.whatsapp_service import _get_menu_context
 
     app = FastAPI()
     app.state.menu_context = {"wa:+123": (time.time() - 3600, ["dish1"])}
@@ -10028,8 +10016,8 @@ def test_menu_service_download_media_success(monkeypatch):
 
 def test_menu_service_analyze_and_reply_persist_exception(monkeypatch):
     """测试 analyze_and_reply 持久化异常。覆盖 133-136 行。"""
+    from ai_engine import DishReport, ImageType, VisualReport
     from menu_service import analyze_and_reply
-    from ai_engine import VisualReport, ImageType, DishReport
 
     async def mock_download(*args, **kwargs):
         return b"fake_image"
@@ -10042,8 +10030,8 @@ def test_menu_service_analyze_and_reply_persist_exception(monkeypatch):
 
     mock_send = AsyncMock()
 
-    import menu_service as ms_mod
     import database as db_mod
+    import menu_service as ms_mod
     monkeypatch.setattr(ms_mod, "download_twilio_media", mock_download)
     monkeypatch.setattr(ms_mod, "analyze_visual", mock_analyze)
     monkeypatch.setattr(ms_mod, "send_whatsapp", mock_send)
@@ -10059,17 +10047,6 @@ def test_menu_service_analyze_and_reply_persist_exception(monkeypatch):
     mock_send.assert_called_once()
 
 
-def test_menu_service_notify_failure():
-    """测试 notify_failure。覆盖 246-247 行。"""
-    from menu_service import notify_failure
-
-    mock_twilio = MagicMock()
-    mock_twilio.messages.create = MagicMock()
-
-    asyncio.run(notify_failure(mock_twilio, "whatsapp:+1234567890"))
-    mock_twilio.messages.create.assert_called_once()
-
-
 def test_menu_service_notify_failure_send_exception(monkeypatch):
     """notify_failure 中 send_whatsapp 异常时不抛出。"""
     from menu_service import notify_failure
@@ -10083,9 +10060,9 @@ def test_menu_service_notify_failure_send_exception(monkeypatch):
 
 def test_menu_service_analyze_and_reply_persist_exception_path(monkeypatch):
     """analyze_and_reply 持久化异常时不应抛出。"""
-    from menu_service import analyze_and_reply
-    from ai_engine import VisualReport, ImageType, DishReport
     import services.shared_core as sc_mod
+    from ai_engine import DishReport, ImageType, VisualReport
+    from menu_service import analyze_and_reply
 
     async def mock_download(*args, **kwargs):
         return b"fake_image"
@@ -10098,8 +10075,8 @@ def test_menu_service_analyze_and_reply_persist_exception_path(monkeypatch):
 
     mock_send = AsyncMock()
 
-    import menu_service as ms_mod
     import database as db_mod
+    import menu_service as ms_mod
     monkeypatch.setattr(ms_mod, "download_twilio_media", mock_download)
     monkeypatch.setattr(ms_mod, "analyze_visual", mock_analyze)
     monkeypatch.setattr(ms_mod, "send_whatsapp", mock_send)
@@ -10115,8 +10092,8 @@ def test_menu_service_analyze_and_reply_persist_exception_path(monkeypatch):
 
 def test_menu_service_analyze_and_reply_menu_callback_exception(monkeypatch):
     """analyze_and_reply 中 on_dishes_extracted 异常时不应抛出。"""
+    from ai_engine import Dish, DishSafety, ImageType, MenuReport, VisualReport
     from menu_service import analyze_and_reply
-    from ai_engine import VisualReport, MenuReport, Dish, DishSafety, ImageType
 
     async def mock_download(*args, **kwargs):
         return b"fake_image"
@@ -10133,8 +10110,8 @@ def test_menu_service_analyze_and_reply_menu_callback_exception(monkeypatch):
     mock_send = AsyncMock()
     mock_callback = AsyncMock(side_effect=RuntimeError("callback error"))
 
-    import menu_service as ms_mod
     import database as db_mod
+    import menu_service as ms_mod
     monkeypatch.setattr(ms_mod, "download_twilio_media", mock_download)
     monkeypatch.setattr(ms_mod, "analyze_visual", mock_analyze)
     monkeypatch.setattr(ms_mod, "send_whatsapp", mock_send)
@@ -10153,8 +10130,9 @@ def test_menu_service_analyze_and_reply_menu_callback_exception(monkeypatch):
 
 def test_phrase_generator_other_api_error(monkeypatch):
     """测试其他 API 错误。覆盖 78 行。"""
-    from phrase_generator import generate_ordering_phrases
     from google.genai import errors
+
+    from phrase_generator import generate_ordering_phrases
 
     async def mock_generate(*args, **kwargs):
         raise errors.APIError(code=500, response_json={"error": "server error"})
@@ -10264,8 +10242,6 @@ def test_admin_tenant_create_after_query_fail(monkeypatch, mobile_client, jwt_se
     # mock create_tenant 返回 1，但 get_tenant_by_id 返回 None（模拟查询失败）
     monkeypatch.setattr(db, "create_tenant", lambda **kwargs: 1)
     monkeypatch.setattr(db, "get_tenant_by_slug", lambda s: None)
-
-    original_get = db.get_tenant_by_id
 
     def mock_get(tid):
         return None
@@ -10528,16 +10504,6 @@ def test_mobile_delete_account_not_found(mobile_client, jwt_secret):
 # ========== Admin 路由补充测试 ==========
 
 
-def test_admin_tenant_detail_not_found(mobile_client, jwt_secret):
-    """查询不存在的商家 ID 返回 404。"""
-    import database as db
-    from auth.admin_auth import hash_password
-
-    admin_id = db.create_admin_account("sa_detail_nf@t.com", hash_password("pw"), role="superadmin")
-    resp = mobile_client.get("/admin/api/v1/tenants/999998", headers=_admin_auth_header(admin_id))
-    assert resp.status_code == 404
-
-
 def test_admin_tenant_admin_delete_tenant_not_found(mobile_client, jwt_secret):
     """删除商家管理员时商家不存在返回 404。"""
     import database as db
@@ -10635,8 +10601,8 @@ def test_admin_push_single_user_failed(mobile_client, jwt_secret, monkeypatch):
 @pytest.mark.asyncio
 async def test_run_menu_analysis_string_result(monkeypatch):
     """analyze_visual 返回字符串时直接以字符串为结果更新任务。"""
-    from routers.mobile import _run_menu_analysis
     import ai_engine as ai_mod
+    from routers.mobile import _run_menu_analysis
 
     menu_tasks: dict = {}
     mock_request = MagicMock()
@@ -10654,10 +10620,10 @@ async def test_run_menu_analysis_string_result(monkeypatch):
 @pytest.mark.asyncio
 async def test_run_menu_analysis_dict_result(monkeypatch):
     """analyze_visual 返回 dict 时走持久化 + 推送路径。"""
-    from routers.mobile import _run_menu_analysis
     import ai_engine as ai_mod
     import renderer as renderer_mod
-    from services import shared_core, push_service
+    from routers.mobile import _run_menu_analysis
+    from services import push_service, shared_core
 
     menu_tasks: dict = {}
     mock_request = MagicMock()
@@ -10685,10 +10651,10 @@ async def test_run_menu_analysis_dict_result(monkeypatch):
 @pytest.mark.asyncio
 async def test_run_menu_analysis_persist_fails(monkeypatch):
     """持久化失败时推送仍执行（session_id 为空）。"""
-    from routers.mobile import _run_menu_analysis
     import ai_engine as ai_mod
     import renderer as renderer_mod
-    from services import shared_core, push_service
+    from routers.mobile import _run_menu_analysis
+    from services import push_service, shared_core
 
     menu_tasks: dict = {}
     mock_request = MagicMock()
@@ -10712,10 +10678,10 @@ async def test_run_menu_analysis_persist_fails(monkeypatch):
 @pytest.mark.asyncio
 async def test_run_menu_analysis_push_fails(monkeypatch):
     """推送失败时异常被吞掉，任务仍标记为完成。"""
-    from routers.mobile import _run_menu_analysis
     import ai_engine as ai_mod
     import renderer as renderer_mod
-    from services import shared_core, push_service
+    from routers.mobile import _run_menu_analysis
+    from services import push_service, shared_core
 
     menu_tasks: dict = {}
     mock_request = MagicMock()
@@ -10740,8 +10706,8 @@ async def test_run_menu_analysis_push_fails(monkeypatch):
 @pytest.mark.asyncio
 async def test_run_menu_analysis_analyze_raises(monkeypatch):
     """analyze_visual 抛出异常时任务标记为 failed。"""
-    from routers.mobile import _run_menu_analysis
     import ai_engine as ai_mod
+    from routers.mobile import _run_menu_analysis
 
     menu_tasks: dict = {}
     mock_request = MagicMock()
@@ -10758,8 +10724,8 @@ async def test_run_menu_analysis_analyze_raises(monkeypatch):
 # ========== Admin 防御性 404 检查测试 ==========
 
 
-def test_admin_tenant_update_not_found(mobile_client, jwt_secret, monkeypatch):
-    """更新商家后查询失败返回 404。"""
+def test_admin_tenant_update_not_found_race_condition(mobile_client, jwt_secret, monkeypatch):
+    """更新商家后查询失败返回 404（模拟并发/竞态）。"""
     import database as db
     from auth.admin_auth import hash_password
 
@@ -10903,7 +10869,6 @@ def test_webhook_image_processing_exchange_rate(client, monkeypatch):
     """图片处理：非 IDR 货币且汇率存在时走汇率查找 + _save_dishes 闭包。"""
     import database as db
     from routers import webhook as webhook_mod
-    from services.whatsapp_service import _save_menu_context
 
     user = "whatsapp:+14155551218"
     db.update_user_profile(user, home_currency="CNY", ui_language="zh")
@@ -10961,10 +10926,8 @@ def test_webhook_image_new_user_post_analysis_tips_fails(client, monkeypatch):
 
 def test_webhook_is_twilio_media_url_exception(monkeypatch):
     """_is_twilio_media_url 的 except 分支。"""
-    from routers.webhook import _is_twilio_media_url
-    from urllib.parse import urlparse
 
-    from urllib.parse import urlparse as real_urlparse
+    from routers.webhook import _is_twilio_media_url
 
     def _raising_urlparse(url):
         raise ValueError("boom")
