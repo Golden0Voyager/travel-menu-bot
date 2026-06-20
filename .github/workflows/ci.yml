@@ -24,10 +24,16 @@ jobs:
         run: uv sync --dev
 
       - name: Run ruff check
-        run: uv run ruff check *.py
+        run: uv run ruff check .
 
       - name: Run mypy
-        run: uv run mypy *.py || true
+        run: uv run mypy .
+      - name: Run security scan (bandit)
+        run: uv tool run bandit -r . || true
+
+      - name: Run dependency audit
+        run: uv audit || true
+
 
       - name: Run tests with coverage
         run: uv run pytest verify_bot.py --cov --cov-report=term-missing

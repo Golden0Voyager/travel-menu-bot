@@ -8,7 +8,6 @@ from fastapi import APIRouter, BackgroundTasks, Depends, File, HTTPException, Re
 from auth.jwt_auth import create_access_token, create_refresh_token, get_current_user_id, verify_token
 from config import settings
 from database import (
-    check_and_reserve_usage_by_id,
     check_and_reserve_usage_by_id_async,
     clear_user_fcm_token,
     create_favorite,
@@ -22,7 +21,6 @@ from database import (
     get_menu_session_by_id,
     get_menu_sessions_by_user,
     get_orders_by_user,
-    get_user_fcm_token,
     get_user_profile_by_id,
     get_user_profile_by_id_async,
     is_refresh_token_revoked,
@@ -77,16 +75,16 @@ async def auth_login(body: LoginRequest) -> TokenResponse:
     try:
         return await login_with_oauth(body.provider, body.id_token)
     except ValueError as exc:
-        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc))
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc)) from exc
     except RuntimeError as exc:
         logger.warning("oauth login runtime error: %s", exc)
-        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="登录失败，请重试")
+        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="登录失败，请重试") from exc
     except ConnectionError as exc:
         logger.warning("oauth login connection error: %s", exc)
-        raise HTTPException(status_code=status.HTTP_503_SERVICE_UNAVAILABLE, detail="网络连接异常，请稍后重试")
+        raise HTTPException(status_code=status.HTTP_503_SERVICE_UNAVAILABLE, detail="网络连接异常，请稍后重试") from exc
     except TimeoutError as exc:
         logger.warning("oauth login timeout: %s", exc)
-        raise HTTPException(status_code=status.HTTP_504_GATEWAY_TIMEOUT, detail="请求超时，请稍后重试")
+        raise HTTPException(status_code=status.HTTP_504_GATEWAY_TIMEOUT, detail="请求超时，请稍后重试") from exc
 
 
 @router.post("/auth/refresh", response_model=TokenResponse)
@@ -105,10 +103,10 @@ async def auth_refresh(body: dict) -> TokenResponse:
         raise
     except jwt.InvalidTokenError as exc:
         logger.debug("refresh token invalid: %s", exc)
-        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="无效的 refresh token")
+        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="无效的 refresh token") from exc
     except (KeyError, ValueError) as exc:
         logger.debug("refresh token payload invalid: %s", exc)
-        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="无效的 refresh token")
+        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="无效的 refresh token") from exc
 
     access_token = create_access_token(user_id)
     new_refresh_token = create_refresh_token(user_id)
@@ -149,15 +147,15 @@ async def auth_bind_phone(
         raise HTTPException(
             status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
             detail="短信服务未配置，请联系管理员",
-        )
+        ) from exc
     except ValueError as exc:
-        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc))
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc)) from exc
     except ConnectionError as exc:
         logger.warning("bind-phone connection error: %s", exc)
-        raise HTTPException(status_code=status.HTTP_503_SERVICE_UNAVAILABLE, detail="网络连接异常，请稍后重试")
+        raise HTTPException(status_code=status.HTTP_503_SERVICE_UNAVAILABLE, detail="网络连接异常，请稍后重试") from exc
     except TimeoutError as exc:
         logger.warning("bind-phone timeout: %s", exc)
-        raise HTTPException(status_code=status.HTTP_504_GATEWAY_TIMEOUT, detail="请求超时，请稍后重试")
+        raise HTTPException(status_code=status.HTTP_504_GATEWAY_TIMEOUT, detail="请求超时，请稍后重试") from exc
 
 
 @router.post("/auth/verify-code", response_model=MessageResponse)
@@ -173,13 +171,13 @@ async def auth_verify_code(
         raise HTTPException(
             status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
             detail="短信服务未配置，请联系管理员",
-        )
+        ) from exc
     except ConnectionError as exc:
         logger.warning("verify-code connection error: %s", exc)
-        raise HTTPException(status_code=status.HTTP_503_SERVICE_UNAVAILABLE, detail="网络连接异常，请稍后重试")
+        raise HTTPException(status_code=status.HTTP_503_SERVICE_UNAVAILABLE, detail="网络连接异常，请稍后重试") from exc
     except TimeoutError as exc:
         logger.warning("verify-code timeout: %s", exc)
-        raise HTTPException(status_code=status.HTTP_504_GATEWAY_TIMEOUT, detail="请求超时，请稍后重试")
+        raise HTTPException(status_code=status.HTTP_504_GATEWAY_TIMEOUT, detail="请求超时，请稍后重试") from exc
 
     if not approved:
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="验证码错误或已过期")
@@ -187,13 +185,13 @@ async def auth_verify_code(
     try:
         new_user_id = await bind_phone_to_user(user_id, body.phone_number)
     except ValueError as exc:
-        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc))
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc)) from exc
     except ConnectionError as exc:
         logger.warning("bind-phone merge connection error: %s", exc)
-        raise HTTPException(status_code=status.HTTP_503_SERVICE_UNAVAILABLE, detail="网络连接异常，请稍后重试")
+        raise HTTPException(status_code=status.HTTP_503_SERVICE_UNAVAILABLE, detail="网络连接异常，请稍后重试") from exc
     except TimeoutError as exc:
         logger.warning("bind-phone merge timeout: %s", exc)
-        raise HTTPException(status_code=status.HTTP_504_GATEWAY_TIMEOUT, detail="请求超时，请稍后重试")
+        raise HTTPException(status_code=status.HTTP_504_GATEWAY_TIMEOUT, detail="请求超时，请稍后重试") from exc
 
     # 如果发生合并，当前 JWT 的 user_id 可能已失效，提示客户端重新登录
     if new_user_id != user_id:
@@ -261,7 +259,7 @@ async def _run_menu_analysis(request: Request, task_id: str, image_bytes: bytes,
                 )
             except Exception:
                 logger.exception("push notification failed task=%s user_id=%s", task_id, user_id)
-    except Exception as exc:
+    except Exception:
         logger.exception("menu analysis failed task=%s", task_id)
         update_analysis_task(menu_tasks, task_id, "failed", "分析失败，请稍后重试")
 
@@ -275,16 +273,15 @@ def _validate_image_content(image_bytes: bytes) -> bool:
     """通过文件头魔术字节校验图片格式（防 MIME 伪造）。"""
     if len(image_bytes) < 4:
         return False
-    # JPEG: FF D8 FF
-    if image_bytes[:3] == b"\xff\xd8\xff":
-        return True
-    # PNG: 89 50 4E 47
-    if image_bytes[:4] == b"\x89\x50\x4e\x47":
-        return True
-    # WebP: 52 49 46 46 ... 57 45 42 50
-    if len(image_bytes) >= 12 and image_bytes[:4] == b"\x52\x49\x46\x46" and image_bytes[8:12] == b"\x57\x45\x42\x50":
-        return True
-    return False
+    return (
+        image_bytes[:3] == b"\xff\xd8\xff"
+        or image_bytes[:4] == b"\x89\x50\x4e\x47"
+        or (
+            len(image_bytes) >= 12
+            and image_bytes[:4] == b"\x52\x49\x46\x46"
+            and image_bytes[8:12] == b"\x57\x45\x42\x50"
+        )
+    )
 
 
 @router.post("/menu/analyze", response_model=AnalyzeResponse)
@@ -422,6 +419,9 @@ async def user_profile_update(
         update_user_profile_by_id(user_id, **update_data)
         user = get_user_profile_by_id(user_id)
 
+    if not user:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="用户不存在")
+
     return UserResponse(
         id=user["id"],
         target_language=user.get("target_language", "zh"),
@@ -482,7 +482,7 @@ async def upload_signature(
         raise HTTPException(
             status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
             detail="图片存储服务未配置，请联系管理员",
-        )
+        ) from exc
     return UploadSignatureResponse(**sig)
 
 
@@ -655,8 +655,6 @@ async def order_delete(
     user_id: Annotated[int, Depends(get_current_user_id)],
 ) -> MessageResponse:
     """删除指定消费记录。"""
-    # 校验该记录是否属于当前用户
-    rows = get_orders_by_user(user_id, limit=1)
     # 简单校验：先查再删（更严谨可单条查）
     user_orders = get_orders_by_user(user_id, limit=10000)
     if not any(o["id"] == order_id for o in user_orders):

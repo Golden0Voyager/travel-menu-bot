@@ -1,7 +1,6 @@
 """Cloudinary 签名上传服务。"""
 import time
 
-import cloudinary
 from cloudinary.utils import api_sign_request
 
 from config import settings
@@ -17,7 +16,7 @@ def generate_upload_signature() -> dict:
     _ensure_configured()
 
     timestamp = int(time.time())
-    params_to_sign = {"timestamp": timestamp}
+    params_to_sign: dict[str, int | str] = {"timestamp": timestamp}
     if settings.cloudinary_upload_preset:
         params_to_sign["upload_preset"] = settings.cloudinary_upload_preset
 

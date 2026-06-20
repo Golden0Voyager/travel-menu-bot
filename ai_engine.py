@@ -5,7 +5,7 @@
 import io
 import logging
 import os
-from enum import Enum
+from enum import StrEnum
 
 from google import genai
 from google.genai import errors, types
@@ -17,13 +17,13 @@ from config import settings
 logger = logging.getLogger(__name__)
 
 
-class DishSafety(str, Enum):
+class DishSafety(StrEnum):
     SAFE = "safe"
     CAUTION = "caution"
     UNSAFE = "unsafe"
 
 
-class DishAttribute(str, Enum):
+class DishAttribute(StrEnum):
     VEGAN = "Vegan"
     VEGETARIAN = "Vegetarian"
     HALAL = "Halal"
@@ -33,7 +33,7 @@ class DishAttribute(str, Enum):
     NUT_FREE = "NF"
 
 
-class Allergen(str, Enum):
+class Allergen(StrEnum):
     """国际通用过敏原标签（参照 EU FIC Annex II / FDA Top 9）。
 
     在显示给用户的菜品行里渲染为 'Contains: Peanut, Shellfish' 等准确文字，
@@ -101,7 +101,7 @@ class MenuReport(BaseModel):
 
 # ========== 全程陪餐：菜品照片 / 账单照片 schema ==========
 
-class ImageType(str, Enum):
+class ImageType(StrEnum):
     """Discriminator for VisualReport sub-routing."""
     MENU = "menu"
     DISH = "dish"
@@ -206,7 +206,6 @@ def _build_http_options() -> types.HttpOptions | None:
         os.environ.get("HTTPS_PROXY")
         or os.environ.get("https_proxy")
         or os.environ.get("ALL_PROXY")
-        or os.environ.get("all_proxy")
     )
     if not proxy:
         return None
@@ -225,14 +224,14 @@ _JPEG_QUALITY = 85
 
 def _compress_image(image_bytes: bytes) -> bytes:
     """等比压缩到最长边 <=1024，转 JPEG 降低 token 消耗。"""
-    img = Image.open(io.BytesIO(image_bytes))
+    img: Image.Image = Image.open(io.BytesIO(image_bytes))
     if img.mode not in ("RGB", "L"):
         img = img.convert("RGB")
     w, h = img.size
     longest = max(w, h)
     if longest > _MAX_IMAGE_DIM:
         scale = _MAX_IMAGE_DIM / longest
-        img = img.resize((int(w * scale), int(h * scale)), Image.LANCZOS)
+        img = img.resize((int(w * scale), int(h * scale)), Image.Resampling.LANCZOS)
     buf = io.BytesIO()
     img.save(buf, format="JPEG", quality=_JPEG_QUALITY, optimize=True)
     out = buf.getvalue()
@@ -341,7 +340,7 @@ async def analyze_menu_with_allergens(
             contents=[
                 "请分析这份菜单图片。",
                 types.Part.from_bytes(data=compressed, mime_type="image/jpeg"),
-            ],
+            ],  # type: ignore[arg-type]
             config=types.GenerateContentConfig(
                 system_instruction=_build_system_prompt(
                     allergens, target_lang, home_currency, exchange_rate, grounding_context,
@@ -518,7 +517,7 @@ async def analyze_visual(
             contents=[
                 "请分析这张图片。",
                 types.Part.from_bytes(data=compressed, mime_type="image/jpeg"),
-            ],
+            ],  # type: ignore[arg-type]
             config=types.GenerateContentConfig(
                 system_instruction=_build_visual_prompt(
                     allergens, target_lang, home_currency, exchange_rate, grounding_context,
@@ -562,11 +561,12 @@ async def analyze_visual(
 def _main_cli() -> None:
     import asyncio
     import sys
+
     from logging_conf import setup_logging
 
     setup_logging(settings.log_level)
     if len(sys.argv) < 2:
-        print(f"用法: python ai_engine.py <image_path> [allergens]")
+        print("用法: python ai_engine.py <image_path> [allergens]")
         print(f"model = {settings.gemini_model}")
         sys.exit(0)
 

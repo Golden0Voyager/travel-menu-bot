@@ -4,7 +4,7 @@ Twilio WhatsApp 业务逻辑已迁移至 routers/webhook.py 与 services/whatsap
 """
 import asyncio
 import logging
-from contextlib import asynccontextmanager
+from contextlib import asynccontextmanager, suppress
 
 import aiohttp
 from fastapi import FastAPI
@@ -36,7 +36,6 @@ _CLEANUP_INTERVAL_SECONDS = 60  # 每分钟清理一次
 
 async def _periodic_cleanup(app: FastAPI) -> None:
     """定期清理过期的 menu_context 和 menu_tasks，防止内存泄漏。"""
-    import datetime
     import time
 
     while True:
@@ -111,10 +110,8 @@ async def lifespan(app: FastAPI):
     finally:
         if hasattr(app.state, "_cleanup_task"):
             app.state._cleanup_task.cancel()
-            try:
+            with suppress(asyncio.CancelledError):
                 await app.state._cleanup_task
-            except asyncio.CancelledError:
-                pass
         await app.state.http.close()
         logger.info("app shutdown")
 
