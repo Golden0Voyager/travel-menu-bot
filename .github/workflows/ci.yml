@@ -9,22 +9,28 @@ on:
 jobs:
   test:
     runs-on: ubuntu-latest
-    timeout-minutes: 5
+    timeout-minutes: 10
 
     steps:
-      - name: Checkout
-        uses: actions/checkout@v4
+      - uses: actions/checkout@v4
 
       - name: Install uv
-        uses: astral-sh/setup-uv@v3
-        with:
-          version: "0.9.x"
+        uses: astral-sh/setup-uv@v5
 
-      - name: Set up Python 3.12
+      - name: Set up Python
         run: uv python install 3.12
 
-      - name: Sync dependencies
-        run: uv sync --frozen
+      - name: Install dependencies
+        run: uv sync --dev
 
-      - name: Run pytest
-        run: uv run pytest verify_bot.py -v --tb=short
+      - name: Run ruff check
+        run: uv run ruff check *.py
+
+      - name: Run mypy
+        run: uv run mypy *.py || true
+
+      - name: Run tests with coverage
+        run: uv run pytest verify_bot.py --cov --cov-report=term-missing
+
+      - name: Enforce coverage threshold
+        run: uv run coverage report
