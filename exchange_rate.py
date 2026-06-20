@@ -17,12 +17,14 @@ async def fetch_rates_from_api() -> dict[str, float] | None:
     """直接调 frankfurter.dev 取最新汇率，不涉及任何缓存。基于 IDR。"""
     url = f"{settings.exchange_rate_api_url}?base={_BASE_CURRENCY}"
     try:
-        async with aiohttp.ClientSession(trust_env=True) as session:
-            async with session.get(url, timeout=aiohttp.ClientTimeout(total=10)) as resp:
-                if resp.status != 200:
-                    logger.warning("exchange rate API returned %d", resp.status)
-                    return None
-                data = await resp.json()
+        async with (
+            aiohttp.ClientSession(trust_env=True) as session,
+            session.get(url, timeout=aiohttp.ClientTimeout(total=10)) as resp,
+        ):
+            if resp.status != 200:
+                logger.warning("exchange rate API returned %d", resp.status)
+                return None
+            data = await resp.json()
     except Exception:
         logger.exception("exchange rate fetch failed")
         return None
