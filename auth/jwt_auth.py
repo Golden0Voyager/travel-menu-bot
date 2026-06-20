@@ -1,7 +1,7 @@
 """JWT 签发与校验（移动端认证）。"""
 import logging
 import uuid
-from datetime import datetime, timedelta, timezone
+from datetime import UTC, datetime, timedelta
 from typing import Any
 
 import jwt
@@ -16,7 +16,7 @@ oauth2_scheme = OAuth2PasswordBearer(tokenUrl="/api/v1/auth/login", auto_error=F
 
 
 def _now() -> datetime:
-    return datetime.now(timezone.utc)
+    return datetime.now(UTC)
 
 
 def create_access_token(user_id: int) -> str:
@@ -70,11 +70,11 @@ def verify_token(token: str, token_type: str | None = None) -> dict[str, Any]:
             issuer=settings.jwt_issuer,
             options={"require": ["sub", "exp", "iat", "aud", "iss"]},
         )
-    except jwt.ExpiredSignatureError:
-        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="token 已过期")
+    except jwt.ExpiredSignatureError as exc:
+        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="token 已过期") from exc
     except jwt.InvalidTokenError as exc:
         logger.debug("jwt invalid: %s", exc)
-        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="无效的 token")
+        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="无效的 token") from exc
 
     if token_type and payload.get("type") != token_type:
         raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="token 类型不匹配")
@@ -91,4 +91,4 @@ async def get_current_user_id(token: str = Depends(oauth2_scheme)) -> int:
         return int(payload["sub"])
     except (ValueError, TypeError) as exc:
         logger.warning("jwt sub invalid: %s", exc)
-        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="无效的 token")
+        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="无效的 token") from exc
