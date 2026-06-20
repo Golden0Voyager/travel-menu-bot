@@ -4,13 +4,12 @@
 所有端点默认需要 superadmin 角色。
 """
 import logging
-from typing import Annotated, Any
+from typing import Annotated, Any, cast
 
 from fastapi import APIRouter, Depends, HTTPException, Query, status
 
 from auth.admin_auth import (
     create_admin_token,
-    get_current_admin,
     require_role,
     verify_password,
 )
@@ -21,9 +20,6 @@ from database import (
     get_admin_by_id,
     get_menu_dishes_by_session,
     get_menu_session_by_id,
-    get_menu_sessions_by_user,
-    get_orders_by_user,
-    get_user_fcm_token,
     get_user_profile_by_id,
     list_users_with_fcm_token,
     update_admin_last_login,
@@ -182,7 +178,7 @@ async def admin_dashboard_stats(_admin: SuperAdminRequired) -> DashboardStatsRes
                     allergen_counts[a] = allergen_counts.get(a, 0) + 1
         top_allergens = sorted(
             [{"allergen": k, "count": v} for k, v in allergen_counts.items()],
-            key=lambda x: x["count"],
+            key=lambda x: cast(int, x["count"]),
             reverse=True,
         )[:5]
 
@@ -613,7 +609,7 @@ async def admin_tenant_admin_create(
 
     from auth.admin_auth import hash_password
 
-    admin_id = create_admin_account(
+    _ = create_admin_account(
         email=body.email,
         password_hash=hash_password(body.password),
         name=body.name,
