@@ -16,7 +16,6 @@ import menu_service
 from auth.twilio_auth import verify_twilio_signature
 from config import settings
 from database import (
-    check_and_reserve_usage,
     check_and_reserve_usage_async,
     create_favorite,
     create_order,
@@ -107,20 +106,20 @@ async def _safe_background_run(notify_twilio: TwilioClient, notify_user: str, co
 async def whatsapp_webhook(
     request: Request,
     background_tasks: BackgroundTasks,
-    From: str = Form(...),
-    Body: str | None = Form(None),
-    NumMedia: int = Form(0),
-    MediaUrl0: str | None = Form(None),
+    from_: str = Form(..., alias="From"),
+    body_text: str | None = Form(None, alias="Body"),
+    num_media: int = Form(0, alias="NumMedia"),
+    media_url0: str | None = Form(None, alias="MediaUrl0"),
     _: None = Depends(verify_twilio_signature),
 ) -> Response:
-    whatsapp_id = From
+    whatsapp_id = from_
     profile = await get_user_profile_async(whatsapp_id)
     is_new_user = profile is None
     user_allergens = (profile or {}).get("allergen_list") or "None specified"
     if is_new_user:
         # 首次交互：脚本嗅探 + 国家码启发式
         lang = detect_initial_language(
-            whatsapp_id, Body, set(settings.supported_languages)
+            whatsapp_id, body_text, set(settings.supported_languages)
         )
         if lang != "en":
             await update_user_profile_async(whatsapp_id, ui_language=lang)
@@ -131,9 +130,9 @@ async def whatsapp_webhook(
     app = request.app
 
     # --- 情况 1：图片 ---
-    if NumMedia > 0 and MediaUrl0:
-        if not _is_twilio_media_url(MediaUrl0):
-            logger.warning("invalid media_url rejected user=%s url=%s", whatsapp_id, MediaUrl0)
+    if num_media > 0 and media_url0:
+        if not _is_twilio_media_url(media_url0):
+            logger.warning("invalid media_url rejected user=%s url=%s", whatsapp_id, media_url0)
             return _twiml(t("photo_error", lang))
 
         ok, remaining = await check_and_reserve_usage_async(whatsapp_id, settings.daily_limit)
@@ -168,7 +167,7 @@ async def whatsapp_webhook(
             http=app.state.http,
             twilio=app.state.twilio,
             whatsapp_id=whatsapp_id,
-            media_url=MediaUrl0,
+            media_url=media_url0,
             allergens=user_allergens,
             target_lang=lang,
             home_currency=user_currency,
@@ -204,8 +203,8 @@ async def whatsapp_webhook(
         return _twiml(t("analyzing", lang, remaining=remaining))
 
     # --- 情况 2：文本 ---
-    if Body:
-        text_raw = Body.strip()
+    if body_text:
+        text_raw = body_text.strip()
         # text_cmd：归一化首个分隔符（全角冒号 / 等号 / 多余空格）+ 所有逗号（全角 / 顿号）。
         # 用于命令前缀匹配 + payload 截取；保留大小写以便 Allergy: Peanut 仍能正确提取。
         text_cmd = _PUNCT_NORMALIZE.sub(":", text_raw, count=1)
