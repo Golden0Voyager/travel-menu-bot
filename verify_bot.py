@@ -75,6 +75,14 @@ def signed_client(tmp_path, monkeypatch):
         yield c
 
 
+@pytest.fixture
+def db(tmp_path, monkeypatch):
+    """为直接调用 database 模块的测试提供独立 SQLite 并初始化 schema。"""
+    db_file = tmp_path / "test.db"
+    monkeypatch.setattr(settings, "db_path", str(db_file))
+    init_db()
+
+
 def _decoded(resp) -> str:
     return html.unescape(resp.text)
 
@@ -5706,7 +5714,7 @@ def test_exchange_rate_refresh_api_returns_none(monkeypatch):
 # ========== database.py 补充测试 ==========
 
 
-def test_database_delete_user_profile_by_id():
+def test_database_delete_user_profile_by_id(db):
     """按 ID 删除用户档案。"""
     import database as db
 
@@ -5716,7 +5724,7 @@ def test_database_delete_user_profile_by_id():
     assert db.get_user_profile_by_id(uid) is None
 
 
-def test_database_merge_users_basic():
+def test_database_merge_users_basic(db):
     """合并两个用户记录。"""
     import database as db
 
@@ -5731,7 +5739,7 @@ def test_database_merge_users_basic():
     assert merged is not None
 
 
-def test_database_merge_users_one_not_exist():
+def test_database_merge_users_one_not_exist(db):
     """合并时其中一个用户不存在应抛出异常。"""
     import database as db
 
@@ -5740,7 +5748,7 @@ def test_database_merge_users_one_not_exist():
         db.merge_users(uid, 99999)
 
 
-def test_database_merge_users_keep_higher_count():
+def test_database_merge_users_keep_higher_count(db):
     """合并时保留较大的 daily_usage_count。"""
     import database as db
 
@@ -5754,7 +5762,7 @@ def test_database_merge_users_keep_higher_count():
     assert merged["daily_usage_count"] == 5
 
 
-def test_database_update_tenant_empty_fields():
+def test_database_update_tenant_empty_fields(db):
     """update_tenant 无有效字段时应直接返回。"""
     import database as db
 
@@ -5765,7 +5773,7 @@ def test_database_update_tenant_empty_fields():
     assert tenant["name"] == "Empty Update"
 
 
-def test_database_update_tenant_menu_item_empty_fields():
+def test_database_update_tenant_menu_item_empty_fields(db):
     """update_tenant_menu_item 无有效字段时应直接返回。"""
     import database as db
 
@@ -5776,7 +5784,7 @@ def test_database_update_tenant_menu_item_empty_fields():
     assert item["original_name"] == "Test"
 
 
-def test_database_list_tenant_menu_items_with_status():
+def test_database_list_tenant_menu_items_with_status(db):
     """按 status 筛选商家菜品列表。"""
     import database as db
 
@@ -5790,7 +5798,7 @@ def test_database_list_tenant_menu_items_with_status():
     assert active[0]["original_name"] == "Active Dish"
 
 
-def test_database_cleanup_expired_revoked_tokens():
+def test_database_cleanup_expired_revoked_tokens(db):
     """清理过期的撤销 token 记录。"""
     import database as db
 
@@ -5801,7 +5809,7 @@ def test_database_cleanup_expired_revoked_tokens():
     assert deleted >= 0
 
 
-def test_database_seed_default_admin_weak_password(monkeypatch, caplog):
+def test_database_seed_default_admin_weak_password(db, monkeypatch, caplog):
     """弱密码时应该记录警告。覆盖 942 行。"""
     import database as db
     from config import settings
