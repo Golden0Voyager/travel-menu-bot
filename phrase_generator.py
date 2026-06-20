@@ -67,7 +67,7 @@ async def generate_ordering_phrases(
     try:
         response = await _client.aio.models.generate_content(
             model=settings.gemini_model,
-            contents=[_build_phrase_prompt(dish_names, allergens, destination_lang, user_lang)],
+            contents=[_build_phrase_prompt(dish_names, allergens, destination_lang, user_lang)],  # type: ignore[arg-type]
             config=types.GenerateContentConfig(temperature=0.4),
         )
     except errors.APIError as e:
