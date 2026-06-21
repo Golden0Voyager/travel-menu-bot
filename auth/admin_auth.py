@@ -2,6 +2,7 @@
 
 与移动端 JWT（auth/jwt_auth.py）解耦，使用独立的 audience 和 token type。
 """
+
 import logging
 from datetime import UTC, datetime, timedelta
 from typing import Annotated, Any
@@ -104,6 +105,7 @@ async def get_current_admin(token: str = Depends(oauth2_admin_scheme)) -> dict[s
 
 def require_role(*allowed_roles: str):
     """工厂函数：生成只允许指定角色的依赖。"""
+
     async def _check_role(admin: Annotated[dict[str, Any], Depends(get_current_admin)]) -> dict[str, Any]:
         role = admin.get("role", "")
         if role not in allowed_roles:
@@ -112,4 +114,5 @@ def require_role(*allowed_roles: str):
                 detail="权限不足",
             )
         return admin
+
     return _check_role

@@ -1,4 +1,5 @@
 """集中式配置管理：启动时即校验必填环境变量。"""
+
 from pydantic import Field, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
@@ -24,10 +25,36 @@ class Settings(BaseSettings):
     # 多语言 & 汇率
     supported_languages: list[str] = Field(
         default=[
-            "en", "zh", "zh-tw", "ja", "ko",
-            "es", "de", "fr", "ru", "it", "pt", "nl", "pl", "sv", "da", "no", "fi", "cs", "hu",
-            "el", "tr", "uk", "ar", "he",
-            "hi", "vi", "th", "id", "ms", "tl",
+            "en",
+            "zh",
+            "zh-tw",
+            "ja",
+            "ko",
+            "es",
+            "de",
+            "fr",
+            "ru",
+            "it",
+            "pt",
+            "nl",
+            "pl",
+            "sv",
+            "da",
+            "no",
+            "fi",
+            "cs",
+            "hu",
+            "el",
+            "tr",
+            "uk",
+            "ar",
+            "he",
+            "hi",
+            "vi",
+            "th",
+            "id",
+            "ms",
+            "tl",
         ],
         description="支持的 UI 语言代码列表",
     )
@@ -66,7 +93,9 @@ class Settings(BaseSettings):
     admin_default_password: str | None = Field(None, description="种子超级管理员密码（仅首次初始化用）")
 
     # CORS 白名单（生产环境必须配置）
-    cors_origins: str | None = Field(None, description="CORS 白名单，逗号分隔，如 https://app.example.com,https://admin.example.com")
+    cors_origins: str | None = Field(
+        None, description="CORS 白名单，逗号分隔，如 https://app.example.com,https://admin.example.com"
+    )
 
     # Firebase Cloud Messaging（推送通知，Phase 6）
     firebase_project_id: str | None = Field(None, description="Firebase Project ID")

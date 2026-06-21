@@ -1,4 +1,5 @@
 """移动端 REST API 路由。"""
+
 import logging
 from typing import Annotated
 
@@ -238,11 +239,13 @@ async def _run_menu_analysis(request: Request, task_id: str, image_bytes: bytes,
             update_analysis_task(menu_tasks, task_id, "completed", result)
         else:
             from renderer import render_visual_report
+
             report_text = render_visual_report(result, target_lang)
             session_id = None
             # Phase 3：持久化分析结果
             try:
                 from services.shared_core import persist_analysis_result
+
                 session_id = persist_analysis_result(user_id, result, report_text)
             except Exception:
                 logger.exception("persist analysis result failed task=%s user_id=%s", task_id, user_id)
@@ -251,6 +254,7 @@ async def _run_menu_analysis(request: Request, task_id: str, image_bytes: bytes,
             # Phase 6：推送通知（分析完成时提醒用户）
             try:
                 from services.push_service import send_push_to_user_async
+
                 await send_push_to_user_async(
                     user_id,
                     title="菜单分析完成",
@@ -404,6 +408,7 @@ async def menu_session_detail(
 
 # ========== P1: User Profile CRUD ==========
 
+
 @router.put("/user/profile", response_model=UserResponse)
 async def user_profile_update(
     body: UserProfileUpdateRequest,
@@ -488,6 +493,7 @@ async def upload_signature(
 
 # ========== P2: Dish Interactions ==========
 
+
 @router.post("/dishes/{session_id}/{seq}/order", response_model=OrderPhraseResponse)
 async def dish_order_phrase(
     session_id: int,
@@ -538,6 +544,7 @@ async def dish_lore(
 
 
 # ========== P2: Favorites ==========
+
 
 @router.post("/dishes/{session_id}/{seq}/favorite", response_model=FavoriteResponse)
 async def favorite_create(
@@ -597,6 +604,7 @@ async def favorites_list(
 
 
 # ========== P2: Orders ==========
+
 
 @router.post("/orders", response_model=OrderResponse)
 async def order_create(

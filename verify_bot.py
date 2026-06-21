@@ -4,6 +4,7 @@
     .venv/bin/pytest verify_bot.py -v
     或 .venv/bin/python verify_bot.py
 """
+
 import asyncio
 import contextlib
 import datetime
@@ -89,6 +90,7 @@ def _decoded(resp) -> str:
 
 # ========== 文本路径 ==========
 
+
 def test_onboarding_allergy_setup(client):
     c, _ = client
     user = "whatsapp:+8613800000000"
@@ -101,11 +103,14 @@ def test_onboarding_allergy_setup(client):
 
 def test_allergy_input_too_long(client):
     c, _ = client
-    r = c.post("/webhook", data={
-        "From": "whatsapp:+8613800000001",
-        "Body": "allergy: " + "x" * 500,
-        "NumMedia": "0",
-    })
+    r = c.post(
+        "/webhook",
+        data={
+            "From": "whatsapp:+8613800000001",
+            "Body": "allergy: " + "x" * 500,
+            "NumMedia": "0",
+        },
+    )
     assert r.status_code == 200
     text = _decoded(r)
     assert "200" in text  # max_len reference
@@ -113,22 +118,28 @@ def test_allergy_input_too_long(client):
 
 def test_allergy_empty_payload(client):
     c, _ = client
-    r = c.post("/webhook", data={
-        "From": "whatsapp:+8613800000002",
-        "Body": "allergy:   ",
-        "NumMedia": "0",
-    })
+    r = c.post(
+        "/webhook",
+        data={
+            "From": "whatsapp:+8613800000002",
+            "Body": "allergy:   ",
+            "NumMedia": "0",
+        },
+    )
     text = _decoded(r)
     assert "allergy:" in text.lower() or "allergen" in text.lower()
 
 
 def test_onboarding_new_user(client):
     c, _ = client
-    r = c.post("/webhook", data={
-        "From": "whatsapp:+8613800000003",
-        "Body": "hi",
-        "NumMedia": "0",
-    })
+    r = c.post(
+        "/webhook",
+        data={
+            "From": "whatsapp:+8613800000003",
+            "Body": "hi",
+            "NumMedia": "0",
+        },
+    )
     text = _decoded(r)
     assert "Welcome" in text or "欢迎" in text
 
@@ -140,6 +151,7 @@ def test_empty_body_returns_204(client):
 
 
 # ========== 命令标点容错（全角冒号 / 等号 / 多余空格）==========
+
 
 def test_allergy_command_fullwidth_colon(client):
     """中文 IME 默认是全角冒号 `：`，必须能识别。"""
@@ -238,10 +250,21 @@ def test_order_command_fullwidth_comma(client):
 
     from main import _save_menu_context
     from main import app as fastapi_app
-    _save_menu_context(fastapi_app, user, [
-        {"seq": i, "original_number": str(i), "original_name": f"D{i}",
-         "translated_name": f"菜{i}", "safety": "safe"} for i in (1, 2, 3, 4, 5)
-    ])
+
+    _save_menu_context(
+        fastapi_app,
+        user,
+        [
+            {
+                "seq": i,
+                "original_number": str(i),
+                "original_name": f"D{i}",
+                "translated_name": f"菜{i}",
+                "safety": "safe",
+            }
+            for i in (1, 2, 3, 4, 5)
+        ],
+    )
 
     r = c.post("/webhook", data={"From": user, "Body": "order 1，3", "NumMedia": "0"})
     assert r.status_code == 200
@@ -258,10 +281,21 @@ def test_order_command_chinese_enum_comma(client):
 
     from main import _save_menu_context
     from main import app as fastapi_app
-    _save_menu_context(fastapi_app, user, [
-        {"seq": i, "original_number": str(i), "original_name": f"D{i}",
-         "translated_name": f"菜{i}", "safety": "safe"} for i in (1, 2, 3, 4, 5)
-    ])
+
+    _save_menu_context(
+        fastapi_app,
+        user,
+        [
+            {
+                "seq": i,
+                "original_number": str(i),
+                "original_name": f"D{i}",
+                "translated_name": f"菜{i}",
+                "safety": "safe",
+            }
+            for i in (1, 2, 3, 4, 5)
+        ],
+    )
 
     r = c.post("/webhook", data={"From": user, "Body": "order 2、4", "NumMedia": "0"})
     assert r.status_code == 200
@@ -278,10 +312,21 @@ def test_order_command_mixed_commas(client):
 
     from main import _save_menu_context
     from main import app as fastapi_app
-    _save_menu_context(fastapi_app, user, [
-        {"seq": i, "original_number": str(i), "original_name": f"D{i}",
-         "translated_name": f"菜{i}", "safety": "safe"} for i in (1, 2, 3, 4, 5)
-    ])
+
+    _save_menu_context(
+        fastapi_app,
+        user,
+        [
+            {
+                "seq": i,
+                "original_number": str(i),
+                "original_name": f"D{i}",
+                "translated_name": f"菜{i}",
+                "safety": "safe",
+            }
+            for i in (1, 2, 3, 4, 5)
+        ],
+    )
 
     r = c.post("/webhook", data={"From": user, "Body": "order 1,2，3", "NumMedia": "0"})
     assert r.status_code == 200
@@ -302,16 +347,20 @@ def test_allergy_command_fullwidth_comma_in_payload(client):
 
 # ========== 图片路径 ==========
 
+
 def test_image_webhook_enqueues_job(client):
     c, (fake_analyze, _) = client
     user = "whatsapp:+8613800000010"
     update_user_profile(user, allergen_list="peanuts")
 
-    r = c.post("/webhook", data={
-        "From": user,
-        "NumMedia": "1",
-        "MediaUrl0": "https://api.twilio.com/media/xyz.jpg",
-    })
+    r = c.post(
+        "/webhook",
+        data={
+            "From": user,
+            "NumMedia": "1",
+            "MediaUrl0": "https://api.twilio.com/media/xyz.jpg",
+        },
+    )
     assert r.status_code == 200
     fake_analyze.assert_awaited_once()
     kwargs = fake_analyze.await_args.kwargs
@@ -330,11 +379,14 @@ def test_daily_limit_enforced(client):
         ok, _ = check_and_reserve_usage(user, settings.daily_limit)
         assert ok
 
-    r = c.post("/webhook", data={
-        "From": user,
-        "NumMedia": "1",
-        "MediaUrl0": "https://api.twilio.com/media/xyz.jpg",
-    })
+    r = c.post(
+        "/webhook",
+        data={
+            "From": user,
+            "NumMedia": "1",
+            "MediaUrl0": "https://api.twilio.com/media/xyz.jpg",
+        },
+    )
     text = _decoded(r)
     assert r.status_code == 200
     assert "quota" in text.lower() or "额度" in text.lower() or str(settings.daily_limit) in text
@@ -342,6 +394,7 @@ def test_daily_limit_enforced(client):
 
 
 # ========== 签名校验 ==========
+
 
 def test_webhook_signature_rejected(signed_client):
     r = signed_client.post(
@@ -402,6 +455,7 @@ def test_webhook_signature_without_public_base_url(tmp_path, monkeypatch):
 
 # ========== 数据库 ==========
 
+
 def test_daily_limit_atomic(tmp_path, monkeypatch):
     monkeypatch.setattr(settings, "db_path", str(tmp_path / "atom.db"))
     init_db()
@@ -447,6 +501,7 @@ def test_cross_day_reset(tmp_path, monkeypatch):
 
 # ========== 多语言 ==========
 
+
 def test_set_language_zh(client):
     c, _ = client
     user = "whatsapp:+8613800000040"
@@ -476,6 +531,7 @@ def test_set_language_affects_subsequent_responses(client):
 
 
 # ========== 帮助命令 ==========
+
 
 def test_help_command_english(client):
     c, _ = client
@@ -521,8 +577,10 @@ def test_help_hint_in_onboarding(client):
 
 # ========== 首次交互语言自动判定 ==========
 
+
 def test_lang_detect_from_text_cjk():
     from language_detection import lang_from_text
+
     assert lang_from_text("你好") == "zh"
     assert lang_from_text("こんにちは") == "ja"
     assert lang_from_text("안녕하세요") == "ko"
@@ -541,6 +599,7 @@ def test_lang_detect_from_text_cjk():
 
 def test_lang_detect_from_phone():
     from language_detection import lang_from_phone
+
     assert lang_from_phone("whatsapp:+8613812345678") == "zh"
     assert lang_from_phone("whatsapp:+886912345678") == "zh-tw"  # 3 位前缀优先
     assert lang_from_phone("whatsapp:+819012345678") == "ja"
@@ -551,6 +610,7 @@ def test_lang_detect_from_phone():
 
 def test_lang_detect_combiner_text_wins_over_phone():
     from language_detection import detect_initial_language
+
     supported = {"en", "zh", "zh-tw", "ja", "id", "es"}
     # 中国号 + 日文文字 → ja（文字优先）
     assert detect_initial_language("whatsapp:+8613...", "おはよう", supported) == "ja"
@@ -558,6 +618,7 @@ def test_lang_detect_combiner_text_wins_over_phone():
 
 def test_lang_detect_zh_tw_refinement():
     from language_detection import detect_initial_language
+
     supported = {"en", "zh", "zh-tw"}
     # 台湾号 + 简体中文文字 → zh-tw（细粒度规则）
     assert detect_initial_language("whatsapp:+886912345678", "你好", supported) == "zh-tw"
@@ -567,6 +628,7 @@ def test_lang_detect_zh_tw_refinement():
 
 def test_lang_detect_falls_back_to_phone_for_latin():
     from language_detection import detect_initial_language
+
     supported = {"en", "es", "de"}
     # 西班牙号 + 拉丁短文 → es（脚本检测落空，用国家码）
     assert detect_initial_language("whatsapp:+34612345678", "hola", supported) == "es"
@@ -574,6 +636,7 @@ def test_lang_detect_falls_back_to_phone_for_latin():
 
 def test_lang_detect_final_fallback_en():
     from language_detection import detect_initial_language
+
     supported = {"en", "zh"}
     # 美国号 + 英文 → en（脚本和国家码都落空）
     assert detect_initial_language("whatsapp:+15551234567", "hi", supported) == "en"
@@ -581,11 +644,13 @@ def test_lang_detect_final_fallback_en():
 
 def test_lang_from_text_whitespace_only():
     from language_detection import lang_from_text
+
     assert lang_from_text("   ") is None
 
 
 def test_lang_from_text_hebrew():
     from language_detection import lang_from_text
+
     assert lang_from_text("שלום") == "he"
 
 
@@ -614,8 +679,10 @@ def test_webhook_first_visit_detects_lang_from_phone(client):
 
 # ========== Location-aware：手机号国家映射 + location 命令 ==========
 
+
 def test_country_from_phone_known():
     from language_detection import country_from_phone
+
     assert country_from_phone("whatsapp:+8613812345678") == "China"
     assert country_from_phone("whatsapp:+6281234567890") == "Indonesia"
     assert country_from_phone("whatsapp:+819012345678") == "Japan"
@@ -624,6 +691,7 @@ def test_country_from_phone_known():
 def test_country_from_phone_3digit_priority():
     """3 位前缀（如 971/886）必须优先于 2 位前缀匹配。"""
     from language_detection import country_from_phone
+
     assert country_from_phone("whatsapp:+971501234567") == "United Arab Emirates"
     assert country_from_phone("whatsapp:+966512345678") == "Saudi Arabia"
     assert country_from_phone("whatsapp:+886912345678") == "Taiwan"
@@ -632,12 +700,14 @@ def test_country_from_phone_3digit_priority():
 def test_country_from_phone_nanp_north_america():
     """+1 是 NANP，包括 US/Canada/Caribbean —— 用'North America'兜底。"""
     from language_detection import country_from_phone
+
     res = country_from_phone("whatsapp:+15551234567")
     assert res in {"United States", "North America"}
 
 
 def test_country_from_phone_unknown():
     from language_detection import country_from_phone
+
     assert country_from_phone("whatsapp:+99912345") is None
     assert country_from_phone("") is None
     assert country_from_phone("invalid") is None
@@ -677,11 +747,14 @@ def test_location_command_clear(client):
 def test_location_command_too_long(client):
     """destination_country 限长 64 字符，超过给提示。"""
     c, _ = client
-    r = c.post("/webhook", data={
-        "From": "whatsapp:+8613800000303",
-        "Body": "location: " + "x" * 100,
-        "NumMedia": "0",
-    })
+    r = c.post(
+        "/webhook",
+        data={
+            "From": "whatsapp:+8613800000303",
+            "Body": "location: " + "x" * 100,
+            "NumMedia": "0",
+        },
+    )
     assert r.status_code == 200
     text = _decoded(r)
     assert "64" in text
@@ -692,10 +765,14 @@ def test_location_passed_to_analyze(client):
     c, (fake_analyze, _) = client
     user = "whatsapp:+6281234567890"
     update_user_profile(user, allergen_list="peanut", destination_country="Bali")
-    r = c.post("/webhook", data={
-        "From": user, "NumMedia": "1",
-        "MediaUrl0": "https://api.twilio.com/media/x.jpg",
-    })
+    r = c.post(
+        "/webhook",
+        data={
+            "From": user,
+            "NumMedia": "1",
+            "MediaUrl0": "https://api.twilio.com/media/x.jpg",
+        },
+    )
     assert r.status_code == 200
     fake_analyze.assert_awaited_once()
     kwargs = fake_analyze.await_args.kwargs
@@ -708,10 +785,14 @@ def test_phone_country_hint_passed_without_destination(client):
     c, (fake_analyze, _) = client
     user = "whatsapp:+8613812345670"
     update_user_profile(user, allergen_list="peanut")
-    r = c.post("/webhook", data={
-        "From": user, "NumMedia": "1",
-        "MediaUrl0": "https://api.twilio.com/media/x.jpg",
-    })
+    r = c.post(
+        "/webhook",
+        data={
+            "From": user,
+            "NumMedia": "1",
+            "MediaUrl0": "https://api.twilio.com/media/x.jpg",
+        },
+    )
     assert r.status_code == 200
     kwargs = fake_analyze.await_args.kwargs
     assert not kwargs.get("destination_country")
@@ -720,9 +801,12 @@ def test_phone_country_hint_passed_without_destination(client):
 
 def test_visual_prompt_includes_location_hints():
     from ai_engine import _build_visual_prompt
+
     prompt = _build_visual_prompt(
-        allergens="peanut", target_lang="zh",
-        destination_country="Bali", phone_country_hint="Indonesia",
+        allergens="peanut",
+        target_lang="zh",
+        destination_country="Bali",
+        phone_country_hint="Indonesia",
     )
     assert "Bali" in prompt
     assert "Indonesia" in prompt
@@ -734,6 +818,7 @@ def test_visual_prompt_includes_location_hints():
 def test_visual_prompt_omits_location_section_when_no_hints():
     """没有任何 location 信号时，提示词不应包含 location 区块标识。"""
     from ai_engine import _build_visual_prompt
+
     prompt = _build_visual_prompt(allergens="peanut", target_lang="zh")
     assert "Location hints" not in prompt
 
@@ -741,14 +826,17 @@ def test_visual_prompt_omits_location_section_when_no_hints():
 def test_visual_prompt_only_phone_hint_no_destination():
     """只有 phone_country_hint 时（用户没显式设置），prompt 仍包含该提示。"""
     from ai_engine import _build_visual_prompt
+
     prompt = _build_visual_prompt(
-        allergens="peanut", target_lang="zh",
+        allergens="peanut",
+        target_lang="zh",
         phone_country_hint="China",
     )
     assert "China" in prompt
 
 
 # ========== 口味偏好（dislike / like 软约束）==========
+
 
 def test_dislike_command_sets(client):
     c, _ = client
@@ -800,11 +888,14 @@ def test_like_command_clear(client):
 def test_preferences_too_long(client):
     """偏好长度上限：与 allergy 一致 200 字符。"""
     c, _ = client
-    r = c.post("/webhook", data={
-        "From": "whatsapp:+8613899900006",
-        "Body": "dislike: " + "x" * 500,
-        "NumMedia": "0",
-    })
+    r = c.post(
+        "/webhook",
+        data={
+            "From": "whatsapp:+8613899900006",
+            "Body": "dislike: " + "x" * 500,
+            "NumMedia": "0",
+        },
+    )
     assert r.status_code == 200
     text = _decoded(r)
     assert "200" in text
@@ -820,10 +911,14 @@ def test_preferences_passed_to_analyze(client):
         disliked_ingredients="香菜, 内脏",
         liked_flavors="辣, 海鲜",
     )
-    r = c.post("/webhook", data={
-        "From": user, "NumMedia": "1",
-        "MediaUrl0": "https://api.twilio.com/media/x.jpg",
-    })
+    r = c.post(
+        "/webhook",
+        data={
+            "From": user,
+            "NumMedia": "1",
+            "MediaUrl0": "https://api.twilio.com/media/x.jpg",
+        },
+    )
     assert r.status_code == 200
     kwargs = fake_analyze.await_args.kwargs
     assert "香菜" in kwargs.get("disliked_ingredients", "")
@@ -833,8 +928,10 @@ def test_preferences_passed_to_analyze(client):
 def test_visual_prompt_includes_preferences():
     """_build_visual_prompt 收到 likes/dislikes 后在 prompt 里明确标注（软约束）。"""
     from ai_engine import _build_visual_prompt
+
     prompt = _build_visual_prompt(
-        allergens="peanut", target_lang="zh",
+        allergens="peanut",
+        target_lang="zh",
         disliked_ingredients="香菜, 内脏",
         liked_flavors="辣, 海鲜",
     )
@@ -848,11 +945,13 @@ def test_visual_prompt_includes_preferences():
 def test_visual_prompt_omits_preference_section_when_none():
     """没有偏好时 prompt 不应有 preferences 区块标识。"""
     from ai_engine import _build_visual_prompt
+
     prompt = _build_visual_prompt(allergens="peanut", target_lang="zh")
     assert "User preferences" not in prompt
 
 
 # ========== 多轮对话（menu_context 内自由问答）==========
+
 
 def test_menu_qa_triggers_when_context_present(client, monkeypatch):
     """有 menu_context + 非命令文本 → 调度 menu_qa BackgroundTask。"""
@@ -863,12 +962,21 @@ def test_menu_qa_triggers_when_context_present(client, monkeypatch):
     # 先模拟一份 menu_context
     from main import _save_menu_context
     from main import app as fastapi_app
-    _save_menu_context(fastapi_app, user, [
-        {"seq": 1, "original_number": "1", "original_name": "Nasi Goreng",
-         "translated_name": "印尼炒饭", "safety": "safe"},
-        {"seq": 2, "original_number": "2", "original_name": "Sate",
-         "translated_name": "沙嗲", "safety": "caution"},
-    ])
+
+    _save_menu_context(
+        fastapi_app,
+        user,
+        [
+            {
+                "seq": 1,
+                "original_number": "1",
+                "original_name": "Nasi Goreng",
+                "translated_name": "印尼炒饭",
+                "safety": "safe",
+            },
+            {"seq": 2, "original_number": "2", "original_name": "Sate", "translated_name": "沙嗲", "safety": "caution"},
+        ],
+    )
 
     qa_calls: list[dict] = []
 
@@ -877,11 +985,14 @@ def test_menu_qa_triggers_when_context_present(client, monkeypatch):
 
     monkeypatch.setattr(menu_svc_mod, "generate_menu_qa_and_reply", fake_qa)
 
-    r = c.post("/webhook", data={
-        "From": user,
-        "Body": "哪道最便宜?",
-        "NumMedia": "0",
-    })
+    r = c.post(
+        "/webhook",
+        data={
+            "From": user,
+            "Body": "哪道最便宜?",
+            "NumMedia": "0",
+        },
+    )
     assert r.status_code == 200
     assert len(qa_calls) == 1
     assert qa_calls[0]["question"] == "哪道最便宜?"
@@ -902,11 +1013,14 @@ def test_menu_qa_skipped_when_no_context(client, monkeypatch):
 
     monkeypatch.setattr(menu_svc_mod, "generate_menu_qa_and_reply", fake_qa)
 
-    r = c.post("/webhook", data={
-        "From": user,
-        "Body": "随便问问",
-        "NumMedia": "0",
-    })
+    r = c.post(
+        "/webhook",
+        data={
+            "From": user,
+            "Body": "随便问问",
+            "NumMedia": "0",
+        },
+    )
     assert r.status_code == 200
     assert qa_calls == []
     # 应走 fallback：含 welcome_back 关键字
@@ -922,10 +1036,14 @@ def test_menu_qa_skipped_for_greetings(client, monkeypatch):
 
     from main import _save_menu_context
     from main import app as fastapi_app
-    _save_menu_context(fastapi_app, user, [
-        {"seq": 1, "original_number": "1", "original_name": "X",
-         "translated_name": "X", "safety": "safe"},
-    ])
+
+    _save_menu_context(
+        fastapi_app,
+        user,
+        [
+            {"seq": 1, "original_number": "1", "original_name": "X", "translated_name": "X", "safety": "safe"},
+        ],
+    )
 
     qa_calls: list = []
 
@@ -935,9 +1053,14 @@ def test_menu_qa_skipped_for_greetings(client, monkeypatch):
     monkeypatch.setattr(menu_svc_mod, "generate_menu_qa_and_reply", fake_qa)
 
     for greeting in ("hi", "Hello", "你好", "嗨"):
-        c.post("/webhook", data={
-            "From": user, "Body": greeting, "NumMedia": "0",
-        })
+        c.post(
+            "/webhook",
+            data={
+                "From": user,
+                "Body": greeting,
+                "NumMedia": "0",
+            },
+        )
     assert qa_calls == [], "greetings must not route to QA"
 
 
@@ -949,21 +1072,31 @@ def test_menu_qa_does_not_consume_quota(client, monkeypatch):
 
     from main import _save_menu_context
     from main import app as fastapi_app
-    _save_menu_context(fastapi_app, user, [
-        {"seq": 1, "original_number": "1", "original_name": "X",
-         "translated_name": "X", "safety": "safe"},
-    ])
+
+    _save_menu_context(
+        fastapi_app,
+        user,
+        [
+            {"seq": 1, "original_number": "1", "original_name": "X", "translated_name": "X", "safety": "safe"},
+        ],
+    )
 
     async def fake_qa(*_args, **_kwargs):
         pass
+
     monkeypatch.setattr(menu_svc_mod, "generate_menu_qa_and_reply", fake_qa)
 
     profile_before = get_user_profile(user)
     count_before = (profile_before or {}).get("daily_usage_count") or 0
 
-    c.post("/webhook", data={
-        "From": user, "Body": "哪道更便宜?", "NumMedia": "0",
-    })
+    c.post(
+        "/webhook",
+        data={
+            "From": user,
+            "Body": "哪道更便宜?",
+            "NumMedia": "0",
+        },
+    )
 
     profile_after = get_user_profile(user)
     count_after = (profile_after or {}).get("daily_usage_count") or 0
@@ -978,20 +1111,30 @@ def test_menu_qa_too_long_question_rejected(client, monkeypatch):
 
     from main import _save_menu_context
     from main import app as fastapi_app
-    _save_menu_context(fastapi_app, user, [
-        {"seq": 1, "original_number": "1", "original_name": "X",
-         "translated_name": "X", "safety": "safe"},
-    ])
+
+    _save_menu_context(
+        fastapi_app,
+        user,
+        [
+            {"seq": 1, "original_number": "1", "original_name": "X", "translated_name": "X", "safety": "safe"},
+        ],
+    )
 
     qa_calls: list = []
 
     async def fake_qa(*_args, **_kwargs):
         qa_calls.append(1)
+
     monkeypatch.setattr(menu_svc_mod, "generate_menu_qa_and_reply", fake_qa)
 
-    r = c.post("/webhook", data={
-        "From": user, "Body": "x" * 300, "NumMedia": "0",
-    })
+    r = c.post(
+        "/webhook",
+        data={
+            "From": user,
+            "Body": "x" * 300,
+            "NumMedia": "0",
+        },
+    )
     assert r.status_code == 200
     assert qa_calls == [], "long question should not trigger QA"
 
@@ -1037,9 +1180,12 @@ async def test_answer_menu_question_friendly_fallback_on_error(monkeypatch):
     monkeypatch.setattr(menu_qa._client.aio.models, "generate_content", fake_generate)
 
     result = await menu_qa.answer_menu_question(
-        question="哪道辣?", dishes=[{"seq": 1, "original_name": "X",
-        "translated_name": "X", "safety": "safe"}],
-        user_lang="zh", allergens="", likes=None, dislikes=None,
+        question="哪道辣?",
+        dishes=[{"seq": 1, "original_name": "X", "translated_name": "X", "safety": "safe"}],
+        user_lang="zh",
+        allergens="",
+        likes=None,
+        dislikes=None,
         destination_country=None,
     )
     assert isinstance(result, str)
@@ -1047,6 +1193,7 @@ async def test_answer_menu_question_friendly_fallback_on_error(monkeypatch):
 
 
 # ========== 货币设置 ==========
+
 
 def test_set_currency(client):
     c, _ = client
@@ -1072,11 +1219,14 @@ def test_image_enqueue_with_custom_lang_currency(client):
     user = "whatsapp:+8613800000060"
     update_user_profile(user, allergen_list="shrimp", ui_language="ja", home_currency="JPY")
 
-    r = c.post("/webhook", data={
-        "From": user,
-        "NumMedia": "1",
-        "MediaUrl0": "https://api.twilio.com/media/abc.jpg",
-    })
+    r = c.post(
+        "/webhook",
+        data={
+            "From": user,
+            "NumMedia": "1",
+            "MediaUrl0": "https://api.twilio.com/media/abc.jpg",
+        },
+    )
     assert r.status_code == 200
     fake_analyze.assert_awaited_once()
     kwargs = fake_analyze.await_args.kwargs
@@ -1086,8 +1236,10 @@ def test_image_enqueue_with_custom_lang_currency(client):
 
 # ========== i18n ==========
 
+
 def test_i18n_template_fallback():
     from i18n import t
+
     # 不支持的语言 fallback 到英文
     result = t("welcome_new", "xx")
     assert "Welcome" in result
@@ -1095,15 +1247,18 @@ def test_i18n_template_fallback():
 
 def test_i18n_format_vars():
     from i18n import t
+
     result = t("allergy_too_long", "en", max_len=200)
     assert "200" in result
 
 
 # ========== 知识库（Phase 2） ==========
 
+
 def test_kb_load(tmp_path, monkeypatch):
     """菜谱 JSON 可以导入 SQLite。"""
     from knowledge_base import load_all_dishes, load_knowledge_base
+
     monkeypatch.setattr(settings, "db_path", str(tmp_path / "kb.db"))
     init_db()
     count = load_knowledge_base()
@@ -1115,6 +1270,7 @@ def test_kb_load(tmp_path, monkeypatch):
 def test_kb_match_nasi_goreng(tmp_path, monkeypatch):
     """Nasi Goreng 查询应命中对应菜条目。"""
     from knowledge_base import find_matching_dishes, load_knowledge_base
+
     monkeypatch.setattr(settings, "db_path", str(tmp_path / "kb.db"))
     init_db()
     load_knowledge_base()
@@ -1126,6 +1282,7 @@ def test_kb_match_nasi_goreng(tmp_path, monkeypatch):
 def test_kb_rendang_peanut_warning(tmp_path, monkeypatch):
     """Rendang 的 conditional allergens 应含 peanut，供 Gemini 做判断。"""
     from knowledge_base import find_matching_dishes, load_knowledge_base
+
     monkeypatch.setattr(settings, "db_path", str(tmp_path / "kb.db"))
     init_db()
     load_knowledge_base()
@@ -1139,6 +1296,7 @@ def test_kb_rendang_peanut_warning(tmp_path, monkeypatch):
 def test_kb_grounding_context(tmp_path, monkeypatch):
     """build_grounding_context 产出的文本可作为 prompt 注入。"""
     from knowledge_base import build_grounding_context, load_all_dishes, load_knowledge_base
+
     monkeypatch.setattr(settings, "db_path", str(tmp_path / "kb.db"))
     init_db()
     load_knowledge_base()
@@ -1151,6 +1309,7 @@ def test_kb_grounding_context(tmp_path, monkeypatch):
 def test_kb_pad_thai_not_halal(tmp_path, monkeypatch):
     """Pad Thai 应标记为非 halal。"""
     from knowledge_base import find_matching_dishes, load_knowledge_base
+
     monkeypatch.setattr(settings, "db_path", str(tmp_path / "kb.db"))
     init_db()
     load_knowledge_base()
@@ -1161,6 +1320,7 @@ def test_kb_pad_thai_not_halal(tmp_path, monkeypatch):
 
 
 # ========== Phase 3: 点餐话术 + 数据管理 ==========
+
 
 def test_delete_all_clears_profile(client):
     c, _ = client
@@ -1177,11 +1337,14 @@ def test_delete_all_clears_profile(client):
 
 def test_delete_invalid_arg(client):
     c, _ = client
-    r = c.post("/webhook", data={
-        "From": "whatsapp:+8613800000071",
-        "Body": "delete: something",
-        "NumMedia": "0",
-    })
+    r = c.post(
+        "/webhook",
+        data={
+            "From": "whatsapp:+8613800000071",
+            "Body": "delete: something",
+            "NumMedia": "0",
+        },
+    )
     text = _decoded(r)
     assert r.status_code == 200
     assert "delete: all" in text
@@ -1191,6 +1354,7 @@ def test_delete_all_cascades(client):
     """delete: all 应级联删除菜单历史、收藏和消费记录。"""
     c, _ = client
     import database as db
+
     user = "whatsapp:+8613800000072"
     db.update_user_profile(user, allergen_list="peanut", target_language="zh")
     profile = db.get_user_profile(user)
@@ -1215,6 +1379,7 @@ def test_delete_all_cascades(client):
 def test_whatsapp_save_favorite(client):
     c, _ = client
     import database as db
+
     user = "whatsapp:+8613800000073"
     db.update_user_profile(user, target_language="zh")
     uid = db.get_user_profile(user)["id"]
@@ -1233,6 +1398,7 @@ def test_whatsapp_save_favorite(client):
 def test_whatsapp_save_invalid(client):
     c, _ = client
     import database as db
+
     user = "whatsapp:+8613800000074"
     db.update_user_profile(user, target_language="zh")
     uid = db.get_user_profile(user)["id"]
@@ -1248,6 +1414,7 @@ def test_whatsapp_save_invalid(client):
 def test_whatsapp_favorites_list(client):
     c, _ = client
     import database as db
+
     user = "whatsapp:+8613800000075"
     db.update_user_profile(user, target_language="zh")
     uid = db.get_user_profile(user)["id"]
@@ -1274,6 +1441,7 @@ def test_whatsapp_favorites_empty(client):
 def test_whatsapp_record_order(client):
     c, _ = client
     import database as db
+
     user = "whatsapp:+8613800000077"
     db.update_user_profile(user, target_language="zh")
     uid = db.get_user_profile(user)["id"]
@@ -1290,6 +1458,7 @@ def test_whatsapp_record_order(client):
 def test_whatsapp_records_list(client):
     c, _ = client
     import database as db
+
     user = "whatsapp:+8613800000078"
     db.update_user_profile(user, target_language="zh")
     uid = db.get_user_profile(user)["id"]
@@ -1312,11 +1481,14 @@ def test_whatsapp_records_empty(client):
 
 def test_order_without_recent_menu(client):
     c, _ = client
-    r = c.post("/webhook", data={
-        "From": "whatsapp:+8613800000072",
-        "Body": "order 1",
-        "NumMedia": "0",
-    })
+    r = c.post(
+        "/webhook",
+        data={
+            "From": "whatsapp:+8613800000072",
+            "Body": "order 1",
+            "NumMedia": "0",
+        },
+    )
     text = _decoded(r)
     assert r.status_code == 200
     assert "30" in text or "min" in text.lower() or "分钟" in text
@@ -1329,14 +1501,32 @@ def test_order_with_menu_context_enqueues_phrase(client):
     update_user_profile(user, allergen_list="peanut", ui_language="en")
 
     # menu_context 升级为 list[dict]，order N 引用列表序号，后端从 dict 拿 original_name
-    c.app.state.menu_context[user] = (time.time(), [
-        {"seq": 1, "original_number": "5", "original_name": "Nasi Goreng",
-         "translated_name": "Fried Rice", "safety": "safe"},
-        {"seq": 2, "original_number": None, "original_name": "Rendang",
-         "translated_name": "Beef Rendang", "safety": "caution"},
-        {"seq": 3, "original_number": "7", "original_name": "Sate Ayam",
-         "translated_name": "Chicken Satay", "safety": "safe"},
-    ])
+    c.app.state.menu_context[user] = (
+        time.time(),
+        [
+            {
+                "seq": 1,
+                "original_number": "5",
+                "original_name": "Nasi Goreng",
+                "translated_name": "Fried Rice",
+                "safety": "safe",
+            },
+            {
+                "seq": 2,
+                "original_number": None,
+                "original_name": "Rendang",
+                "translated_name": "Beef Rendang",
+                "safety": "caution",
+            },
+            {
+                "seq": 3,
+                "original_number": "7",
+                "original_name": "Sate Ayam",
+                "translated_name": "Chicken Satay",
+                "safety": "safe",
+            },
+        ],
+    )
 
     r = c.post("/webhook", data={"From": user, "Body": "order 1,3", "NumMedia": "0"})
     assert r.status_code == 200
@@ -1350,12 +1540,13 @@ def test_order_with_menu_context_enqueues_phrase(client):
 def test_order_invalid_index(client):
     c, _ = client
     user = "whatsapp:+8613800000074"
-    c.app.state.menu_context[user] = (time.time(), [
-        {"seq": 1, "original_number": None, "original_name": "Dish A",
-         "translated_name": "甲", "safety": "safe"},
-        {"seq": 2, "original_number": None, "original_name": "Dish B",
-         "translated_name": "乙", "safety": "safe"},
-    ])
+    c.app.state.menu_context[user] = (
+        time.time(),
+        [
+            {"seq": 1, "original_number": None, "original_name": "Dish A", "translated_name": "甲", "safety": "safe"},
+            {"seq": 2, "original_number": None, "original_name": "Dish B", "translated_name": "乙", "safety": "safe"},
+        ],
+    )
 
     r = c.post("/webhook", data={"From": user, "Body": "order 99", "NumMedia": "0"})
     text = _decoded(r)
@@ -1366,12 +1557,13 @@ def test_order_single_digit(client):
     """'1' 单个数字应等价于 'order 1'。"""
     c, (_, fake_phrase) = client
     user = "whatsapp:+8613800000075"
-    c.app.state.menu_context[user] = (time.time(), [
-        {"seq": 1, "original_number": None, "original_name": "Dish X",
-         "translated_name": "X", "safety": "safe"},
-        {"seq": 2, "original_number": None, "original_name": "Dish Y",
-         "translated_name": "Y", "safety": "safe"},
-    ])
+    c.app.state.menu_context[user] = (
+        time.time(),
+        [
+            {"seq": 1, "original_number": None, "original_name": "Dish X", "translated_name": "X", "safety": "safe"},
+            {"seq": 2, "original_number": None, "original_name": "Dish Y", "translated_name": "Y", "safety": "safe"},
+        ],
+    )
 
     r = c.post("/webhook", data={"From": user, "Body": "2", "NumMedia": "0"})
     assert r.status_code == 200
@@ -1382,6 +1574,7 @@ def test_order_single_digit(client):
 
 def test_disclaimer_template():
     from i18n import t
+
     en_disc = t("disclaimer", "en")
     zh_disc = t("disclaimer", "zh")
     assert "reference" in en_disc.lower()
@@ -1413,10 +1606,36 @@ _NEW_I18N_KEYS = [
 ]
 
 _SUPPORTED_LANGS = [
-    "en", "zh", "zh-tw", "ja", "ko",
-    "es", "de", "fr", "ru", "it", "pt", "nl", "pl", "sv", "da", "no", "fi", "cs", "hu",
-    "el", "tr", "uk", "ar", "he",
-    "hi", "vi", "th", "id", "ms", "tl",
+    "en",
+    "zh",
+    "zh-tw",
+    "ja",
+    "ko",
+    "es",
+    "de",
+    "fr",
+    "ru",
+    "it",
+    "pt",
+    "nl",
+    "pl",
+    "sv",
+    "da",
+    "no",
+    "fi",
+    "cs",
+    "hu",
+    "el",
+    "tr",
+    "uk",
+    "ar",
+    "he",
+    "hi",
+    "vi",
+    "th",
+    "id",
+    "ms",
+    "tl",
 ]
 
 
@@ -1426,8 +1645,17 @@ def test_new_i18n_key_resolves_per_lang(key, lang):
     """每个新增 key 在每种支持语言下都必须返回非空字符串，
     且不能 fallback 到 'missing template' 标记。"""
     from i18n import t
-    text = t(key, lang, dish="TEST_DISH", max_index=5, country="TEST_COUNTRY",
-            max_len=64, ingredients="TEST_INGREDIENTS", flavors="TEST_FLAVORS")
+
+    text = t(
+        key,
+        lang,
+        dish="TEST_DISH",
+        max_index=5,
+        country="TEST_COUNTRY",
+        max_len=64,
+        ingredients="TEST_INGREDIENTS",
+        flavors="TEST_FLAVORS",
+    )
     assert text, f"empty text for key={key} lang={lang}"
     assert "missing template" not in text, f"missing key={key} lang={lang}"
 
@@ -1435,6 +1663,7 @@ def test_new_i18n_key_resolves_per_lang(key, lang):
 def test_dish_list_legend_contains_command_hints():
     """报告末尾说明必须提及 order 和 tell 两种命令，便于用户发现功能。"""
     from i18n import t
+
     en = t("dish_list_legend", "en")
     zh = t("dish_list_legend", "zh")
     assert "order" in en and "tell" in en
@@ -1444,6 +1673,7 @@ def test_dish_list_legend_contains_command_hints():
 def test_photo_tips_full_mentions_key_concepts():
     """详细 tips 至少包含 4 个核心关键词（整页 / 多页 / 光线 / 反光）的一种翻译变体。"""
     from i18n import t
+
     zh = t("photo_tips_full", "zh")
     assert "整页" in zh
     assert "多页" in zh or "多张" in zh
@@ -1453,10 +1683,12 @@ def test_photo_tips_full_mentions_key_concepts():
 
 # ========== Pydantic schema 单元测试 ==========
 
+
 def test_dish_schema_minimum_fields():
     """Dish 模型最小字段集：seq + original_name + translated_name + safety 必填，
     其余字段都有合理默认值。"""
     from ai_engine import Dish, DishSafety
+
     d = Dish(
         seq=1,
         original_name="Nasi Goreng",
@@ -1490,6 +1722,7 @@ def test_dish_schema_spice_level_bounds():
 def test_menu_report_with_top3_reasons():
     """MenuReport 的 top3_reasons 是 list[TopPickReason]，每项有 seq + reason。"""
     from ai_engine import Dish, DishSafety, MenuReport, TopPickReason
+
     r = MenuReport(
         risk_summary="一切安全",
         dishes=[
@@ -1505,6 +1738,7 @@ def test_menu_report_with_top3_reasons():
 def test_dish_attribute_enum_values():
     """DishAttribute 枚举字符串值必须与 spec 一致。"""
     from ai_engine import DishAttribute
+
     assert DishAttribute.VEGAN.value == "Vegan"
     assert DishAttribute.HALAL.value == "Halal"
     assert DishAttribute.GLUTEN_FREE.value == "GF"
@@ -1517,6 +1751,7 @@ def test_dish_attribute_enum_values():
 def test_allergen_enum_values():
     """Allergen 枚举的字符串值采用国际通用名（EU FIC Annex II / FDA Top 9 命名）。"""
     from ai_engine import Allergen
+
     assert Allergen.PEANUT.value == "Peanut"
     assert Allergen.TREE_NUT.value == "Tree Nut"
     assert Allergen.MILK.value == "Milk"
@@ -1531,9 +1766,11 @@ def test_allergen_enum_values():
 
 # ========== 全程陪餐：DishReport / BillReport / VisualReport schema ==========
 
+
 def test_image_type_enum_values():
     """ImageType 枚举字符串值是判别 union 的 discriminator key。"""
     from ai_engine import ImageType
+
     assert ImageType.MENU.value == "menu"
     assert ImageType.DISH.value == "dish"
     assert ImageType.BILL.value == "bill"
@@ -1543,6 +1780,7 @@ def test_image_type_enum_values():
 def test_dish_report_minimum_fields():
     """DishReport 最小字段：overall_assessment 必填，其余有默认值。"""
     from ai_engine import DishReport
+
     d = DishReport(overall_assessment="Looks like a classic Nasi Goreng.")
     assert d.original_name is None
     assert d.translated_name is None
@@ -1556,6 +1794,7 @@ def test_dish_report_minimum_fields():
 def test_dish_report_with_allergen_risks():
     """DishReport 的 allergen_risks 是 list[Allergen]，复用国际通用枚举。"""
     from ai_engine import Allergen, DishReport
+
     d = DishReport(
         original_name="Sate",
         translated_name="沙嗲",
@@ -1571,6 +1810,7 @@ def test_dish_report_with_allergen_risks():
 def test_bill_item_schema():
     """BillItem 是账单明细：名称可选（账单字迹模糊时），价格必填。"""
     from ai_engine import BillItem
+
     item = BillItem(name="Nasi Goreng", price="50K IDR")
     assert item.name == "Nasi Goreng"
     assert item.price == "50K IDR"
@@ -1582,6 +1822,7 @@ def test_bill_item_schema():
 def test_bill_report_minimum_fields():
     """BillReport 最小字段：total + tipping_advice 必填。"""
     from ai_engine import BillReport
+
     b = BillReport(total="150K IDR", tipping_advice="印尼无强制小费习俗。")
     assert b.items == []
     assert b.subtotal is None
@@ -1593,6 +1834,7 @@ def test_bill_report_minimum_fields():
 
 def test_bill_report_with_full_fields():
     from ai_engine import BillItem, BillReport
+
     b = BillReport(
         items=[
             BillItem(name="Nasi Goreng", price="50K IDR"),
@@ -1614,12 +1856,12 @@ def test_bill_report_with_full_fields():
 def test_visual_report_routes_menu():
     """image_type=menu 时，menu_report 必填，其余子报告为 None。"""
     from ai_engine import Dish, DishSafety, ImageType, MenuReport, VisualReport
+
     v = VisualReport(
         image_type=ImageType.MENU,
         menu_report=MenuReport(
             risk_summary="ok",
-            dishes=[Dish(seq=1, original_name="A", translated_name="甲",
-                         safety=DishSafety.SAFE)],
+            dishes=[Dish(seq=1, original_name="A", translated_name="甲", safety=DishSafety.SAFE)],
         ),
     )
     assert v.image_type == ImageType.MENU
@@ -1630,6 +1872,7 @@ def test_visual_report_routes_menu():
 
 def test_visual_report_routes_dish():
     from ai_engine import DishReport, ImageType, VisualReport
+
     v = VisualReport(
         image_type=ImageType.DISH,
         dish_report=DishReport(overall_assessment="经典印尼炒饭。"),
@@ -1642,6 +1885,7 @@ def test_visual_report_routes_dish():
 
 def test_visual_report_routes_bill():
     from ai_engine import BillReport, ImageType, VisualReport
+
     v = VisualReport(
         image_type=ImageType.BILL,
         bill_report=BillReport(total="100K IDR", tipping_advice="N/A"),
@@ -1655,6 +1899,7 @@ def test_visual_report_routes_bill():
 def test_visual_report_unknown_with_hint():
     """image_type=unknown 时，routing_note 给用户一个友好提示。"""
     from ai_engine import ImageType, VisualReport
+
     v = VisualReport(
         image_type=ImageType.UNKNOWN,
         routing_note="看起来这张图不是菜单/菜品/账单，能换一张清晰一点的吗？",
@@ -1668,9 +1913,11 @@ def test_visual_report_unknown_with_hint():
 
 # ========== renderer.py 单元测试 ==========
 
+
 def _sample_menu_report():
     """构造覆盖 safe/caution/unsafe + 编号/无编号 + 辣度/top_pick + 价格的样本。"""
     from ai_engine import Allergen, Dish, DishAttribute, DishSafety, MenuReport, TopPickReason
+
     return MenuReport(
         risk_summary="2 dishes contain peanuts.",
         dishes=[
@@ -1719,6 +1966,7 @@ def _sample_menu_report():
 
 def test_renderer_safety_icons():
     from renderer import render_menu_report
+
     text = render_menu_report(_sample_menu_report(), "zh")
     assert "✅" in text
     assert "❌" in text
@@ -1727,6 +1975,7 @@ def test_renderer_safety_icons():
 
 def test_renderer_preserves_original_dish_name():
     from renderer import render_menu_report
+
     text = render_menu_report(_sample_menu_report(), "zh")
     assert "*Gado-Gado*" in text
     assert "*Sate Babi*" in text
@@ -1735,6 +1984,7 @@ def test_renderer_preserves_original_dish_name():
 
 def test_renderer_emits_hash_number_for_numbered_dishes():
     from renderer import render_menu_report
+
     text = render_menu_report(_sample_menu_report(), "zh")
     assert "#5" in text
     assert "#7" in text
@@ -1743,6 +1993,7 @@ def test_renderer_emits_hash_number_for_numbered_dishes():
 
 def test_renderer_emits_attribute_labels():
     from renderer import render_menu_report
+
     text = render_menu_report(_sample_menu_report(), "zh")
     assert "[Vegan]" in text
     assert "[GF]" in text
@@ -1753,6 +2004,7 @@ def test_renderer_emits_attribute_labels():
 def test_renderer_emits_allergen_text_label():
     """过敏原用 'Contains: Peanut, Shellfish' 文字标签，不再用 emoji。"""
     from renderer import render_menu_report
+
     text = render_menu_report(_sample_menu_report(), "zh")
     # dish 1 含 Peanut
     line1 = [ln for ln in text.split("\n") if ln.startswith("1.")][0]
@@ -1769,6 +2021,7 @@ def test_renderer_emits_allergen_text_label():
 
 def test_renderer_emits_spice_emojis():
     from renderer import render_menu_report
+
     text = render_menu_report(_sample_menu_report(), "zh")
     assert "🌶️🌶️" in text
     line1 = [ln for ln in text.split("\n") if ln.startswith("1.")][0]
@@ -1777,6 +2030,7 @@ def test_renderer_emits_spice_emojis():
 
 def test_renderer_emits_top_pick_star():
     from renderer import render_menu_report
+
     text = render_menu_report(_sample_menu_report(), "zh")
     line1 = [ln for ln in text.split("\n") if ln.startswith("1.")][0]
     assert "🌟" in line1
@@ -1784,6 +2038,7 @@ def test_renderer_emits_top_pick_star():
 
 def test_renderer_emits_price_with_conversion():
     from renderer import render_menu_report
+
     text = render_menu_report(_sample_menu_report(), "zh")
     assert "50K IDR" in text
     assert "23 CNY" in text
@@ -1791,6 +2046,7 @@ def test_renderer_emits_price_with_conversion():
 
 def test_renderer_emits_top3_block_with_reason():
     from renderer import render_menu_report
+
     text = render_menu_report(_sample_menu_report(), "zh")
     assert "TOP 3" in text
     assert "Gado-Gado" in text
@@ -1799,6 +2055,7 @@ def test_renderer_emits_top3_block_with_reason():
 
 def test_renderer_emits_legend_and_disclaimer():
     from renderer import render_menu_report
+
     text = render_menu_report(_sample_menu_report(), "zh")
     assert "#N" in text
     assert "order" in text and "tell" in text
@@ -1807,6 +2064,7 @@ def test_renderer_emits_legend_and_disclaimer():
 def test_renderer_no_triple_consecutive_newlines():
     """渲染输出中不应出现三个连续换行（即两个连续空行），保证 WhatsApp 视觉无断裂。"""
     from renderer import render_menu_report
+
     text = render_menu_report(_sample_menu_report(), "zh")
     assert "\n\n\n" not in text, f"found triple newline:\n{text!r}"
 
@@ -1820,8 +2078,7 @@ def test_renderer_skips_top3_block_for_single_dish_menu():
     report = MenuReport(
         risk_summary="仅一道菜",
         dishes=[
-            Dish(seq=1, original_name="Solo Dish", translated_name="独菜",
-                 safety=DishSafety.SAFE, is_top_pick=True),
+            Dish(seq=1, original_name="Solo Dish", translated_name="独菜", safety=DishSafety.SAFE, is_top_pick=True),
         ],
         top3_reasons=[TopPickReason(seq=1, reason="唯一选择")],
     )
@@ -1834,6 +2091,7 @@ def test_renderer_skips_top3_block_for_single_dish_menu():
 def test_renderer_shows_top3_block_for_multi_dish_menu():
     """≥2 道菜且有推荐时，TOP 3 区块正常展示（既有 3 道菜样本走这条）。"""
     from renderer import render_menu_report
+
     text = render_menu_report(_sample_menu_report(), "zh")
     assert "TOP 3" in text
     assert "🏆" in text
@@ -1861,15 +2119,18 @@ def test_renderer_warns_on_unknown_top3_seq(caplog):
     # 渲染本身不抛异常，且 seq=99 的不出现在输出
     assert "不存在的菜" not in text
     # 日志中应有 warning 提到 seq=99
-    assert any("99" in rec.message and "seq" in rec.message.lower() for rec in caplog.records), \
+    assert any("99" in rec.message and "seq" in rec.message.lower() for rec in caplog.records), (
         f"no warning logged, records={[r.message for r in caplog.records]}"
+    )
 
 
 # ========== 全程陪餐：renderer 渲染 ==========
 
+
 def _sample_dish_report():
     """覆盖：原文/译文 + 可见食材 + 过敏原 + 分量/卫生备注 + 总评。"""
     from ai_engine import Allergen, DishReport
+
     return DishReport(
         original_name="Sate Ayam",
         translated_name="鸡肉沙嗲",
@@ -1884,6 +2145,7 @@ def _sample_dish_report():
 
 def test_render_dish_report_includes_section_header():
     from renderer import render_dish_report
+
     text = render_dish_report(_sample_dish_report(), "zh")
     assert "🍽️" in text  # 菜品识别 emoji
 
@@ -1891,6 +2153,7 @@ def test_render_dish_report_includes_section_header():
 def test_render_dish_report_preserves_original_name():
     """原文菜名以 *bold* 渲染，方便用户对照服务员菜单。"""
     from renderer import render_dish_report
+
     text = render_dish_report(_sample_dish_report(), "zh")
     assert "*Sate Ayam*" in text
     assert "鸡肉沙嗲" in text
@@ -1898,6 +2161,7 @@ def test_render_dish_report_preserves_original_name():
 
 def test_render_dish_report_lists_visible_ingredients():
     from renderer import render_dish_report
+
     text = render_dish_report(_sample_dish_report(), "zh")
     assert "鸡肉串" in text
     assert "花生酱" in text
@@ -1907,6 +2171,7 @@ def test_render_dish_report_lists_visible_ingredients():
 def test_render_dish_report_emits_allergen_text_label():
     """allergen_risks 用 'Contains: Peanut' 文字标签，与菜单一致。"""
     from renderer import render_dish_report
+
     text = render_dish_report(_sample_dish_report(), "zh")
     assert "Contains:" in text
     assert "Peanut" in text
@@ -1915,6 +2180,7 @@ def test_render_dish_report_emits_allergen_text_label():
 
 def test_render_dish_report_includes_portion_and_hygiene():
     from renderer import render_dish_report
+
     text = render_dish_report(_sample_dish_report(), "zh")
     assert "分量适中" in text
     assert "建议趁热食用" in text
@@ -1922,6 +2188,7 @@ def test_render_dish_report_includes_portion_and_hygiene():
 
 def test_render_dish_report_includes_overall_assessment():
     from renderer import render_dish_report
+
     text = render_dish_report(_sample_dish_report(), "zh")
     assert "经典印尼鸡肉沙嗲" in text
 
@@ -1930,6 +2197,7 @@ def test_render_dish_report_minimal_no_allergen_no_caution():
     """字段稀疏（仅 overall_assessment）时也能渲染，无 None / empty list 异常。"""
     from ai_engine import DishReport
     from renderer import render_dish_report
+
     minimal = DishReport(overall_assessment="看起来是一份不错的菜。")
     text = render_dish_report(minimal, "zh")
     assert "看起来是一份不错的菜" in text
@@ -1938,6 +2206,7 @@ def test_render_dish_report_minimal_no_allergen_no_caution():
 
 def _sample_bill_report():
     from ai_engine import BillItem, BillReport
+
     return BillReport(
         items=[
             BillItem(name="Nasi Goreng", price="50K IDR"),
@@ -1955,12 +2224,14 @@ def _sample_bill_report():
 
 def test_render_bill_report_includes_section_header():
     from renderer import render_bill_report
+
     text = render_bill_report(_sample_bill_report(), "zh")
     assert "💰" in text
 
 
 def test_render_bill_report_lists_items():
     from renderer import render_bill_report
+
     text = render_bill_report(_sample_bill_report(), "zh")
     assert "Nasi Goreng" in text
     assert "50K IDR" in text
@@ -1970,6 +2241,7 @@ def test_render_bill_report_lists_items():
 def test_render_bill_report_emphasizes_total():
     """Total 用 *bold* 显著突出，因为这是用户最关心的数字。"""
     from renderer import render_bill_report
+
     text = render_bill_report(_sample_bill_report(), "zh")
     assert "*78.65K IDR*" in text or "*Total: 78.65K IDR*" in text
     assert "38 CNY" in text  # 折算价
@@ -1977,12 +2249,14 @@ def test_render_bill_report_emphasizes_total():
 
 def test_render_bill_report_includes_tipping_advice():
     from renderer import render_bill_report
+
     text = render_bill_report(_sample_bill_report(), "zh")
     assert "账单已含" in text or "服务费" in text
 
 
 def test_render_bill_report_lists_anomaly_warnings():
     from renderer import render_bill_report
+
     text = render_bill_report(_sample_bill_report(), "zh")
     assert "Es Teh 比菜单贵" in text
     assert "⚠️" in text  # 异常 emoji 突显
@@ -1992,6 +2266,7 @@ def test_render_bill_report_minimal_no_anomalies():
     """无明细/无折算/无异常时也能渲染。"""
     from ai_engine import BillReport
     from renderer import render_bill_report
+
     minimal = BillReport(total="100K IDR", tipping_advice="N/A")
     text = render_bill_report(minimal, "zh")
     assert "100K IDR" in text
@@ -2067,10 +2342,12 @@ def test_render_dish_report_only_translated_name():
 
 # ========== ai_engine response_schema 集成 ==========
 
+
 @pytest.mark.asyncio
 async def test_analyze_menu_returns_menu_report_on_valid_json(monkeypatch):
     """Gemini 返回符合 schema 的 JSON 时，函数返回 MenuReport 对象（不是 str）。"""
     import ai_engine
+
     valid_json = """
     {
       "risk_summary": "2 dishes contain peanuts.",
@@ -2124,7 +2401,9 @@ async def test_analyze_menu_returns_friendly_string_on_api_error(monkeypatch):
     monkeypatch.setattr(ai_engine, "_compress_image", lambda b: b)
 
     result = await ai_engine.analyze_menu_with_allergens(
-        image_bytes=b"x", allergens="", target_lang="en",
+        image_bytes=b"x",
+        allergens="",
+        target_lang="en",
     )
     assert isinstance(result, str)
     assert "繁忙" in result or "busy" in result.lower() or "1 分钟" in result
@@ -2146,13 +2425,16 @@ async def test_analyze_menu_returns_friendly_string_on_malformed_json(monkeypatc
     monkeypatch.setattr(ai_engine, "_compress_image", lambda b: b)
 
     result = await ai_engine.analyze_menu_with_allergens(
-        image_bytes=b"x", allergens="", target_lang="zh",
+        image_bytes=b"x",
+        allergens="",
+        target_lang="zh",
     )
     assert isinstance(result, str)
     assert "⚠️" in result
 
 
 # ========== 全程陪餐：analyze_visual ==========
+
 
 @pytest.mark.asyncio
 async def test_analyze_visual_menu_returns_menu_report(monkeypatch):
@@ -2183,7 +2465,9 @@ async def test_analyze_visual_menu_returns_menu_report(monkeypatch):
     monkeypatch.setattr(ai_engine, "_compress_image", lambda b: b)
 
     result = await ai_engine.analyze_visual(
-        image_bytes=b"img", allergens="peanut", target_lang="zh",
+        image_bytes=b"img",
+        allergens="peanut",
+        target_lang="zh",
     )
     assert isinstance(result, ai_engine.VisualReport)
     assert result.image_type == ai_engine.ImageType.MENU
@@ -2222,7 +2506,9 @@ async def test_analyze_visual_dish_returns_dish_report(monkeypatch):
     monkeypatch.setattr(ai_engine, "_compress_image", lambda b: b)
 
     result = await ai_engine.analyze_visual(
-        image_bytes=b"img", allergens="peanut", target_lang="zh",
+        image_bytes=b"img",
+        allergens="peanut",
+        target_lang="zh",
     )
     assert isinstance(result, ai_engine.VisualReport)
     assert result.image_type == ai_engine.ImageType.DISH
@@ -2260,7 +2546,9 @@ async def test_analyze_visual_bill_returns_bill_report(monkeypatch):
     monkeypatch.setattr(ai_engine, "_compress_image", lambda b: b)
 
     result = await ai_engine.analyze_visual(
-        image_bytes=b"img", allergens="", target_lang="zh",
+        image_bytes=b"img",
+        allergens="",
+        target_lang="zh",
     )
     assert isinstance(result, ai_engine.VisualReport)
     assert result.image_type == ai_engine.ImageType.BILL
@@ -2292,7 +2580,9 @@ async def test_analyze_visual_unknown_returns_routing_note(monkeypatch):
     monkeypatch.setattr(ai_engine, "_compress_image", lambda b: b)
 
     result = await ai_engine.analyze_visual(
-        image_bytes=b"img", allergens="", target_lang="zh",
+        image_bytes=b"img",
+        allergens="",
+        target_lang="zh",
     )
     assert isinstance(result, ai_engine.VisualReport)
     assert result.image_type == ai_engine.ImageType.UNKNOWN
@@ -2313,7 +2603,9 @@ async def test_analyze_visual_returns_friendly_string_on_api_error(monkeypatch):
     monkeypatch.setattr(ai_engine, "_compress_image", lambda b: b)
 
     result = await ai_engine.analyze_visual(
-        image_bytes=b"x", allergens="", target_lang="en",
+        image_bytes=b"x",
+        allergens="",
+        target_lang="en",
     )
     assert isinstance(result, str)
     assert "⚠️" in result or "busy" in result.lower()
@@ -2335,13 +2627,16 @@ async def test_analyze_visual_returns_friendly_string_on_malformed_json(monkeypa
     monkeypatch.setattr(ai_engine, "_compress_image", lambda b: b)
 
     result = await ai_engine.analyze_visual(
-        image_bytes=b"x", allergens="", target_lang="zh",
+        image_bytes=b"x",
+        allergens="",
+        target_lang="zh",
     )
     assert isinstance(result, str)
     assert "⚠️" in result
 
 
 # ========== Task 5: menu_service schema + dict 升级 ==========
+
 
 @pytest.mark.asyncio
 async def test_analyze_and_reply_uses_renderer_and_stores_dict_context(monkeypatch):
@@ -2354,10 +2649,20 @@ async def test_analyze_and_reply_uses_renderer_and_stores_dict_context(monkeypat
         menu_report=MenuReport(
             risk_summary="all good",
             dishes=[
-                Dish(seq=1, original_number="5", original_name="Nasi Goreng",
-                     translated_name="印尼炒饭", safety=DishSafety.SAFE),
-                Dish(seq=2, original_name="Rendang", translated_name="仁当牛肉",
-                     safety=DishSafety.CAUTION, safety_reason="可能含椰浆"),
+                Dish(
+                    seq=1,
+                    original_number="5",
+                    original_name="Nasi Goreng",
+                    translated_name="印尼炒饭",
+                    safety=DishSafety.SAFE,
+                ),
+                Dish(
+                    seq=2,
+                    original_name="Rendang",
+                    translated_name="仁当牛肉",
+                    safety=DishSafety.CAUTION,
+                    safety_reason="可能含椰浆",
+                ),
             ],
         ),
     )
@@ -2430,9 +2735,15 @@ async def test_analyze_and_reply_forwards_friendly_string_on_engine_error(monkey
     monkeypatch.setattr(menu_service, "send_whatsapp", fake_send)
 
     await menu_service.analyze_and_reply(
-        http=MagicMock(), twilio=MagicMock(), whatsapp_id="whatsapp:+x",
-        media_url="http://x", allergens="", target_lang="zh",
-        home_currency="USD", exchange_rate=None, grounding=None,
+        http=MagicMock(),
+        twilio=MagicMock(),
+        whatsapp_id="whatsapp:+x",
+        media_url="http://x",
+        allergens="",
+        target_lang="zh",
+        home_currency="USD",
+        exchange_rate=None,
+        grounding=None,
     )
     assert len(sent) == 1
     assert "AI 服务繁忙" in sent[0]
@@ -2443,10 +2754,12 @@ async def test_analyze_and_reply_forwards_friendly_string_on_engine_error(monkey
 def test_extract_dish_names_removed():
     """extract_dish_names 函数已被移除（schema 后不再需要正则）。"""
     import menu_service
+
     assert not hasattr(menu_service, "extract_dish_names")
 
 
 # ========== 全程陪餐：menu_service 路由 dish / bill / unknown ==========
+
 
 @pytest.mark.asyncio
 async def test_analyze_and_reply_routes_dish_photo(monkeypatch):
@@ -2487,9 +2800,15 @@ async def test_analyze_and_reply_routes_dish_photo(monkeypatch):
         dishes_called = True
 
     await menu_service.analyze_and_reply(
-        http=MagicMock(), twilio=MagicMock(), whatsapp_id="whatsapp:+1",
-        media_url="http://x", allergens="peanut", target_lang="zh",
-        home_currency="CNY", exchange_rate=None, grounding=None,
+        http=MagicMock(),
+        twilio=MagicMock(),
+        whatsapp_id="whatsapp:+1",
+        media_url="http://x",
+        allergens="peanut",
+        target_lang="zh",
+        home_currency="CNY",
+        exchange_rate=None,
+        grounding=None,
         on_dishes_extracted=capture_dishes,
     )
     assert len(sent) == 1
@@ -2536,9 +2855,15 @@ async def test_analyze_and_reply_routes_bill_photo(monkeypatch):
         dishes_called = True
 
     await menu_service.analyze_and_reply(
-        http=MagicMock(), twilio=MagicMock(), whatsapp_id="whatsapp:+1",
-        media_url="http://x", allergens="", target_lang="zh",
-        home_currency="CNY", exchange_rate=None, grounding=None,
+        http=MagicMock(),
+        twilio=MagicMock(),
+        whatsapp_id="whatsapp:+1",
+        media_url="http://x",
+        allergens="",
+        target_lang="zh",
+        home_currency="CNY",
+        exchange_rate=None,
+        grounding=None,
         on_dishes_extracted=capture_dishes,
     )
     assert len(sent) == 1
@@ -2575,9 +2900,15 @@ async def test_analyze_and_reply_routes_unknown_photo(monkeypatch):
     monkeypatch.setattr(menu_service, "send_whatsapp", fake_send)
 
     await menu_service.analyze_and_reply(
-        http=MagicMock(), twilio=MagicMock(), whatsapp_id="whatsapp:+1",
-        media_url="http://x", allergens="", target_lang="zh",
-        home_currency="USD", exchange_rate=None, grounding=None,
+        http=MagicMock(),
+        twilio=MagicMock(),
+        whatsapp_id="whatsapp:+1",
+        media_url="http://x",
+        allergens="",
+        target_lang="zh",
+        home_currency="USD",
+        exchange_rate=None,
+        grounding=None,
     )
     assert len(sent) == 1
     assert "看起来这张图不是" in sent[0]
@@ -2585,14 +2916,18 @@ async def test_analyze_and_reply_routes_unknown_photo(monkeypatch):
 
 # ========== Task 7: onboarding 新老用户分支 ==========
 
+
 def test_new_user_first_text_includes_photo_tips_full(client):
     """新用户首次发文本，响应应包含详细 6 条拍摄 tips 的关键标记。"""
     c, _ = client
-    r = c.post("/webhook", data={
-        "From": "whatsapp:+8613800000200",
-        "Body": "hi",
-        "NumMedia": "0",
-    })
+    r = c.post(
+        "/webhook",
+        data={
+            "From": "whatsapp:+8613800000200",
+            "Body": "hi",
+            "NumMedia": "0",
+        },
+    )
     text = _decoded(r)
     assert "整页" in text or "full page" in text.lower(), text
 
@@ -2625,13 +2960,17 @@ def test_new_user_first_image_no_pre_onboarding(client, monkeypatch):
     async def fake_analyze_tracking(*_a, **_kw):
         call_order.append("analyze")
         return None
+
     monkeypatch.setattr(menu_svc_mod, "analyze_and_reply", fake_analyze_tracking)
 
-    r = c.post("/webhook", data={
-        "From": "whatsapp:+8613800000202",
-        "NumMedia": "1",
-        "MediaUrl0": "https://api.twilio.com/2010-04-01/Accounts/ACxxx/Messages/SMxxx/Media/MExxx",
-    })
+    r = c.post(
+        "/webhook",
+        data={
+            "From": "whatsapp:+8613800000202",
+            "NumMedia": "1",
+            "MediaUrl0": "https://api.twilio.com/2010-04-01/Accounts/ACxxx/Messages/SMxxx/Media/MExxx",
+        },
+    )
     assert r.status_code == 200
 
     assert "analyze" in call_order, call_order
@@ -2651,11 +2990,14 @@ def test_new_user_first_image_schedules_post_analysis_tips(client, monkeypatch):
 
     monkeypatch.setattr(menu_svc_mod, "send_whatsapp", fake_send_whatsapp)
 
-    r = c.post("/webhook", data={
-        "From": "whatsapp:+8613800000299",
-        "NumMedia": "1",
-        "MediaUrl0": "https://api.twilio.com/2010-04-01/Accounts/ACxxx/Messages/SMxxx/Media/MExxx",
-    })
+    r = c.post(
+        "/webhook",
+        data={
+            "From": "whatsapp:+8613800000299",
+            "NumMedia": "1",
+            "MediaUrl0": "https://api.twilio.com/2010-04-01/Accounts/ACxxx/Messages/SMxxx/Media/MExxx",
+        },
+    )
     assert r.status_code == 200
     # 分析后会有一条带 photo_tips_full 关键词的消息
     assert any("整页" in body for body in sent_bodies), sent_bodies
@@ -2694,23 +3036,42 @@ def test_returning_user_image_does_not_send_onboarding(client, monkeypatch):
 
     monkeypatch.setattr(menu_svc_mod, "send_whatsapp", fake_send_whatsapp)
 
-    r = c.post("/webhook", data={
-        "From": user, "NumMedia": "1", "MediaUrl0": "http://twilio/img.jpg",
-    })
+    r = c.post(
+        "/webhook",
+        data={
+            "From": user,
+            "NumMedia": "1",
+            "MediaUrl0": "http://twilio/img.jpg",
+        },
+    )
     assert r.status_code == 200
     assert not any("整页" in b or "full page" in b.lower() for b in sent_bodies)
 
 
 # ========== Task 8: tell N 命令 ==========
 
+
 def _seed_menu_context_for_tell(c, user):
     """供 tell N 测试用的最小 menu_context fixture。"""
-    c.app.state.menu_context[user] = (time.time(), [
-        {"seq": 1, "original_number": "5", "original_name": "Nasi Goreng",
-         "translated_name": "印尼炒饭", "safety": "safe"},
-        {"seq": 2, "original_number": None, "original_name": "Sate Babi",
-         "translated_name": "猪肉沙嗲", "safety": "unsafe"},
-    ])
+    c.app.state.menu_context[user] = (
+        time.time(),
+        [
+            {
+                "seq": 1,
+                "original_number": "5",
+                "original_name": "Nasi Goreng",
+                "translated_name": "印尼炒饭",
+                "safety": "safe",
+            },
+            {
+                "seq": 2,
+                "original_number": None,
+                "original_name": "Sate Babi",
+                "translated_name": "猪肉沙嗲",
+                "safety": "unsafe",
+            },
+        ],
+    )
 
 
 def test_tell_invalid_format_returns_help(client):
@@ -2828,6 +3189,7 @@ async def test_dish_lore_returns_friendly_on_api_error(monkeypatch):
 
 # ========== Phase 2: JWT auth ==========
 
+
 @pytest.fixture
 def jwt_secret(monkeypatch):
     monkeypatch.setattr(settings, "jwt_secret", "super-secret-key-for-testing-only-32")
@@ -2836,6 +3198,7 @@ def jwt_secret(monkeypatch):
 
 def test_jwt_create_and_verify_access_token(jwt_secret):
     from auth.jwt_auth import create_access_token, verify_token
+
     token = create_access_token(user_id=42)
     payload = verify_token(token)
     assert payload["sub"] == "42"
@@ -2846,6 +3209,7 @@ def test_jwt_create_and_verify_access_token(jwt_secret):
 
 def test_jwt_create_and_verify_refresh_token(jwt_secret):
     from auth.jwt_auth import create_refresh_token, verify_token
+
     token = create_refresh_token(user_id=99)
     payload = verify_token(token, token_type="refresh")
     assert payload["sub"] == "99"
@@ -2856,6 +3220,7 @@ def test_jwt_verify_expired_token(jwt_secret):
     import jwt as pyjwt_lib
 
     from auth.jwt_auth import verify_token
+
     past = datetime.datetime.now(datetime.UTC) - datetime.timedelta(hours=1)
     token = pyjwt_lib.encode(
         {
@@ -2878,6 +3243,7 @@ def test_jwt_verify_invalid_signature(jwt_secret):
     import jwt as pyjwt_lib
 
     from auth.jwt_auth import verify_token
+
     bad_token = pyjwt_lib.encode({"sub": "1"}, "wrong-secret", algorithm="HS256")
     with pytest.raises(HTTPException) as exc_info:
         verify_token(bad_token)
@@ -2886,6 +3252,7 @@ def test_jwt_verify_invalid_signature(jwt_secret):
 
 def test_jwt_verify_wrong_token_type(jwt_secret):
     from auth.jwt_auth import create_refresh_token, verify_token
+
     refresh = create_refresh_token(user_id=1)
     with pytest.raises(HTTPException) as exc_info:
         verify_token(refresh, token_type="access")
@@ -2896,6 +3263,7 @@ def test_jwt_verify_missing_required_claims(jwt_secret):
     import jwt as pyjwt_lib
 
     from auth.jwt_auth import verify_token
+
     token = pyjwt_lib.encode(
         {"sub": "1", "exp": datetime.datetime.now(datetime.UTC) + datetime.timedelta(hours=1)},
         settings.jwt_secret,
@@ -2908,6 +3276,7 @@ def test_jwt_verify_missing_required_claims(jwt_secret):
 
 def test_jwt_create_without_secret_raises():
     from auth.jwt_auth import create_access_token
+
     old = settings.jwt_secret
     settings.jwt_secret = None
     try:
@@ -2919,6 +3288,7 @@ def test_jwt_create_without_secret_raises():
 
 def test_jwt_create_refresh_token_without_secret_raises():
     from auth.jwt_auth import create_refresh_token
+
     old = settings.jwt_secret
     settings.jwt_secret = None
     try:
@@ -2931,6 +3301,7 @@ def test_jwt_create_refresh_token_without_secret_raises():
 @pytest.mark.asyncio
 async def test_get_current_user_id_success(jwt_secret):
     from auth.jwt_auth import create_access_token, get_current_user_id
+
     token = create_access_token(user_id=77)
     user_id = await get_current_user_id(token=token)
     assert user_id == 77
@@ -2939,6 +3310,7 @@ async def test_get_current_user_id_success(jwt_secret):
 @pytest.mark.asyncio
 async def test_get_current_user_id_missing_token():
     from auth.jwt_auth import get_current_user_id
+
     with pytest.raises(HTTPException) as exc_info:
         await get_current_user_id(token=None)
     assert exc_info.value.status_code == 401
@@ -2970,9 +3342,11 @@ async def test_jwt_get_current_user_id_invalid_sub(jwt_secret):
 
 # ========== Phase 2: OAuth verification ==========
 
+
 def _make_rsa_keypair():
     from cryptography.hazmat.primitives import serialization
     from cryptography.hazmat.primitives.asymmetric import rsa
+
     private_key = rsa.generate_private_key(public_exponent=65537, key_size=2048)
     public_pem = private_key.public_key().public_bytes(
         encoding=serialization.Encoding.PEM,
@@ -2987,6 +3361,7 @@ def _make_test_jwk(public_pem: bytes):
     import jwt as pyjwt_lib
     from cryptography.hazmat.primitives.asymmetric.rsa import RSAPublicKey
     from cryptography.hazmat.primitives.serialization import load_pem_public_key
+
     pub = load_pem_public_key(public_pem)
     if not isinstance(pub, RSAPublicKey):
         raise TypeError("test key must be RSA")
@@ -3015,6 +3390,7 @@ class _FakeJWKSet:
 
 def _make_apple_token(private_key, sub: str = "apple-user-123"):
     import jwt as pyjwt_lib
+
     now = datetime.datetime.now(datetime.UTC)
     return pyjwt_lib.encode(
         {
@@ -3032,6 +3408,7 @@ def _make_apple_token(private_key, sub: str = "apple-user-123"):
 
 def _make_google_token(private_key, sub: str = "google-user-456"):
     import jwt as pyjwt_lib
+
     now = datetime.datetime.now(datetime.UTC)
     return pyjwt_lib.encode(
         {
@@ -3050,6 +3427,7 @@ def _make_google_token(private_key, sub: str = "google-user-456"):
 @pytest.mark.asyncio
 async def test_verify_apple_id_token_success(monkeypatch):
     from services import oauth_verify
+
     private_key, public_pem = _make_rsa_keypair()
     jwk = _make_test_jwk(public_pem)
     fake_jwks = _FakeJWKSet(jwk)
@@ -3069,6 +3447,7 @@ async def test_verify_apple_id_token_success(monkeypatch):
 @pytest.mark.asyncio
 async def test_verify_google_id_token_success(monkeypatch):
     from services import oauth_verify
+
     private_key, public_pem = _make_rsa_keypair()
     jwk = _make_test_jwk(public_pem)
     fake_jwks = _FakeJWKSet(jwk)
@@ -3088,6 +3467,7 @@ async def test_verify_google_id_token_success(monkeypatch):
 @pytest.mark.asyncio
 async def test_verify_apple_id_token_missing_config(monkeypatch):
     from services import oauth_verify
+
     monkeypatch.setattr(settings, "apple_bundle_id", None)
     with pytest.raises(RuntimeError):
         await oauth_verify.verify_apple_id_token("dummy")
@@ -3096,6 +3476,7 @@ async def test_verify_apple_id_token_missing_config(monkeypatch):
 @pytest.mark.asyncio
 async def test_verify_google_id_token_missing_config(monkeypatch):
     from services import oauth_verify
+
     monkeypatch.setattr(settings, "google_client_id", None)
     with pytest.raises(RuntimeError):
         await oauth_verify.verify_google_id_token("dummy")
@@ -3104,6 +3485,7 @@ async def test_verify_google_id_token_missing_config(monkeypatch):
 @pytest.mark.asyncio
 async def test_verify_apple_id_token_bad_signature(monkeypatch):
     from services import oauth_verify
+
     private_key, public_pem = _make_rsa_keypair()
     jwk = _make_test_jwk(public_pem)
     fake_jwks = _FakeJWKSet(jwk)
@@ -3120,6 +3502,7 @@ async def test_verify_apple_id_token_bad_signature(monkeypatch):
 
 
 # ========== Phase 2: mobile_service ==========
+
 
 @pytest.mark.asyncio
 async def test_login_with_oauth_apple_new_user(monkeypatch, jwt_secret):
@@ -3152,12 +3535,14 @@ async def test_login_with_oauth_google_existing_user(monkeypatch, jwt_secret):
 @pytest.mark.asyncio
 async def test_login_with_oauth_unsupported_provider(jwt_secret):
     import services.mobile_service as mobile_svc
+
     with pytest.raises(ValueError):
         await mobile_svc.login_with_oauth("facebook", "fake")
 
 
 def test_analysis_task_lifecycle():
     import services.mobile_service as mobile_svc
+
     tasks = {}
     task_id = mobile_svc.create_analysis_task(tasks, user_id=42)
     assert task_id
@@ -3178,6 +3563,7 @@ def test_analysis_task_lifecycle():
 
 # ========== Phase 2: mobile router ==========
 
+
 @pytest.fixture
 def mobile_client(client):
     c, _ = client
@@ -3186,6 +3572,7 @@ def mobile_client(client):
 
 def _mobile_auth_header(user_id: int = 42) -> dict[str, str]:
     from auth.jwt_auth import create_access_token
+
     token = create_access_token(user_id)
     return {"Authorization": f"Bearer {token}"}
 
@@ -3193,8 +3580,10 @@ def _mobile_auth_header(user_id: int = 42) -> dict[str, str]:
 def test_mobile_auth_login_success(mobile_client, monkeypatch, jwt_secret):
     import routers.mobile as mobile_router
     from models.schemas import TokenResponse
+
     monkeypatch.setattr(
-        mobile_router, "login_with_oauth",
+        mobile_router,
+        "login_with_oauth",
         AsyncMock(return_value=TokenResponse(access_token="acc", refresh_token="ref")),
     )
     resp = mobile_client.post("/api/v1/auth/login", json={"provider": "apple", "id_token": "fake"})
@@ -3213,8 +3602,11 @@ def test_mobile_auth_login_bad_provider(mobile_client):
 
 def test_mobile_auth_login_wechat_success(mobile_client, monkeypatch, jwt_secret):
     import services.mobile_service as mobile_svc
+
     monkeypatch.setattr(
-        mobile_svc, "verify_wechat_code", AsyncMock(return_value="wechat_openid_123"),
+        mobile_svc,
+        "verify_wechat_code",
+        AsyncMock(return_value="wechat_openid_123"),
     )
     resp = mobile_client.post("/api/v1/auth/login", json={"provider": "wechat", "id_token": "fake_code"})
     assert resp.status_code == 200
@@ -3231,38 +3623,53 @@ def test_mobile_auth_login_wechat_missing_config(mobile_client, jwt_secret):
 
 def test_oauth_verify_wechat_code_success(monkeypatch):
     from services import oauth_verify
+
     fake_resp = MagicMock()
     fake_resp.json.return_value = {"openid": "wx_openid_abc", "access_token": "at123", "expires_in": 7200}
     fake_resp.raise_for_status = MagicMock()
     monkeypatch.setattr(
-        oauth_verify, "settings",
+        oauth_verify,
+        "settings",
         MagicMock(wechat_app_id="wx_appid", wechat_app_secret="wx_secret"),
     )
-    monkeypatch.setattr(oauth_verify.httpx.AsyncClient, "__aenter__", AsyncMock(return_value=MagicMock(get=AsyncMock(return_value=fake_resp))))
+    monkeypatch.setattr(
+        oauth_verify.httpx.AsyncClient,
+        "__aenter__",
+        AsyncMock(return_value=MagicMock(get=AsyncMock(return_value=fake_resp))),
+    )
     monkeypatch.setattr(oauth_verify.httpx.AsyncClient, "__aexit__", AsyncMock(return_value=False))
     import asyncio
+
     openid = asyncio.run(oauth_verify.verify_wechat_code("test_code"))
     assert openid == "wx_openid_abc"
 
 
 def test_oauth_verify_wechat_code_error(monkeypatch):
     from services import oauth_verify
+
     fake_resp = MagicMock()
     fake_resp.json.return_value = {"errcode": 40029, "errmsg": "invalid code"}
     fake_resp.raise_for_status = MagicMock()
     monkeypatch.setattr(
-        oauth_verify, "settings",
+        oauth_verify,
+        "settings",
         MagicMock(wechat_app_id="wx_appid", wechat_app_secret="wx_secret"),
     )
-    monkeypatch.setattr(oauth_verify.httpx.AsyncClient, "__aenter__", AsyncMock(return_value=MagicMock(get=AsyncMock(return_value=fake_resp))))
+    monkeypatch.setattr(
+        oauth_verify.httpx.AsyncClient,
+        "__aenter__",
+        AsyncMock(return_value=MagicMock(get=AsyncMock(return_value=fake_resp))),
+    )
     monkeypatch.setattr(oauth_verify.httpx.AsyncClient, "__aexit__", AsyncMock(return_value=False))
     import asyncio
+
     with pytest.raises(ValueError, match="微信登录失败"):
         asyncio.run(oauth_verify.verify_wechat_code("bad_code"))
 
 
 def test_mobile_auth_refresh_success(mobile_client, monkeypatch, jwt_secret):
     from auth import jwt_auth
+
     refresh = jwt_auth.create_refresh_token(user_id=77)
     resp = mobile_client.post("/api/v1/auth/refresh", json={"refresh_token": refresh})
     assert resp.status_code == 200
@@ -3279,16 +3686,21 @@ def test_mobile_auth_refresh_invalid(mobile_client):
 
 def test_mobile_profile_success(mobile_client, monkeypatch, jwt_secret):
     import database as db_module
-    monkeypatch.setattr(db_module, "get_user_profile_by_id", lambda uid: {
-        "id": uid,
-        "target_language": "zh",
-        "allergen_list": "peanut",
-        "ui_language": "zh",
-        "home_currency": "CNY",
-        "destination_country": "Indonesia",
-        "daily_usage_count": 3,
-        "last_reset_date": None,
-    })
+
+    monkeypatch.setattr(
+        db_module,
+        "get_user_profile_by_id",
+        lambda uid: {
+            "id": uid,
+            "target_language": "zh",
+            "allergen_list": "peanut",
+            "ui_language": "zh",
+            "home_currency": "CNY",
+            "destination_country": "Indonesia",
+            "daily_usage_count": 3,
+            "last_reset_date": None,
+        },
+    )
     resp = mobile_client.get("/api/v1/user/profile", headers=_mobile_auth_header(42))
     assert resp.status_code == 200
     data = resp.json()
@@ -3305,6 +3717,7 @@ def test_mobile_profile_unauthorized(mobile_client):
 
 def test_mobile_profile_not_found(mobile_client, monkeypatch, jwt_secret):
     import routers.mobile as mobile_router
+
     monkeypatch.setattr(mobile_router, "get_user_profile_by_id", lambda uid: None)
     resp = mobile_client.get("/api/v1/user/profile", headers=_mobile_auth_header(99))
     assert resp.status_code == 404
@@ -3312,6 +3725,7 @@ def test_mobile_profile_not_found(mobile_client, monkeypatch, jwt_secret):
 
 def test_mobile_analyze_success(mobile_client, monkeypatch, jwt_secret):
     import database as db_module
+
     monkeypatch.setattr(db_module, "check_and_reserve_usage_by_id", lambda uid, limit: (True, 19))
     resp = mobile_client.post(
         "/api/v1/menu/analyze",
@@ -3326,6 +3740,7 @@ def test_mobile_analyze_success(mobile_client, monkeypatch, jwt_secret):
 
 def test_mobile_analyze_quota_exceeded(mobile_client, monkeypatch, jwt_secret):
     import routers.mobile as mobile_router
+
     monkeypatch.setattr(mobile_router, "check_and_reserve_usage_by_id_async", AsyncMock(return_value=(False, 0)))
     resp = mobile_client.post(
         "/api/v1/menu/analyze",
@@ -3337,6 +3752,7 @@ def test_mobile_analyze_quota_exceeded(mobile_client, monkeypatch, jwt_secret):
 
 def test_mobile_analyze_status_success(mobile_client, monkeypatch, jwt_secret):
     import services.mobile_service as mobile_svc
+
     task_id = mobile_svc.create_analysis_task(mobile_client.app.state.menu_tasks, user_id=42)
     mobile_svc.update_analysis_task(mobile_client.app.state.menu_tasks, task_id, "completed", "report text")
     resp = mobile_client.get(f"/api/v1/menu/analyze/{task_id}", headers=_mobile_auth_header(42))
@@ -3354,9 +3770,11 @@ def test_mobile_analyze_status_not_found(mobile_client, jwt_secret):
 
 # ========== Phase 3: menu history persistence ==========
 
+
 def test_create_menu_session_and_get(client):
     c, _ = client
     from database import create_menu_session, get_menu_session_by_id, get_menu_sessions_by_user
+
     sid = create_menu_session(user_id=1, image_type="menu", status="completed", result_text="report", report_json=None)
     assert sid
     session = get_menu_session_by_id(sid)
@@ -3370,8 +3788,27 @@ def test_create_menu_session_and_get(client):
 def test_create_menu_dish_and_get(client):
     c, _ = client
     from database import create_menu_dish, get_menu_dishes_by_session
-    create_menu_dish(session_id=1, seq=1, original_number="5", original_name="Nasi", translated_name="炒饭", safety="safe", attributes="Vegan", allergens="Peanut")
-    create_menu_dish(session_id=1, seq=2, original_number=None, original_name="Sate", translated_name="沙嗲", safety="caution", attributes=None, allergens=None)
+
+    create_menu_dish(
+        session_id=1,
+        seq=1,
+        original_number="5",
+        original_name="Nasi",
+        translated_name="炒饭",
+        safety="safe",
+        attributes="Vegan",
+        allergens="Peanut",
+    )
+    create_menu_dish(
+        session_id=1,
+        seq=2,
+        original_number=None,
+        original_name="Sate",
+        translated_name="沙嗲",
+        safety="caution",
+        attributes=None,
+        allergens=None,
+    )
     dishes = get_menu_dishes_by_session(1)
     assert len(dishes) == 2
     assert dishes[0]["original_name"] == "Nasi"
@@ -3381,6 +3818,7 @@ def test_create_menu_dish_and_get(client):
 def test_get_menu_sessions_by_user_ordering(client):
     c, _ = client
     from database import create_menu_session, get_menu_sessions_by_user
+
     create_menu_session(user_id=7, image_type="menu", status="completed", result_text="r1", report_json=None)
     create_menu_session(user_id=7, image_type="dish", status="completed", result_text="r2", report_json=None)
     sessions = get_menu_sessions_by_user(7, limit=10)
@@ -3404,7 +3842,15 @@ def test_persist_analysis_result_menu_type(client, monkeypatch):
         menu_report=MenuReport(
             risk_summary="ok",
             dishes=[
-                Dish(seq=1, original_number="5", original_name="Nasi", translated_name="炒饭", safety=DishSafety.SAFE, attributes=[], allergens=[]),
+                Dish(
+                    seq=1,
+                    original_number="5",
+                    original_name="Nasi",
+                    translated_name="炒饭",
+                    safety=DishSafety.SAFE,
+                    attributes=[],
+                    allergens=[],
+                ),
                 Dish(seq=2, original_name="Sate", translated_name="沙嗲", safety=DishSafety.CAUTION),
             ],
         ),
@@ -3448,6 +3894,7 @@ def test_mobile_menu_history_empty(mobile_client, jwt_secret):
 
 def test_mobile_menu_history_with_sessions(mobile_client, jwt_secret):
     import database as db
+
     db.create_menu_session(user_id=42, image_type="menu", status="completed", result_text="r1", report_json=None)
     db.create_menu_session(user_id=42, image_type="dish", status="completed", result_text="r2", report_json=None)
     resp = mobile_client.get("/api/v1/menu/history", headers=_mobile_auth_header(42))
@@ -3460,7 +3907,10 @@ def test_mobile_menu_history_with_sessions(mobile_client, jwt_secret):
 
 def test_mobile_menu_session_detail_success(mobile_client, jwt_secret):
     import database as db
-    sid = db.create_menu_session(user_id=42, image_type="menu", status="completed", result_text="report", report_json=None)
+
+    sid = db.create_menu_session(
+        user_id=42, image_type="menu", status="completed", result_text="report", report_json=None
+    )
     db.create_menu_dish(sid, 1, "5", "Nasi", "炒饭", "safe", "Vegan", "Peanut")
     db.create_menu_dish(sid, 2, None, "Sate", "沙嗲", "caution", None, None)
     resp = mobile_client.get(f"/api/v1/menu/{sid}", headers=_mobile_auth_header(42))
@@ -3481,15 +3931,20 @@ def test_mobile_menu_session_detail_not_found(mobile_client, jwt_secret):
 
 def test_mobile_menu_session_detail_forbidden(mobile_client, jwt_secret):
     import database as db
-    sid = db.create_menu_session(user_id=99, image_type="menu", status="completed", result_text="report", report_json=None)
+
+    sid = db.create_menu_session(
+        user_id=99, image_type="menu", status="completed", result_text="report", report_json=None
+    )
     resp = mobile_client.get(f"/api/v1/menu/{sid}", headers=_mobile_auth_header(42))
     assert resp.status_code == 403
 
 
 # ========== Phase 5: phone binding ==========
 
+
 def test_mobile_bind_phone_success(mobile_client, jwt_secret, monkeypatch):
     import routers.mobile as mobile_router
+
     monkeypatch.setattr(mobile_router, "send_phone_verification", AsyncMock(return_value="VAxxx"))
     resp = mobile_client.post(
         "/api/v1/auth/bind-phone",
@@ -3520,8 +3975,10 @@ def test_mobile_bind_phone_invalid_format(mobile_client, jwt_secret):
 
 def test_mobile_verify_code_success(mobile_client, jwt_secret, monkeypatch):
     import routers.mobile as mobile_router
+
     monkeypatch.setattr(mobile_router, "verify_phone_code", AsyncMock(return_value=True))
     import database as db
+
     uid = db.upsert_user_by_provider("apple", "apple_sub_123", target_language="zh")
     resp = mobile_client.post(
         "/api/v1/auth/verify-code",
@@ -3536,8 +3993,10 @@ def test_mobile_verify_code_success(mobile_client, jwt_secret, monkeypatch):
 
 def test_mobile_verify_code_merge_user(mobile_client, jwt_secret, monkeypatch):
     import routers.mobile as mobile_router
+
     monkeypatch.setattr(mobile_router, "verify_phone_code", AsyncMock(return_value=True))
     import database as db
+
     # 创建 WhatsApp 用户（已有手机号和过敏原设置）
     db.update_user_profile(
         "whatsapp:+8611111111111",
@@ -3548,7 +4007,9 @@ def test_mobile_verify_code_merge_user(mobile_client, jwt_secret, monkeypatch):
     )
     wa = db.get_user_profile("whatsapp:+8611111111111")
     # 创建 App 用户（OAuth 登录）
-    app_uid = db.upsert_user_by_provider("apple", "apple_sub_456", target_language="ja", ui_language="ja", daily_usage_count=10)
+    app_uid = db.upsert_user_by_provider(
+        "apple", "apple_sub_456", target_language="ja", ui_language="ja", daily_usage_count=10
+    )
     resp = mobile_client.post(
         "/api/v1/auth/verify-code",
         json={"phone_number": "+8611111111111", "code": "123456"},
@@ -3561,16 +4022,17 @@ def test_mobile_verify_code_merge_user(mobile_client, jwt_secret, monkeypatch):
     assert merged is not None
     assert merged["auth_provider"] == "apple"
     assert merged["provider_user_id"] == "apple_sub_456"
-    assert merged["target_language"] == "zh"          # WhatsApp 优先
-    assert merged["allergen_list"] == "peanuts"       # WhatsApp 优先
-    assert merged["ui_language"] == "ja"              # App 补充空字段
-    assert merged["daily_usage_count"] == 10          # 取较大值
+    assert merged["target_language"] == "zh"  # WhatsApp 优先
+    assert merged["allergen_list"] == "peanuts"  # WhatsApp 优先
+    assert merged["ui_language"] == "ja"  # App 补充空字段
+    assert merged["daily_usage_count"] == 10  # 取较大值
     # App 记录已删除
     assert db.get_user_profile_by_id(app_uid) is None
 
 
 def test_mobile_verify_code_wrong_code(mobile_client, jwt_secret, monkeypatch):
     import routers.mobile as mobile_router
+
     monkeypatch.setattr(mobile_router, "verify_phone_code", AsyncMock(return_value=False))
     resp = mobile_client.post(
         "/api/v1/auth/verify-code",
@@ -3583,6 +4045,7 @@ def test_mobile_verify_code_wrong_code(mobile_client, jwt_secret, monkeypatch):
 
 def test_db_get_user_profile_by_phone(client):
     import database as db
+
     db.update_user_profile("wa_test", phone_number="+8611111111111", target_language="zh")
     user = db.get_user_profile_by_phone("+8611111111111")
     assert user is not None
@@ -3592,23 +4055,29 @@ def test_db_get_user_profile_by_phone(client):
 
 def test_db_merge_users(client):
     import database as db
+
     # WhatsApp 用户
-    db.update_user_profile("wa_merge", phone_number="+8622222222222", target_language="zh", allergen_list="shellfish", daily_usage_count=3)
+    db.update_user_profile(
+        "wa_merge", phone_number="+8622222222222", target_language="zh", allergen_list="shellfish", daily_usage_count=3
+    )
     wa = db.get_user_profile("wa_merge")
     # App 用户
-    app_uid = db.upsert_user_by_provider("google", "google_sub", target_language="ko", ui_language="ko", daily_usage_count=8)
+    app_uid = db.upsert_user_by_provider(
+        "google", "google_sub", target_language="ko", ui_language="ko", daily_usage_count=8
+    )
     merged_id = db.merge_users(wa["id"], app_uid)
     assert merged_id == wa["id"]
     merged = db.get_user_profile_by_id(wa["id"])
-    assert merged["target_language"] == "zh"        # WA 优先
-    assert merged["allergen_list"] == "shellfish"   # WA 优先
-    assert merged["ui_language"] == "ko"            # App 补充
-    assert merged["daily_usage_count"] == 8         # 取大值
+    assert merged["target_language"] == "zh"  # WA 优先
+    assert merged["allergen_list"] == "shellfish"  # WA 优先
+    assert merged["ui_language"] == "ko"  # App 补充
+    assert merged["daily_usage_count"] == 8  # 取大值
     assert db.get_user_profile_by_id(app_uid) is None
 
 
 def test_db_merge_users_no_conflict(client):
     import database as db
+
     # WhatsApp 用户有部分字段，App 用户有其他字段
     db.update_user_profile("wa_partial", phone_number="+8633333333333", target_language="zh", daily_usage_count=5)
     wa = db.get_user_profile("wa_partial")
@@ -3623,12 +4092,16 @@ def test_db_merge_users_no_conflict(client):
 
 # ========== P0: Infrastructure ==========
 
+
 def test_cors_preflight(mobile_client):
-    resp = mobile_client.options("/api/v1/user/profile", headers={
-        "Origin": "http://localhost:3000",
-        "Access-Control-Request-Method": "PUT",
-        "Access-Control-Request-Headers": "Authorization",
-    })
+    resp = mobile_client.options(
+        "/api/v1/user/profile",
+        headers={
+            "Origin": "http://localhost:3000",
+            "Access-Control-Request-Method": "PUT",
+            "Access-Control-Request-Headers": "Authorization",
+        },
+    )
     assert resp.status_code == 200
     assert resp.headers.get("access-control-allow-origin") == "http://localhost:3000"
     assert "PUT" in (resp.headers.get("access-control-allow-methods") or "")
@@ -3642,6 +4115,7 @@ def test_swagger_ui_available(mobile_client):
 
 def test_db_favorites_crud(client):
     import database as db
+
     c, _ = client
     db.init_db()
     # 先创建菜单会话和菜品
@@ -3668,11 +4142,17 @@ def test_db_favorites_crud(client):
 
 def test_db_orders_crud(client):
     import database as db
+
     c, _ = client
     db.init_db()
     oid = db.create_order(
-        user_id=1, dish_name="Pad Thai", restaurant_name="Thai Corner",
-        price_original="120 THB", price_converted="24 CNY", currency="THB", note="辣",
+        user_id=1,
+        dish_name="Pad Thai",
+        restaurant_name="Thai Corner",
+        price_original="120 THB",
+        price_converted="24 CNY",
+        currency="THB",
+        note="辣",
     )
     assert oid > 0
 
@@ -3686,6 +4166,7 @@ def test_db_orders_crud(client):
 
 def test_db_delete_user_cascades(client):
     import database as db
+
     c, _ = client
     db.init_db()
     uid = db.upsert_user_by_provider("apple", "del_test", target_language="zh")
@@ -3704,8 +4185,10 @@ def test_db_delete_user_cascades(client):
 
 # ========== P1: User Profile CRUD ==========
 
+
 def test_update_profile_partial(mobile_client, jwt_secret):
     import database as db
+
     uid = db.upsert_user_by_provider("apple", "upd_test", target_language="zh", ui_language="en", home_currency="USD")
     resp = mobile_client.put(
         "/api/v1/user/profile",
@@ -3717,6 +4200,22 @@ def test_update_profile_partial(mobile_client, jwt_secret):
     assert data["target_language"] == "ja"
     assert data["destination_country"] == "Japan"
     assert data["ui_language"] == "en"  # 未变更
+
+
+def test_update_profile_empty_body(mobile_client, jwt_secret):
+    import database as db
+
+    uid = db.upsert_user_by_provider("apple", "upd_empty_test", target_language="zh", ui_language="en")
+    original = db.get_user_profile_by_id(uid)
+    resp = mobile_client.put(
+        "/api/v1/user/profile",
+        json={},
+        headers=_mobile_auth_header(uid),
+    )
+    assert resp.status_code == 200
+    data = resp.json()
+    assert data["target_language"] == original["target_language"]
+    assert data["ui_language"] == original["ui_language"]
 
 
 def test_update_profile_not_found(mobile_client, jwt_secret):
@@ -3731,6 +4230,7 @@ def test_update_profile_not_found(mobile_client, jwt_secret):
 
 def test_delete_profile_success(mobile_client, jwt_secret):
     import database as db
+
     uid = db.upsert_user_by_provider("apple", "del_prof_test", target_language="zh")
     resp = mobile_client.delete("/api/v1/user/profile", headers=_mobile_auth_header(uid))
     assert resp.status_code == 200
@@ -3740,6 +4240,7 @@ def test_delete_profile_success(mobile_client, jwt_secret):
 
 def test_delete_profile_cascades_data(mobile_client, jwt_secret):
     import database as db
+
     uid = db.upsert_user_by_provider("apple", "del_cascade_test", target_language="zh")
     sid = db.create_menu_session(user_id=uid, image_type="menu", status="completed", result_text="r", report_json=None)
     db.create_menu_dish(sid, 1, "1", "Ramen", "拉面", "safe", None, None)
@@ -3756,8 +4257,10 @@ def test_delete_profile_cascades_data(mobile_client, jwt_secret):
 
 # ========== P1.5: FCM Push Token ==========
 
+
 def test_fcm_token_update(mobile_client, jwt_secret):
     import database as db
+
     uid = db.upsert_user_by_provider("apple", "fcm_test", target_language="zh")
     resp = mobile_client.post(
         "/api/v1/user/fcm-token",
@@ -3773,6 +4276,7 @@ def test_fcm_token_update(mobile_client, jwt_secret):
 
 def test_fcm_token_clear(mobile_client, jwt_secret):
     import database as db
+
     uid = db.upsert_user_by_provider("apple", "fcm_clear_test", target_language="zh")
     db.update_user_fcm_token(uid, "token_to_clear", "android")
 
@@ -3795,10 +4299,13 @@ def test_fcm_token_update_not_found(mobile_client, jwt_secret):
 
 # ========== P1.5: Cloudinary Upload Signature ==========
 
+
 def test_upload_signature_success(mobile_client, jwt_secret, monkeypatch):
     import routers.mobile as mobile_router
+
     monkeypatch.setattr(
-        mobile_router, "generate_upload_signature",
+        mobile_router,
+        "generate_upload_signature",
         lambda: {
             "signature": "abc123",
             "timestamp": 1716048000,
@@ -3823,11 +4330,14 @@ def test_upload_signature_missing_config(mobile_client, jwt_secret):
 
 # ========== P2: Dish Interactions ==========
 
+
 def test_dish_order_phrase(mobile_client, jwt_secret, monkeypatch):
     import database as db
     import routers.mobile as mobile_router
+
     monkeypatch.setattr(
-        mobile_router, "generate_ordering_phrases",
+        mobile_router,
+        "generate_ordering_phrases",
         lambda dish_names, allergens, destination_lang, user_lang: "Mock phrase: " + dish_names[0],
     )
     uid = db.upsert_user_by_provider("apple", "phrase_test", target_language="zh")
@@ -3847,8 +4357,10 @@ def test_dish_order_phrase_not_found(mobile_client, jwt_secret):
 def test_dish_lore(mobile_client, jwt_secret, monkeypatch):
     import database as db
     import routers.mobile as mobile_router
+
     monkeypatch.setattr(
-        mobile_router, "generate_dish_lore",
+        mobile_router,
+        "generate_dish_lore",
         lambda original_name, translated_name, target_language, allergen_list: f"Lore: {original_name}",
     )
     uid = db.upsert_user_by_provider("apple", "lore_test", target_language="zh")
@@ -3867,8 +4379,10 @@ def test_dish_lore_not_found(mobile_client, jwt_secret):
 
 # ========== P2: Favorites ==========
 
+
 def test_favorite_create(mobile_client, jwt_secret):
     import database as db
+
     uid = db.upsert_user_by_provider("apple", "fav_test", target_language="zh")
     sid = db.create_menu_session(user_id=uid, image_type="menu", status="completed", result_text="r", report_json=None)
     db.create_menu_dish(sid, 1, "1", "Pho", "越南粉", "safe", None, None)
@@ -3881,6 +4395,7 @@ def test_favorite_create(mobile_client, jwt_secret):
 
 def test_favorite_delete(mobile_client, jwt_secret):
     import database as db
+
     uid = db.upsert_user_by_provider("apple", "fav_del_test", target_language="zh")
     sid = db.create_menu_session(user_id=uid, image_type="menu", status="completed", result_text="r", report_json=None)
     db.create_menu_dish(sid, 1, "1", "Laksa", "叻沙", "safe", None, None)
@@ -3895,6 +4410,7 @@ def test_favorite_delete(mobile_client, jwt_secret):
 
 def test_favorites_list(mobile_client, jwt_secret):
     import database as db
+
     uid = db.upsert_user_by_provider("apple", "fav_list_test", target_language="zh")
     sid = db.create_menu_session(user_id=uid, image_type="menu", status="completed", result_text="r", report_json=None)
     db.create_menu_dish(sid, 1, "1", "Mee Goreng", "炒面", "safe", None, None)
@@ -3909,6 +4425,7 @@ def test_favorites_list(mobile_client, jwt_secret):
 
 
 # ========== P2: Orders ==========
+
 
 def test_order_create(mobile_client, jwt_secret):
     uid = 42  # fixture 预置用户
@@ -3932,6 +4449,7 @@ def test_order_create(mobile_client, jwt_secret):
 
 def test_order_list(mobile_client, jwt_secret):
     import database as db
+
     uid = db.upsert_user_by_provider("apple", "order_list_test", target_language="zh")
     db.create_order(uid, dish_name="Roti Canai", restaurant_name="Mamak", price_original="5 MYR")
     db.create_order(uid, dish_name="Teh Tarik", restaurant_name="Mamak", price_original="3 MYR")
@@ -3946,6 +4464,7 @@ def test_order_list(mobile_client, jwt_secret):
 
 def test_order_delete(mobile_client, jwt_secret):
     import database as db
+
     uid = db.upsert_user_by_provider("apple", "order_del_test", target_language="zh")
     oid = db.create_order(uid, dish_name="Char Kway Teow")
 
@@ -3962,8 +4481,10 @@ def test_order_delete_not_found(mobile_client, jwt_secret):
 
 # ========== Admin Dashboard ==========
 
+
 def _admin_auth_header(admin_id: int = 1, role: str = "superadmin", tenant_id: int | None = None) -> dict[str, str]:
     from auth.admin_auth import create_admin_token
+
     token = create_admin_token(admin_id, role, tenant_id=tenant_id)
     return {"Authorization": f"Bearer {token}"}
 
@@ -3971,6 +4492,7 @@ def _admin_auth_header(admin_id: int = 1, role: str = "superadmin", tenant_id: i
 def test_admin_login_success(mobile_client, jwt_secret):
     import database as db
     from auth.admin_auth import hash_password
+
     db.create_admin_account("admin@test.com", hash_password("secret123"), name="Admin", role="superadmin")
 
     resp = mobile_client.post("/admin/api/v1/auth/login", json={"email": "admin@test.com", "password": "secret123"})
@@ -3983,6 +4505,7 @@ def test_admin_login_success(mobile_client, jwt_secret):
 def test_admin_login_wrong_password(mobile_client, jwt_secret):
     import database as db
     from auth.admin_auth import hash_password
+
     db.create_admin_account("admin2@test.com", hash_password("rightpass"), name="Admin2", role="superadmin")
 
     resp = mobile_client.post("/admin/api/v1/auth/login", json={"email": "admin2@test.com", "password": "wrongpass"})
@@ -3997,6 +4520,7 @@ def test_admin_login_missing_account(mobile_client, jwt_secret):
 def test_admin_auth_me(mobile_client, jwt_secret):
     import database as db
     from auth.admin_auth import hash_password
+
     admin_id = db.create_admin_account("admin3@test.com", hash_password("pass"), name="Admin3", role="superadmin")
 
     resp = mobile_client.get("/admin/api/v1/auth/me", headers=_admin_auth_header(admin_id, "superadmin"))
@@ -4009,6 +4533,7 @@ def test_admin_auth_me(mobile_client, jwt_secret):
 def test_admin_dashboard_stats(mobile_client, jwt_secret):
     import database as db
     from auth.admin_auth import hash_password
+
     admin_id = db.create_admin_account("admin4@test.com", hash_password("pass"), name="Admin4", role="superadmin")
     # 创建一些用户和会话数据
     uid = db.upsert_user_by_provider("apple", "dash_test", target_language="zh", destination_country="Indonesia")
@@ -4026,6 +4551,7 @@ def test_admin_dashboard_stats(mobile_client, jwt_secret):
 def test_admin_user_list(mobile_client, jwt_secret):
     import database as db
     from auth.admin_auth import hash_password
+
     admin_id = db.create_admin_account("admin5@test.com", hash_password("pass"), name="Admin5", role="superadmin")
     db.upsert_user_by_provider("apple", "list_user1", target_language="zh")
     db.upsert_user_by_provider("apple", "list_user2", target_language="ja")
@@ -4039,6 +4565,7 @@ def test_admin_user_list(mobile_client, jwt_secret):
 def test_admin_user_detail(mobile_client, jwt_secret):
     import database as db
     from auth.admin_auth import hash_password
+
     admin_id = db.create_admin_account("admin6@test.com", hash_password("pass"), name="Admin6", role="superadmin")
     uid = db.upsert_user_by_provider("apple", "detail_user", target_language="zh")
 
@@ -4052,6 +4579,7 @@ def test_admin_user_detail(mobile_client, jwt_secret):
 def test_admin_user_delete(mobile_client, jwt_secret):
     import database as db
     from auth.admin_auth import hash_password
+
     admin_id = db.create_admin_account("admin7@test.com", hash_password("pass"), name="Admin7", role="superadmin")
     uid = db.upsert_user_by_provider("apple", "del_user", target_language="zh")
 
@@ -4063,6 +4591,7 @@ def test_admin_user_delete(mobile_client, jwt_secret):
 def test_admin_menu_session_list(mobile_client, jwt_secret):
     import database as db
     from auth.admin_auth import hash_password
+
     admin_id = db.create_admin_account("admin8@test.com", hash_password("pass"), name="Admin8", role="superadmin")
     uid = db.upsert_user_by_provider("apple", "ms_user", target_language="zh")
     db.create_menu_session(user_id=uid, image_type="menu", status="completed", result_text="r", report_json=None)
@@ -4076,6 +4605,7 @@ def test_admin_menu_session_list(mobile_client, jwt_secret):
 def test_admin_menu_session_detail(mobile_client, jwt_secret):
     import database as db
     from auth.admin_auth import hash_password
+
     admin_id = db.create_admin_account("admin9@test.com", hash_password("pass"), name="Admin9", role="superadmin")
     uid = db.upsert_user_by_provider("apple", "msd_user", target_language="zh")
     sid = db.create_menu_session(user_id=uid, image_type="menu", status="completed", result_text="r", report_json=None)
@@ -4092,6 +4622,7 @@ def test_admin_menu_session_detail(mobile_client, jwt_secret):
 def test_admin_orders_list(mobile_client, jwt_secret):
     import database as db
     from auth.admin_auth import hash_password
+
     admin_id = db.create_admin_account("admin10@test.com", hash_password("pass"), name="Admin10", role="superadmin")
     uid = db.upsert_user_by_provider("apple", "ord_user", target_language="zh")
     db.create_order(uid, dish_name="Pad Thai")
@@ -4105,6 +4636,7 @@ def test_admin_orders_list(mobile_client, jwt_secret):
 def test_admin_top_dishes(mobile_client, jwt_secret):
     import database as db
     from auth.admin_auth import hash_password
+
     admin_id = db.create_admin_account("admin11@test.com", hash_password("pass"), name="Admin11", role="superadmin")
     uid = db.upsert_user_by_provider("apple", "top_user", target_language="zh")
     sid = db.create_menu_session(user_id=uid, image_type="menu", status="completed", result_text="r", report_json=None)
@@ -4133,6 +4665,7 @@ def test_admin_endpoint_role_check(mobile_client, jwt_secret):
 def test_admin_seed_default_account(client, monkeypatch):
     c, _ = client
     import database as db
+
     # 先清空 admin 表
     with db._connect() as conn:
         conn.execute("DELETE FROM admin_accounts")
@@ -4304,7 +4837,9 @@ def test_merchant_menu_list(mobile_client, jwt_secret):
     maid = db.create_admin_account("ml@t.com", hash_password("pw"), role="merchant_admin", tenant_id=tid)
     db.create_tenant_menu_item(tid, 0, "Ramen", "拉面", "30k")
     db.create_tenant_menu_item(tid, 1, "Sushi", "寿司", "40k")
-    resp = mobile_client.get("/admin/api/v1/merchant/menu", headers=_admin_auth_header(maid, "merchant_admin", tenant_id=tid))
+    resp = mobile_client.get(
+        "/admin/api/v1/merchant/menu", headers=_admin_auth_header(maid, "merchant_admin", tenant_id=tid)
+    )
     assert resp.status_code == 200
     data = resp.json()
     assert data["total"] == 2
@@ -4425,9 +4960,7 @@ def test_worker_analyze_menu_success(monkeypatch):
 
     ctx = {"http": MagicMock(), "twilio": MagicMock(), "rate_redis": MagicMock()}
     result = asyncio.run(
-        worker.analyze_menu(
-            ctx, "whatsapp:+123", "http://media", "nuts", target_lang="en", home_currency="USD"
-        )
+        worker.analyze_menu(ctx, "whatsapp:+123", "http://media", "nuts", target_lang="en", home_currency="USD")
     )
     assert result == "ok"
     fake_rates.assert_awaited_once()
@@ -4445,9 +4978,7 @@ def test_worker_analyze_menu_idr_skip_rate(monkeypatch):
 
     ctx = {"http": MagicMock(), "twilio": MagicMock(), "rate_redis": MagicMock()}
     result = asyncio.run(
-        worker.analyze_menu(
-            ctx, "whatsapp:+123", "http://media", "nuts", target_lang="en", home_currency="IDR"
-        )
+        worker.analyze_menu(ctx, "whatsapp:+123", "http://media", "nuts", target_lang="en", home_currency="IDR")
     )
     assert result == "ok"
     fake_rates.assert_not_awaited()
@@ -4463,9 +4994,7 @@ def test_worker_generate_phrase(monkeypatch):
     monkeypatch.setattr(menu_svc_mod, "generate_phrase_and_reply", fake_phrase)
 
     ctx = {"twilio": MagicMock()}
-    result = asyncio.run(
-        worker.generate_phrase(ctx, "whatsapp:+123", ["Nasi"], "nuts", "id", "en")
-    )
+    result = asyncio.run(worker.generate_phrase(ctx, "whatsapp:+123", ["Nasi"], "nuts", "id", "en"))
     assert result == "ok"
     fake_phrase.assert_awaited_once()
 
@@ -4835,14 +5364,17 @@ def test_menu_service_download_media_failure(monkeypatch):
 
     class _FakeResp:
         status = 404
+
         async def text(self):
             return "not found"
 
     class _FakeSession:
         async def __aenter__(self):
             return _FakeResp()
+
         async def __aexit__(self, *args):
             pass
+
         def get(self, url, auth=None, timeout=None):
             return _FakeSession()
 
@@ -5321,7 +5853,9 @@ def test_merchant_menu_update_not_found(mobile_client, jwt_secret):
     from auth.admin_auth import hash_password
 
     tid = db.create_tenant("T1", "t1-menu-update")
-    admin_id = db.create_admin_account("menu_update_admin@test.com", hash_password("pw"), role="merchant_admin", tenant_id=tid)
+    admin_id = db.create_admin_account(
+        "menu_update_admin@test.com", hash_password("pw"), role="merchant_admin", tenant_id=tid
+    )
 
     resp = mobile_client.put(
         "/admin/api/v1/merchant/menu/99999",
@@ -5337,7 +5871,9 @@ def test_merchant_menu_delete_not_found(mobile_client, jwt_secret):
     from auth.admin_auth import hash_password
 
     tid = db.create_tenant("T1", "t1-menu-delete")
-    admin_id = db.create_admin_account("menu_delete_admin@test.com", hash_password("pw"), role="merchant_admin", tenant_id=tid)
+    admin_id = db.create_admin_account(
+        "menu_delete_admin@test.com", hash_password("pw"), role="merchant_admin", tenant_id=tid
+    )
 
     resp = mobile_client.delete(
         "/admin/api/v1/merchant/menu/99999",
@@ -5451,6 +5987,7 @@ def test_mobile_menu_analyze_invalid_image_type(mobile_client, monkeypatch, jwt_
     monkeypatch.setattr("routers.mobile.check_and_reserve_usage_by_id_async", AsyncMock(return_value=(True, 19)))
 
     from io import BytesIO
+
     fake_file = BytesIO(b"fake content")
     fake_file.name = "test.txt"
 
@@ -5474,6 +6011,7 @@ def test_mobile_menu_analyze_too_large(mobile_client, monkeypatch, jwt_secret):
     monkeypatch.setattr("routers.mobile.check_and_reserve_usage_by_id_async", AsyncMock(return_value=(True, 19)))
 
     from io import BytesIO
+
     # 创建一个大于10MB的假 JPEG 图片（正确的 JPEG 头）
     fake_image = BytesIO(b"\xff\xd8\xff" + b"\x00" * (11 * 1024 * 1024))
     fake_image.name = "large.jpg"
@@ -5935,6 +6473,7 @@ def test_phrase_generator_api_error(monkeypatch):
         raise errors.APIError(code=429, response_json={"error": "rate limit"})
 
     import phrase_generator as pg_mod
+
     monkeypatch.setattr(pg_mod._client.aio.models, "generate_content", mock_generate)
 
     result = asyncio.run(generate_ordering_phrases(["Nasi Goreng"], "peanut"))
@@ -5949,6 +6488,7 @@ def test_phrase_generator_unexpected_error(monkeypatch):
         raise RuntimeError("unexpected")
 
     import phrase_generator as pg_mod
+
     monkeypatch.setattr(pg_mod._client.aio.models, "generate_content", mock_generate)
 
     result = asyncio.run(generate_ordering_phrases(["Nasi Goreng"], "peanut"))
@@ -5965,6 +6505,7 @@ def test_phrase_generator_empty_response(monkeypatch):
         return mock_resp
 
     import phrase_generator as pg_mod
+
     monkeypatch.setattr(pg_mod._client.aio.models, "generate_content", mock_generate)
 
     result = asyncio.run(generate_ordering_phrases(["Nasi Goreng"], "peanut"))
@@ -5981,6 +6522,7 @@ def test_phrase_generator_success(monkeypatch):
         return mock_resp
 
     import phrase_generator as pg_mod
+
     monkeypatch.setattr(pg_mod._client.aio.models, "generate_content", mock_generate)
 
     result = asyncio.run(generate_ordering_phrases(["Nasi Goreng"], "peanut"))
@@ -6000,6 +6542,7 @@ def test_dish_lore_api_error(monkeypatch):
         raise errors.APIError(code=500, response_json={"error": "server error"})
 
     import dish_lore as dl_mod
+
     monkeypatch.setattr(dl_mod._client.aio.models, "generate_content", mock_generate)
 
     result = asyncio.run(generate_dish_lore("Nasi Goreng", " Fried Rice", "en", "peanut"))
@@ -6014,6 +6557,7 @@ def test_dish_lore_unexpected_error(monkeypatch):
         raise RuntimeError("unexpected")
 
     import dish_lore as dl_mod
+
     monkeypatch.setattr(dl_mod._client.aio.models, "generate_content", mock_generate)
 
     result = asyncio.run(generate_dish_lore("Nasi Goreng", " Fried Rice", "en", "peanut"))
@@ -6030,6 +6574,7 @@ def test_dish_lore_empty_response(monkeypatch):
         return mock_resp
 
     import dish_lore as dl_mod
+
     monkeypatch.setattr(dl_mod._client.aio.models, "generate_content", mock_generate)
 
     result = asyncio.run(generate_dish_lore("Nasi Goreng", " Fried Rice", "en", "peanut"))
@@ -6071,6 +6616,7 @@ def test_menu_qa_api_error_429(monkeypatch):
         raise errors.APIError(code=429, response_json={"error": "rate limit"})
 
     import menu_qa as mq_mod
+
     monkeypatch.setattr(mq_mod._client.aio.models, "generate_content", mock_generate)
 
     result = asyncio.run(answer_menu_question("What is this?", [], "en", "peanut"))
@@ -6087,6 +6633,7 @@ def test_menu_qa_api_error_other(monkeypatch):
         raise errors.APIError(code=500, response_json={"error": "server error"})
 
     import menu_qa as mq_mod
+
     monkeypatch.setattr(mq_mod._client.aio.models, "generate_content", mock_generate)
 
     result = asyncio.run(answer_menu_question("What is this?", [], "en", "peanut"))
@@ -6101,6 +6648,7 @@ def test_menu_qa_unexpected_error(monkeypatch):
         raise RuntimeError("unexpected")
 
     import menu_qa as mq_mod
+
     monkeypatch.setattr(mq_mod._client.aio.models, "generate_content", mock_generate)
 
     result = asyncio.run(answer_menu_question("What is this?", [], "en", "peanut"))
@@ -6117,6 +6665,7 @@ def test_menu_qa_empty_response(monkeypatch):
         return mock_resp
 
     import menu_qa as mq_mod
+
     monkeypatch.setattr(mq_mod._client.aio.models, "generate_content", mock_generate)
 
     result = asyncio.run(answer_menu_question("What is this?", [], "en", "peanut"))
@@ -6242,6 +6791,7 @@ def test_admin_auth_require_role_wrong_role(jwt_secret):
 
     async def run():
         from auth.admin_auth import verify_admin_token
+
         payload = verify_admin_token(token)
         role_checker = require_role("superadmin")
         with pytest.raises(HTTPException) as exc_info:
@@ -6453,6 +7003,7 @@ def test_main_periodic_cleanup():
 
     mock_app = MagicMock()
     import time as time_mod
+
     now = time_mod.time()
 
     mock_app.state.menu_context = {
@@ -6466,14 +7017,14 @@ def test_main_periodic_cleanup():
 
     # 直接执行清理逻辑（模拟 _periodic_cleanup 的核心部分）
     expired_ctx = [
-        wid for wid, ctx in mock_app.state.menu_context.items()
-        if now - ctx.get("ts", 0) > _MENU_CONTEXT_TTL_SECONDS
+        wid for wid, ctx in mock_app.state.menu_context.items() if now - ctx.get("ts", 0) > _MENU_CONTEXT_TTL_SECONDS
     ]
     for wid in expired_ctx:
         del mock_app.state.menu_context[wid]
 
     expired_tasks = [
-        tid for tid, task in mock_app.state.menu_tasks.items()
+        tid
+        for tid, task in mock_app.state.menu_tasks.items()
         if now - task.get("created_at", 0) > _MENU_TASK_TTL_SECONDS
     ]
     for tid in expired_tasks:
@@ -6659,9 +7210,19 @@ def test_knowledge_base_build_grounding_context_with_dishes():
 
     dishes = [
         DishInfo(
-            id="test1", name_local="Test1", name_en="Test1", name_zh="测试1",
-            aliases=[], region="", ingredients=[], allergens=[], allergens_conditional=[],
-            is_halal=True, spice_level=1, tourist_friendly=1, notes="",
+            id="test1",
+            name_local="Test1",
+            name_en="Test1",
+            name_zh="测试1",
+            aliases=[],
+            region="",
+            ingredients=[],
+            allergens=[],
+            allergens_conditional=[],
+            is_halal=True,
+            spice_level=1,
+            tourist_friendly=1,
+            notes="",
         ),
     ]
     result = build_grounding_context(dishes)
@@ -6816,6 +7377,7 @@ def test_database_find_matching_dishes_with_data(tmp_path):
 
     # 创建一个简单的测试 JSON 文件
     import json
+
     test_data = {
         "dishes": [
             {
@@ -6885,6 +7447,7 @@ def test_ai_engine_api_error_429(monkeypatch):
         raise errors.APIError(code=429, response_json={"error": "rate limit"})
 
     import ai_engine as ae_mod
+
     monkeypatch.setattr(ae_mod._client.aio.models, "generate_content", mock_generate)
 
     result = asyncio.run(analyze_menu_with_allergens(_make_valid_jpeg(), "peanut"))
@@ -6902,6 +7465,7 @@ def test_ai_engine_api_error_404(monkeypatch):
         raise errors.APIError(code=404, response_json={"error": "not found"})
 
     import ai_engine as ae_mod
+
     monkeypatch.setattr(ae_mod._client.aio.models, "generate_content", mock_generate)
 
     result = asyncio.run(analyze_menu_with_allergens(_make_valid_jpeg(), "peanut"))
@@ -6919,6 +7483,7 @@ def test_ai_engine_api_error_400(monkeypatch):
         raise errors.APIError(code=400, response_json={"error": "bad request"})
 
     import ai_engine as ae_mod
+
     monkeypatch.setattr(ae_mod._client.aio.models, "generate_content", mock_generate)
 
     result = asyncio.run(analyze_menu_with_allergens(_make_valid_jpeg(), "peanut"))
@@ -6936,6 +7501,7 @@ def test_ai_engine_api_error_other(monkeypatch):
         raise errors.APIError(code=500, response_json={"error": "server error"})
 
     import ai_engine as ae_mod
+
     monkeypatch.setattr(ae_mod._client.aio.models, "generate_content", mock_generate)
 
     result = asyncio.run(analyze_menu_with_allergens(_make_valid_jpeg(), "peanut"))
@@ -6951,6 +7517,7 @@ def test_ai_engine_unexpected_error(monkeypatch):
         raise RuntimeError("unexpected")
 
     import ai_engine as ae_mod
+
     monkeypatch.setattr(ae_mod._client.aio.models, "generate_content", mock_generate)
 
     result = asyncio.run(analyze_menu_with_allergens(_make_valid_jpeg(), "peanut"))
@@ -6969,6 +7536,7 @@ def test_ai_engine_empty_response(monkeypatch):
         return mock_resp
 
     import ai_engine as ae_mod
+
     monkeypatch.setattr(ae_mod._client.aio.models, "generate_content", mock_generate)
 
     result = asyncio.run(analyze_menu_with_allergens(_make_valid_jpeg(), "peanut"))
@@ -6986,6 +7554,7 @@ def test_ai_engine_visual_api_error_429(monkeypatch):
         raise errors.APIError(code=429, response_json={"error": "rate limit"})
 
     import ai_engine as ae_mod
+
     monkeypatch.setattr(ae_mod._client.aio.models, "generate_content", mock_generate)
 
     result = asyncio.run(analyze_visual(_make_valid_jpeg(), "peanut"))
@@ -7003,6 +7572,7 @@ def test_ai_engine_visual_api_error_404(monkeypatch):
         raise errors.APIError(code=404, response_json={"error": "not found"})
 
     import ai_engine as ae_mod
+
     monkeypatch.setattr(ae_mod._client.aio.models, "generate_content", mock_generate)
 
     result = asyncio.run(analyze_visual(_make_valid_jpeg(), "peanut"))
@@ -7020,6 +7590,7 @@ def test_ai_engine_visual_api_error_400(monkeypatch):
         raise errors.APIError(code=400, response_json={"error": "bad request"})
 
     import ai_engine as ae_mod
+
     monkeypatch.setattr(ae_mod._client.aio.models, "generate_content", mock_generate)
 
     result = asyncio.run(analyze_visual(_make_valid_jpeg(), "peanut"))
@@ -7035,6 +7606,7 @@ def test_ai_engine_visual_unexpected_error(monkeypatch):
         raise RuntimeError("unexpected")
 
     import ai_engine as ae_mod
+
     monkeypatch.setattr(ae_mod._client.aio.models, "generate_content", mock_generate)
 
     result = asyncio.run(analyze_visual(_make_valid_jpeg(), "peanut"))
@@ -7053,6 +7625,7 @@ def test_ai_engine_visual_empty_response(monkeypatch):
         return mock_resp
 
     import ai_engine as ae_mod
+
     monkeypatch.setattr(ae_mod._client.aio.models, "generate_content", mock_generate)
 
     result = asyncio.run(analyze_visual(_make_valid_jpeg(), "peanut"))
@@ -7076,6 +7649,7 @@ def test_main_lifespan_grounding_failed(monkeypatch, tmp_path):
         raise RuntimeError("load failed")
 
     import main as main_mod
+
     monkeypatch.setattr(main_mod, "load_all_dishes", mock_load_all_dishes)
 
     async def run():
@@ -7192,8 +7766,12 @@ def test_config_admin_jwt_same_as_jwt():
 
     with pytest.raises((ValueError, Exception), match="ADMIN_JWT_SECRET must differ from JWT_SECRET"):
         Settings(
-            gemini_api_key="test", twilio_account_sid="test", twilio_auth_token="test",
-            twilio_number="test", jwt_secret="same", admin_jwt_secret="same",
+            gemini_api_key="test",
+            twilio_account_sid="test",
+            twilio_auth_token="test",
+            twilio_number="test",
+            jwt_secret="same",
+            admin_jwt_secret="same",
         )
 
 
@@ -7240,6 +7818,7 @@ def test_mobile_service_send_verification_success(monkeypatch):
         return MockClient()
 
     import services.mobile_service as ms_mod
+
     monkeypatch.setattr(ms_mod, "_get_twilio_verify_client", mock_get_client)
 
     async def run():
@@ -7277,6 +7856,7 @@ def test_mobile_service_verify_code_success(monkeypatch):
         verify = MockVerify()
 
     import services.mobile_service as ms_mod
+
     monkeypatch.setattr(ms_mod, "_get_twilio_verify_client", lambda: MockClient())
 
     async def run():
@@ -7326,7 +7906,9 @@ def test_admin_merchant_me_success(mobile_client, jwt_secret):
     from auth.admin_auth import hash_password
 
     tid = db.create_tenant("Merchant Me", f"merchant-me-{uuid.uuid4().hex[:8]}")
-    admin_id = db.create_admin_account("merchant_me@test.com", hash_password("pw"), role="merchant_admin", tenant_id=tid)
+    admin_id = db.create_admin_account(
+        "merchant_me@test.com", hash_password("pw"), role="merchant_admin", tenant_id=tid
+    )
 
     resp = mobile_client.get(
         "/admin/api/v1/merchant/me",
@@ -7361,7 +7943,9 @@ def test_admin_merchant_menu_create_success(mobile_client, jwt_secret):
     from auth.admin_auth import hash_password
 
     tid = db.create_tenant("Menu Create", f"menu-create-{uuid.uuid4().hex[:8]}")
-    admin_id = db.create_admin_account("menu_create@test.com", hash_password("pw"), role="merchant_admin", tenant_id=tid)
+    admin_id = db.create_admin_account(
+        "menu_create@test.com", hash_password("pw"), role="merchant_admin", tenant_id=tid
+    )
 
     resp = mobile_client.post(
         "/admin/api/v1/merchant/menu",
@@ -7379,7 +7963,9 @@ def test_admin_merchant_menu_update_success(mobile_client, jwt_secret):
     from auth.admin_auth import hash_password
 
     tid = db.create_tenant("Menu Update", f"menu-update-{uuid.uuid4().hex[:8]}")
-    admin_id = db.create_admin_account("menu_update@test.com", hash_password("pw"), role="merchant_admin", tenant_id=tid)
+    admin_id = db.create_admin_account(
+        "menu_update@test.com", hash_password("pw"), role="merchant_admin", tenant_id=tid
+    )
     item_id = db.create_tenant_menu_item(tid, seq=1, original_name="Old Name")
 
     resp = mobile_client.put(
@@ -7398,7 +7984,9 @@ def test_admin_merchant_menu_delete_success(mobile_client, jwt_secret):
     from auth.admin_auth import hash_password
 
     tid = db.create_tenant("Menu Delete", f"menu-delete-{uuid.uuid4().hex[:8]}")
-    admin_id = db.create_admin_account("menu_delete@test.com", hash_password("pw"), role="merchant_admin", tenant_id=tid)
+    admin_id = db.create_admin_account(
+        "menu_delete@test.com", hash_password("pw"), role="merchant_admin", tenant_id=tid
+    )
     item_id = db.create_tenant_menu_item(tid, seq=1, original_name="To Delete")
 
     resp = mobile_client.delete(
@@ -7737,6 +8325,7 @@ def test_menu_service_analyze_and_reply_error_path(monkeypatch):
     mock_send = AsyncMock()
 
     import menu_service as ms_mod
+
     monkeypatch.setattr(ms_mod, "download_twilio_media", mock_download)
     monkeypatch.setattr(ms_mod, "analyze_visual", mock_analyze)
     monkeypatch.setattr(ms_mod, "send_whatsapp", mock_send)
@@ -7744,10 +8333,19 @@ def test_menu_service_analyze_and_reply_error_path(monkeypatch):
     mock_http = MagicMock()
     mock_twilio = MagicMock()
 
-    asyncio.run(analyze_and_reply(
-        mock_http, mock_twilio, "whatsapp:+1234567890", "http://example.com/img",
-        "peanut", "zh", "CNY", 0.00046, None,
-    ))
+    asyncio.run(
+        analyze_and_reply(
+            mock_http,
+            mock_twilio,
+            "whatsapp:+1234567890",
+            "http://example.com/img",
+            "peanut",
+            "zh",
+            "CNY",
+            0.00046,
+            None,
+        )
+    )
     mock_send.assert_called_once()
 
 
@@ -7773,6 +8371,7 @@ def test_menu_service_analyze_and_reply_success_menu(monkeypatch):
     mock_callback = AsyncMock()
 
     import menu_service as ms_mod
+
     monkeypatch.setattr(ms_mod, "download_twilio_media", mock_download)
     monkeypatch.setattr(ms_mod, "analyze_visual", mock_analyze)
     monkeypatch.setattr(ms_mod, "send_whatsapp", mock_send)
@@ -7781,11 +8380,20 @@ def test_menu_service_analyze_and_reply_success_menu(monkeypatch):
     mock_http = MagicMock()
     mock_twilio = MagicMock()
 
-    asyncio.run(analyze_and_reply(
-        mock_http, mock_twilio, "whatsapp:+1234567890", "http://example.com/img",
-        "peanut", "zh", "CNY", 0.00046, None,
-        on_dishes_extracted=mock_callback,
-    ))
+    asyncio.run(
+        analyze_and_reply(
+            mock_http,
+            mock_twilio,
+            "whatsapp:+1234567890",
+            "http://example.com/img",
+            "peanut",
+            "zh",
+            "CNY",
+            0.00046,
+            None,
+            on_dishes_extracted=mock_callback,
+        )
+    )
     mock_send.assert_called_once()
 
 
@@ -7799,13 +8407,21 @@ def test_menu_service_generate_phrase_and_reply(monkeypatch):
     mock_send = AsyncMock()
 
     import menu_service as ms_mod
+
     monkeypatch.setattr(ms_mod, "generate_ordering_phrases", mock_generate)
     monkeypatch.setattr(ms_mod, "send_whatsapp", mock_send)
 
     mock_twilio = MagicMock()
-    asyncio.run(generate_phrase_and_reply(
-        mock_twilio, "whatsapp:+1234567890", ["Nasi Goreng"], "peanut", "id", "en",
-    ))
+    asyncio.run(
+        generate_phrase_and_reply(
+            mock_twilio,
+            "whatsapp:+1234567890",
+            ["Nasi Goreng"],
+            "peanut",
+            "id",
+            "en",
+        )
+    )
     mock_send.assert_called_once()
 
 
@@ -7820,15 +8436,20 @@ def test_menu_service_generate_dish_lore_and_reply_chinese(monkeypatch):
     mock_send = AsyncMock()
 
     import menu_service as ms_mod
+
     monkeypatch.setattr(dl_mod, "generate_dish_lore", mock_generate)
     monkeypatch.setattr(ms_mod, "send_whatsapp", mock_send)
 
     mock_twilio = MagicMock()
-    asyncio.run(generate_dish_lore_and_reply(
-        mock_twilio, "whatsapp:+1234567890",
-        {"original_name": "Nasi Goreng", "translated_name": "炒饭"},
-        "peanut", "zh",
-    ))
+    asyncio.run(
+        generate_dish_lore_and_reply(
+            mock_twilio,
+            "whatsapp:+1234567890",
+            {"original_name": "Nasi Goreng", "translated_name": "炒饭"},
+            "peanut",
+            "zh",
+        )
+    )
     mock_send.assert_called_once()
 
 
@@ -7843,14 +8464,21 @@ def test_menu_service_generate_menu_qa_and_reply_chinese(monkeypatch):
     mock_send = AsyncMock()
 
     import menu_service as ms_mod
+
     monkeypatch.setattr(mq_mod, "answer_menu_question", mock_answer)
     monkeypatch.setattr(ms_mod, "send_whatsapp", mock_send)
 
     mock_twilio = MagicMock()
-    asyncio.run(generate_menu_qa_and_reply(
-        mock_twilio, "whatsapp:+1234567890", "哪道最便宜?",
-        [{"seq": 1, "original_name": "Test"}], "zh", "peanut",
-    ))
+    asyncio.run(
+        generate_menu_qa_and_reply(
+            mock_twilio,
+            "whatsapp:+1234567890",
+            "哪道最便宜?",
+            [{"seq": 1, "original_name": "Test"}],
+            "zh",
+            "peanut",
+        )
+    )
     mock_send.assert_called_once()
 
 
@@ -8066,6 +8694,7 @@ def test_main_cors_with_origins(monkeypatch):
     import importlib
 
     import main as main_mod
+
     importlib.reload(main_mod)
 
 
@@ -8206,6 +8835,7 @@ def test_main_lifespan_cleanup_task_cancelled():
             raise asyncio.CancelledError()
 
         import main as main_mod
+
         main_mod.asyncio.sleep = mock_sleep
         try:
             await _periodic_cleanup(mock_app)
@@ -8305,7 +8935,9 @@ def test_admin_tenant_admin_delete_success(mobile_client, jwt_secret):
 
     admin_id = db.create_admin_account("ma_del_admin@test.com", hash_password("pw"), role="superadmin")
     tid = db.create_tenant("MA Del", f"ma-del-{uuid.uuid4().hex[:8]}")
-    ma_id = db.create_admin_account(f"ma_del_{uuid.uuid4().hex[:8]}@test.com", hash_password("pw"), role="merchant_admin", tenant_id=tid)
+    ma_id = db.create_admin_account(
+        f"ma_del_{uuid.uuid4().hex[:8]}@test.com", hash_password("pw"), role="merchant_admin", tenant_id=tid
+    )
 
     resp = mobile_client.delete(
         f"/admin/api/v1/tenants/{tid}/admins/{ma_id}",
@@ -8323,7 +8955,9 @@ def test_admin_tenant_admin_delete_notbelong(mobile_client, jwt_secret):
     admin_id = db.create_admin_account("ma_del_nb@test.com", hash_password("pw"), role="superadmin")
     tid1 = db.create_tenant("MA Del1", f"ma-del1-{uuid.uuid4().hex[:8]}")
     tid2 = db.create_tenant("MA Del2", f"ma-del2-{uuid.uuid4().hex[:8]}")
-    ma_id = db.create_admin_account(f"ma_nb_{uuid.uuid4().hex[:8]}@test.com", hash_password("pw"), role="merchant_admin", tenant_id=tid2)
+    ma_id = db.create_admin_account(
+        f"ma_nb_{uuid.uuid4().hex[:8]}@test.com", hash_password("pw"), role="merchant_admin", tenant_id=tid2
+    )
 
     resp = mobile_client.delete(
         f"/admin/api/v1/tenants/{tid1}/admins/{ma_id}",
@@ -8445,7 +9079,9 @@ def test_admin_tenant_admin_list_with_data(mobile_client, jwt_secret):
 
     admin_id = db.create_admin_account("admins_data@test.com", hash_password("pw"), role="superadmin")
     tid = db.create_tenant(f"Admins Data {uuid.uuid4().hex[:8]}", f"admins-data-{uuid.uuid4().hex[:8]}")
-    db.create_admin_account(f"ma_data_{uuid.uuid4().hex[:8]}@test.com", hash_password("pw"), role="merchant_admin", tenant_id=tid)
+    db.create_admin_account(
+        f"ma_data_{uuid.uuid4().hex[:8]}@test.com", hash_password("pw"), role="merchant_admin", tenant_id=tid
+    )
 
     resp = mobile_client.get(
         f"/admin/api/v1/tenants/{tid}/admins",
@@ -8462,8 +9098,9 @@ def test_admin_dashboard_stats_with_data(mobile_client, jwt_secret):
     from auth.admin_auth import hash_password
 
     admin_id = db.create_admin_account("dashboard_data@test.com", hash_password("pw"), role="superadmin")
-    uid = db.upsert_user_by_provider("apple", f"dash_data_{uuid.uuid4().hex[:8]}",
-                                      destination_country="Indonesia", allergen_list="peanut,shrimp")
+    uid = db.upsert_user_by_provider(
+        "apple", f"dash_data_{uuid.uuid4().hex[:8]}", destination_country="Indonesia", allergen_list="peanut,shrimp"
+    )
     db.create_menu_session(uid, "menu", "completed", "test", None)
     db.create_order(uid, "Nasi Goreng")
 
@@ -8560,6 +9197,7 @@ def test_main_lifespan_exchange_rates_loaded(monkeypatch):
         return {"USD": 0.000066}
 
     import main as main_mod
+
     monkeypatch.setattr(main_mod, "fetch_rates_from_api", mock_fetch)
 
     async def run():
@@ -8583,8 +9221,9 @@ def test_database_get_remaining_quota():
     assert quota == 10
 
     # 存在的用户
-    uid = db.upsert_user_by_provider("whatsapp", f"quota_wid_{uuid.uuid4().hex[:8]}",
-                                      phone_number=f"+628400{uuid.uuid4().hex[:4]}")
+    uid = db.upsert_user_by_provider(
+        "whatsapp", f"quota_wid_{uuid.uuid4().hex[:8]}", phone_number=f"+628400{uuid.uuid4().hex[:4]}"
+    )
     with db._connect() as conn:
         row = conn.execute("SELECT whatsapp_id FROM user_profiles WHERE id = ?", (uid,)).fetchone()
         wid = row["whatsapp_id"]
@@ -8604,8 +9243,9 @@ def test_database_get_remaining_quota_used():
     db.update_user_profile_by_id(uid, daily_usage_count=3, last_reset_date=today)
 
     with db._connect() as conn:
-        conn.execute("UPDATE user_profiles SET whatsapp_id = ? WHERE id = ?",
-                     (f"quota_used_wid_{uuid.uuid4().hex[:8]}", uid))
+        conn.execute(
+            "UPDATE user_profiles SET whatsapp_id = ? WHERE id = ?", (f"quota_used_wid_{uuid.uuid4().hex[:8]}", uid)
+        )
         row = conn.execute("SELECT whatsapp_id FROM user_profiles WHERE id = ?", (uid,)).fetchone()
         wid = row["whatsapp_id"]
 
@@ -8656,6 +9296,7 @@ def test_main_lifespan_startup_shutdown(monkeypatch):
         return 5
 
     import main as main_mod
+
     monkeypatch.setattr(main_mod, "fetch_rates_from_api", mock_fetch)
     monkeypatch.setattr(main_mod, "load_knowledge_base", mock_load_kb)
 
@@ -8687,10 +9328,8 @@ def test_admin_dashboard_stats_allergens(mobile_client, jwt_secret):
     from auth.admin_auth import hash_password
 
     admin_id = db.create_admin_account("dash_allergen@test.com", hash_password("pw"), role="superadmin")
-    db.upsert_user_by_provider("apple", f"allergen_user_{uuid.uuid4().hex[:8]}",
-                               allergen_list="peanut,shrimp,milk")
-    db.upsert_user_by_provider("apple", f"allergen_user2_{uuid.uuid4().hex[:8]}",
-                               allergen_list="peanut,egg")
+    db.upsert_user_by_provider("apple", f"allergen_user_{uuid.uuid4().hex[:8]}", allergen_list="peanut,shrimp,milk")
+    db.upsert_user_by_provider("apple", f"allergen_user2_{uuid.uuid4().hex[:8]}", allergen_list="peanut,egg")
 
     resp = mobile_client.get(
         "/admin/api/v1/dashboard/stats",
@@ -8707,10 +9346,8 @@ def test_admin_dashboard_stats_countries(mobile_client, jwt_secret):
     from auth.admin_auth import hash_password
 
     admin_id = db.create_admin_account("dash_country@test.com", hash_password("pw"), role="superadmin")
-    db.upsert_user_by_provider("apple", f"country_user_{uuid.uuid4().hex[:8]}",
-                               destination_country="Indonesia")
-    db.upsert_user_by_provider("apple", f"country_user2_{uuid.uuid4().hex[:8]}",
-                               destination_country="Thailand")
+    db.upsert_user_by_provider("apple", f"country_user_{uuid.uuid4().hex[:8]}", destination_country="Indonesia")
+    db.upsert_user_by_provider("apple", f"country_user2_{uuid.uuid4().hex[:8]}", destination_country="Thailand")
 
     resp = mobile_client.get(
         "/admin/api/v1/dashboard/stats",
@@ -8791,6 +9428,7 @@ def test_main_lifespan_cleanup_error(monkeypatch):
         raise RuntimeError("seed failed")
 
     import main as main_mod
+
     monkeypatch.setattr(main_mod, "seed_default_admin", mock_seed)
 
     async def run():
@@ -8810,6 +9448,7 @@ def test_main_lifespan_kb_error(monkeypatch):
         raise RuntimeError("kb load failed")
 
     import main as main_mod
+
     monkeypatch.setattr(main_mod, "load_knowledge_base", mock_load_kb)
 
     async def run():
@@ -8829,6 +9468,7 @@ def test_main_lifespan_grounding_error(monkeypatch):
         raise RuntimeError("load failed")
 
     import main as main_mod
+
     monkeypatch.setattr(main_mod, "load_all_dishes", mock_load_dishes)
 
     async def run():
@@ -8888,8 +9528,9 @@ def test_database_get_user_profile_by_phone_exists():
     """测试按手机号获取用户档案（存在）。"""
     import database as db
 
-    uid = db.upsert_user_by_provider("whatsapp", f"phone_exists_{uuid.uuid4().hex[:8]}",
-                                      phone_number=f"+628500{uuid.uuid4().hex[:4]}")
+    uid = db.upsert_user_by_provider(
+        "whatsapp", f"phone_exists_{uuid.uuid4().hex[:8]}", phone_number=f"+628500{uuid.uuid4().hex[:4]}"
+    )
     with db._connect() as conn:
         row = conn.execute("SELECT phone_number FROM user_profiles WHERE id = ?", (uid,)).fetchone()
         phone = row["phone_number"]
@@ -8936,7 +9577,8 @@ def test_main_lifespan_cleanup_success(monkeypatch):
 
         # 执行清理逻辑
         expired_ctx = [
-            wid for wid, ctx in mock_app.state.menu_context.items()
+            wid
+            for wid, ctx in mock_app.state.menu_context.items()
             if now - ctx.get("ts", 0) > _MENU_CONTEXT_TTL_SECONDS
         ]
         for wid in expired_ctx:
@@ -9027,10 +9669,8 @@ def test_database_upsert_user_by_provider_existing():
     import database as db
 
     unique = uuid.uuid4().hex[:8]
-    uid1 = db.upsert_user_by_provider("apple", f"upsert_exists_{unique}",
-                                       target_language="zh", allergen_list="peanut")
-    uid2 = db.upsert_user_by_provider("apple", f"upsert_exists_{unique}",
-                                       target_language="en")
+    uid1 = db.upsert_user_by_provider("apple", f"upsert_exists_{unique}", target_language="zh", allergen_list="peanut")
+    uid2 = db.upsert_user_by_provider("apple", f"upsert_exists_{unique}", target_language="en")
     assert uid1 == uid2
     user = db.get_user_profile_by_id(uid1)
     assert user["target_language"] == "en"
@@ -9067,6 +9707,7 @@ def test_main_lifespan_exchange_rates_none(monkeypatch):
         return None
 
     import main as main_mod
+
     monkeypatch.setattr(main_mod, "fetch_rates_from_api", mock_fetch)
 
     async def run():
@@ -9087,8 +9728,7 @@ def test_admin_auth_me_with_tenant(mobile_client, jwt_secret):
     from auth.admin_auth import hash_password
 
     tid = db.create_tenant("Auth Me Tenant", f"auth-me-{uuid.uuid4().hex[:8]}")
-    admin_id = db.create_admin_account("auth_me_tenant@test.com", hash_password("pw"),
-                                        role="superadmin", tenant_id=tid)
+    admin_id = db.create_admin_account("auth_me_tenant@test.com", hash_password("pw"), role="superadmin", tenant_id=tid)
 
     resp = mobile_client.get(
         "/admin/api/v1/auth/me",
@@ -9185,6 +9825,7 @@ def test_main_periodic_cleanup_with_expired():
 
     async def run():
         import asyncio as aio_mod
+
         call_count = 0
 
         async def mock_sleep(secs):
@@ -9230,6 +9871,7 @@ def test_main_periodic_cleanup_no_expired():
             raise asyncio.CancelledError()
 
         import main as main_mod
+
         main_mod.asyncio.sleep = mock_sleep
         try:
             await _periodic_cleanup(mock_app)
@@ -9297,11 +9939,21 @@ def test_oauth_apple_missing_kid(monkeypatch):
     monkeypatch.setattr(settings, "apple_bundle_id", "com.test.app")
 
     async def mock_fetch(*args, **kwargs):
-        return PyJWKSet([{"kty": "RSA", "kid": "other_key", "use": "sig", "alg": "RS256",
-                          "n": "0vx7agoebGcQSuuPiLJXZptN9nndrQmbXEps2aiAFbWhM78LhWx4cbbfAAtVT86zwu1RK7aPFFxuhDR1L6tSoc_BJECPebWKRXjBZCiFV4n3oknjhMstn64tZ_2W-5JsGY4Hc5n9yBXArwl93lqt7_RN5w6Cf0h4QyQ5v-65YGjQR0_FDW2QvzqY368QQMicAtaSqzs8KJZgnYb9c7d0zgdAZHzu6qMQvRL5hajrn1n91CbOpbISD08qNLyrdkt-bFTWhAI4vMQFh6WeZu0fM4lFd2NcRwr3XPksINHaQ-G_xBniIqbw0Ls1jF44-csFCur-kEgU8awapJzKnqDKgw",
-                          "e": "AQAB"}])
+        return PyJWKSet(
+            [
+                {
+                    "kty": "RSA",
+                    "kid": "other_key",
+                    "use": "sig",
+                    "alg": "RS256",
+                    "n": "0vx7agoebGcQSuuPiLJXZptN9nndrQmbXEps2aiAFbWhM78LhWx4cbbfAAtVT86zwu1RK7aPFFxuhDR1L6tSoc_BJECPebWKRXjBZCiFV4n3oknjhMstn64tZ_2W-5JsGY4Hc5n9yBXArwl93lqt7_RN5w6Cf0h4QyQ5v-65YGjQR0_FDW2QvzqY368QQMicAtaSqzs8KJZgnYb9c7d0zgdAZHzu6qMQvRL5hajrn1n91CbOpbISD08qNLyrdkt-bFTWhAI4vMQFh6WeZu0fM4lFd2NcRwr3XPksINHaQ-G_xBniIqbw0Ls1jF44-csFCur-kEgU8awapJzKnqDKgw",
+                    "e": "AQAB",
+                }
+            ]
+        )
 
     import services.oauth_verify as oauth_mod
+
     monkeypatch.setattr(oauth_mod, "_fetch_jwks", mock_fetch)
 
     async def run():
@@ -9328,11 +9980,21 @@ def test_oauth_google_missing_kid(monkeypatch):
     monkeypatch.setattr(settings, "google_client_id", "test_client_id")
 
     async def mock_fetch(*args, **kwargs):
-        return PyJWKSet([{"kty": "RSA", "kid": "other_key", "use": "sig", "alg": "RS256",
-                          "n": "0vx7agoebGcQSuuPiLJXZptN9nndrQmbXEps2aiAFbWhM78LhWx4cbbfAAtVT86zwu1RK7aPFFxuhDR1L6tSoc_BJECPebWKRXjBZCiFV4n3oknjhMstn64tZ_2W-5JsGY4Hc5n9yBXArwl93lqt7_RN5w6Cf0h4QyQ5v-65YGjQR0_FDW2QvzqY368QQMicAtaSqzs8KJZgnYb9c7d0zgdAZHzu6qMQvRL5hajrn1n91CbOpbISD08qNLyrdkt-bFTWhAI4vMQFh6WeZu0fM4lFd2NcRwr3XPksINHaQ-G_xBniIqbw0Ls1jF44-csFCur-kEgU8awapJzKnqDKgw",
-                          "e": "AQAB"}])
+        return PyJWKSet(
+            [
+                {
+                    "kty": "RSA",
+                    "kid": "other_key",
+                    "use": "sig",
+                    "alg": "RS256",
+                    "n": "0vx7agoebGcQSuuPiLJXZptN9nndrQmbXEps2aiAFbWhM78LhWx4cbbfAAtVT86zwu1RK7aPFFxuhDR1L6tSoc_BJECPebWKRXjBZCiFV4n3oknjhMstn64tZ_2W-5JsGY4Hc5n9yBXArwl93lqt7_RN5w6Cf0h4QyQ5v-65YGjQR0_FDW2QvzqY368QQMicAtaSqzs8KJZgnYb9c7d0zgdAZHzu6qMQvRL5hajrn1n91CbOpbISD08qNLyrdkt-bFTWhAI4vMQFh6WeZu0fM4lFd2NcRwr3XPksINHaQ-G_xBniIqbw0Ls1jF44-csFCur-kEgU8awapJzKnqDKgw",
+                    "e": "AQAB",
+                }
+            ]
+        )
 
     import services.oauth_verify as oauth_mod
+
     monkeypatch.setattr(oauth_mod, "_fetch_jwks", mock_fetch)
 
     async def run():
@@ -9507,6 +10169,7 @@ def test_database_init_db_schema_migration_columns(tmp_path, monkeypatch):
 
     # 调用 init_db 应触发列迁移
     import database as db_mod
+
     db_mod.init_db()
 
     # 验证新列已添加
@@ -9563,6 +10226,7 @@ def test_database_init_db_schema_migration_pk(tmp_path, monkeypatch):
 
     # 调用 init_db 应触发主键迁移
     import database as db_mod
+
     db_mod.init_db()
 
     # 验证 id 列已添加
@@ -9640,8 +10304,7 @@ def test_database_check_and_reserve_usage_rollback(monkeypatch):
     import database as db
 
     unique = uuid.uuid4().hex[:8]
-    uid = db.upsert_user_by_provider("whatsapp", f"rb_wa_{unique}",
-                                      phone_number=f"+628600{uuid.uuid4().hex[:4]}")
+    uid = db.upsert_user_by_provider("whatsapp", f"rb_wa_{unique}", phone_number=f"+628600{uuid.uuid4().hex[:4]}")
     with db._connect() as conn:
         wid = conn.execute("SELECT whatsapp_id FROM user_profiles WHERE id = ?", (uid,)).fetchone()["whatsapp_id"]
 
@@ -9693,8 +10356,7 @@ def test_database_merge_users_rollback(monkeypatch):
     import database as db
 
     unique = uuid.uuid4().hex[:8]
-    wa_id = db.upsert_user_by_provider("whatsapp", f"merge_wa_{unique}",
-                                       phone_number=f"+6281200{unique}")
+    wa_id = db.upsert_user_by_provider("whatsapp", f"merge_wa_{unique}", phone_number=f"+6281200{unique}")
     app_id = db.upsert_user_by_provider("apple", f"merge_app_{unique}", target_language="zh")
 
     monkeypatch.setattr(
@@ -9757,6 +10419,7 @@ def test_ai_engine_visual_other_error(monkeypatch):
         raise errors.APIError(code=503, response_json={"error": "service unavailable"})
 
     import ai_engine as ae_mod
+
     monkeypatch.setattr(ae_mod._client.aio.models, "generate_content", mock_generate)
 
     result = asyncio.run(analyze_visual(_make_valid_jpeg(), "peanut"))
@@ -9788,6 +10451,7 @@ def test_ai_engine_main_cli_with_image_str_result(monkeypatch, tmp_path, capsys)
     monkeypatch.setattr("logging_conf.setup_logging", lambda level: None)
 
     import ai_engine as ae
+
     monkeypatch.setattr(ae, "analyze_menu_with_allergens", lambda img, a: "test report string")
     monkeypatch.setattr("asyncio.run", lambda coro, *a, **kw: coro)
 
@@ -9812,6 +10476,7 @@ def test_ai_engine_main_cli_with_image_dict_result(monkeypatch, tmp_path, capsys
             return '{"key": "value"}'
 
     import ai_engine as ae
+
     monkeypatch.setattr(ae, "analyze_menu_with_allergens", lambda img, a: FakeResult())
     monkeypatch.setattr("asyncio.run", lambda coro, *a, **kw: coro)
 
@@ -9849,12 +10514,23 @@ def test_knowledge_base_find_matching_no_overlap(tmp_path, monkeypatch):
     db.init_db()
 
     test_data = {
-        "dishes": [{
-            "id": "satay", "name_local": "Satay", "name_en": "Satay", "name_zh": "沙爹",
-            "aliases": [], "region": "Indonesia", "ingredients": [], "allergens": [],
-            "allergens_conditional": [], "is_halal": True, "spice_level": 1,
-            "tourist_friendly": 1, "notes": "",
-        }]
+        "dishes": [
+            {
+                "id": "satay",
+                "name_local": "Satay",
+                "name_en": "Satay",
+                "name_zh": "沙爹",
+                "aliases": [],
+                "region": "Indonesia",
+                "ingredients": [],
+                "allergens": [],
+                "allergens_conditional": [],
+                "is_halal": True,
+                "spice_level": 1,
+                "tourist_friendly": 1,
+                "notes": "",
+            }
+        ]
     }
     json_path = tmp_path / "dishes.json"
     json_path.write_text(json.dumps(test_data))
@@ -9876,12 +10552,23 @@ def test_knowledge_base_find_matching_dedup(tmp_path, monkeypatch):
     db.init_db()
 
     test_data = {
-        "dishes": [{
-            "id": "nasi_goreng", "name_local": "Nasi Goreng", "name_en": "Fried Rice",
-            "name_zh": "炒饭", "aliases": ["fried rice"], "region": "Indonesia",
-            "ingredients": ["rice"], "allergens": [], "allergens_conditional": [],
-            "is_halal": True, "spice_level": 2, "tourist_friendly": 1, "notes": "",
-        }]
+        "dishes": [
+            {
+                "id": "nasi_goreng",
+                "name_local": "Nasi Goreng",
+                "name_en": "Fried Rice",
+                "name_zh": "炒饭",
+                "aliases": ["fried rice"],
+                "region": "Indonesia",
+                "ingredients": ["rice"],
+                "allergens": [],
+                "allergens_conditional": [],
+                "is_halal": True,
+                "spice_level": 2,
+                "tourist_friendly": 1,
+                "notes": "",
+            }
+        ]
     }
     json_path = tmp_path / "dishes.json"
     json_path.write_text(json.dumps(test_data))
@@ -9922,17 +10609,38 @@ def test_knowledge_base_find_matching_skip_empty_tokens(tmp_path, monkeypatch):
 
     # "goreng" 和 "sauce" 都在 stopwords 中，token 集为空
     test_data = {
-        "dishes": [{
-            "id": "only_stopwords", "name_local": "goreng", "name_en": "sauce",
-            "name_zh": "", "aliases": ["dan", "the"], "region": "",
-            "ingredients": [], "allergens": [], "allergens_conditional": [],
-            "is_halal": True, "spice_level": 0, "tourist_friendly": 0, "notes": "",
-        }, {
-            "id": "normal_dish", "name_local": "Satay", "name_en": "Satay",
-            "name_zh": "沙爹", "aliases": [], "region": "Indonesia",
-            "ingredients": [], "allergens": [], "allergens_conditional": [],
-            "is_halal": True, "spice_level": 1, "tourist_friendly": 1, "notes": "",
-        }]
+        "dishes": [
+            {
+                "id": "only_stopwords",
+                "name_local": "goreng",
+                "name_en": "sauce",
+                "name_zh": "",
+                "aliases": ["dan", "the"],
+                "region": "",
+                "ingredients": [],
+                "allergens": [],
+                "allergens_conditional": [],
+                "is_halal": True,
+                "spice_level": 0,
+                "tourist_friendly": 0,
+                "notes": "",
+            },
+            {
+                "id": "normal_dish",
+                "name_local": "Satay",
+                "name_en": "Satay",
+                "name_zh": "沙爹",
+                "aliases": [],
+                "region": "Indonesia",
+                "ingredients": [],
+                "allergens": [],
+                "allergens_conditional": [],
+                "is_halal": True,
+                "spice_level": 1,
+                "tourist_friendly": 1,
+                "notes": "",
+            },
+        ]
     }
     json_path = tmp_path / "dishes.json"
     json_path.write_text(json.dumps(test_data))
@@ -9949,6 +10657,7 @@ def test_knowledge_base_find_matching_skip_empty_tokens(tmp_path, monkeypatch):
 def test_infer_destination_lang_se_asia():
     """东南亚 UI 语言直接作为目的地语。"""
     from services.whatsapp_service import _infer_destination_lang
+
     for lang in ["id", "ms", "th", "vi", "tl"]:
         assert _infer_destination_lang(lang) == lang
 
@@ -9956,12 +10665,14 @@ def test_infer_destination_lang_se_asia():
 def test_parse_order_indices_no_match():
     """不匹配 order 模式的文本返回空列表。"""
     from services.whatsapp_service import _parse_order_indices
+
     assert _parse_order_indices("hello", 5) == []
 
 
 def test_parse_order_indices_invalid_number():
     """order 参数匹配正则但 int 转换失败时返回空列表。"""
     from services.whatsapp_service import _parse_order_indices
+
     # "order 1 2" 匹配 [\d,\s]+ 但 int("1 2") 抛 ValueError
     assert _parse_order_indices("order 1 2", 5) == []
 
@@ -10040,6 +10751,7 @@ def test_menu_service_analyze_and_reply_persist_exception(monkeypatch):
 
     import database as db_mod
     import menu_service as ms_mod
+
     monkeypatch.setattr(ms_mod, "download_twilio_media", mock_download)
     monkeypatch.setattr(ms_mod, "analyze_visual", mock_analyze)
     monkeypatch.setattr(ms_mod, "send_whatsapp", mock_send)
@@ -10048,10 +10760,19 @@ def test_menu_service_analyze_and_reply_persist_exception(monkeypatch):
 
     mock_http = MagicMock()
     mock_twilio = MagicMock()
-    asyncio.run(analyze_and_reply(
-        mock_http, mock_twilio, "whatsapp:+1234567890", "http://example.com/img",
-        "peanut", "zh", "CNY", 0.00046, None,
-    ))
+    asyncio.run(
+        analyze_and_reply(
+            mock_http,
+            mock_twilio,
+            "whatsapp:+1234567890",
+            "http://example.com/img",
+            "peanut",
+            "zh",
+            "CNY",
+            0.00046,
+            None,
+        )
+    )
     mock_send.assert_called_once()
 
 
@@ -10085,16 +10806,26 @@ def test_menu_service_analyze_and_reply_persist_exception_path(monkeypatch):
 
     import database as db_mod
     import menu_service as ms_mod
+
     monkeypatch.setattr(ms_mod, "download_twilio_media", mock_download)
     monkeypatch.setattr(ms_mod, "analyze_visual", mock_analyze)
     monkeypatch.setattr(ms_mod, "send_whatsapp", mock_send)
     monkeypatch.setattr(db_mod, "get_user_profile", lambda x: {"id": 1})
     monkeypatch.setattr(sc_mod, "persist_analysis_result", MagicMock(side_effect=RuntimeError("db error")))
 
-    asyncio.run(analyze_and_reply(
-        MagicMock(), MagicMock(), "wa:+1", "http://example.com/img",
-        "peanut", "zh", "CNY", 0.00046, None,
-    ))
+    asyncio.run(
+        analyze_and_reply(
+            MagicMock(),
+            MagicMock(),
+            "wa:+1",
+            "http://example.com/img",
+            "peanut",
+            "zh",
+            "CNY",
+            0.00046,
+            None,
+        )
+    )
     mock_send.assert_called_once()
 
 
@@ -10120,16 +10851,26 @@ def test_menu_service_analyze_and_reply_menu_callback_exception(monkeypatch):
 
     import database as db_mod
     import menu_service as ms_mod
+
     monkeypatch.setattr(ms_mod, "download_twilio_media", mock_download)
     monkeypatch.setattr(ms_mod, "analyze_visual", mock_analyze)
     monkeypatch.setattr(ms_mod, "send_whatsapp", mock_send)
     monkeypatch.setattr(db_mod, "get_user_profile", lambda x: {"id": 1})
 
-    asyncio.run(analyze_and_reply(
-        MagicMock(), MagicMock(), "wa:+1", "http://example.com/img",
-        "peanut", "zh", "CNY", 0.00046, None,
-        on_dishes_extracted=mock_callback,
-    ))
+    asyncio.run(
+        analyze_and_reply(
+            MagicMock(),
+            MagicMock(),
+            "wa:+1",
+            "http://example.com/img",
+            "peanut",
+            "zh",
+            "CNY",
+            0.00046,
+            None,
+            on_dishes_extracted=mock_callback,
+        )
+    )
     mock_send.assert_called_once()
 
 
@@ -10146,6 +10887,7 @@ def test_phrase_generator_other_api_error(monkeypatch):
         raise errors.APIError(code=500, response_json={"error": "server error"})
 
     import phrase_generator as pg_mod
+
     monkeypatch.setattr(pg_mod._client.aio.models, "generate_content", mock_generate)
 
     result = asyncio.run(generate_ordering_phrases(["Nasi Goreng"], "peanut"))
@@ -10172,6 +10914,7 @@ def test_mobile_auth_refresh_invalid_token_error(mobile_client, monkeypatch, jwt
 
     def mock_verify(*args, **kwargs):
         import jwt as pyjwt
+
         raise pyjwt.InvalidTokenError("invalid")
 
     monkeypatch.setattr(mobile_router, "verify_token", mock_verify)
@@ -10210,6 +10953,7 @@ def test_mobile_menu_analyze_invalid_file_header(mobile_client, monkeypatch, jwt
     monkeypatch.setattr("routers.mobile.check_and_reserve_usage_by_id_async", AsyncMock(return_value=(True, 19)))
 
     from io import BytesIO
+
     fake_image = BytesIO(b"\x00\x00\x00\x00" + b"\x00" * 100)
     fake_image.name = "fake.jpg"
 
@@ -10287,11 +11031,14 @@ async def test_webhook_safe_background_run_exception(monkeypatch):
 def test_webhook_location_empty_payload(client):
     """where: 后面跟空字符串时返回 location_too_long 提示。"""
     c, _ = client
-    r = c.post("/webhook", data={
-        "From": "whatsapp:+8613800000304",
-        "Body": "where:",
-        "NumMedia": "0",
-    })
+    r = c.post(
+        "/webhook",
+        data={
+            "From": "whatsapp:+8613800000304",
+            "Body": "where:",
+            "NumMedia": "0",
+        },
+    )
     assert r.status_code == 200
     text = _decoded(r)
     assert "64" in text
@@ -10300,11 +11047,14 @@ def test_webhook_location_empty_payload(client):
 def test_webhook_dislike_empty_payload(client):
     """dislike: 后面紧跟空字符串时返回 allergy_empty 提示。"""
     c, _ = client
-    r = c.post("/webhook", data={
-        "From": "whatsapp:+8613800000305",
-        "Body": "dislike:",
-        "NumMedia": "0",
-    })
+    r = c.post(
+        "/webhook",
+        data={
+            "From": "whatsapp:+8613800000305",
+            "Body": "dislike:",
+            "NumMedia": "0",
+        },
+    )
     assert r.status_code == 200
     text = _decoded(r)
     assert "过敏" in text or "allerg" in text.lower()
@@ -10313,11 +11063,14 @@ def test_webhook_dislike_empty_payload(client):
 def test_webhook_like_empty_payload(client):
     """like: 后面紧跟空字符串时返回 allergy_empty 提示。"""
     c, _ = client
-    r = c.post("/webhook", data={
-        "From": "whatsapp:+8613800000306",
-        "Body": "like:",
-        "NumMedia": "0",
-    })
+    r = c.post(
+        "/webhook",
+        data={
+            "From": "whatsapp:+8613800000306",
+            "Body": "like:",
+            "NumMedia": "0",
+        },
+    )
     assert r.status_code == 200
     text = _decoded(r)
     assert "过敏" in text or "allerg" in text.lower()
@@ -10326,11 +11079,14 @@ def test_webhook_like_empty_payload(client):
 def test_webhook_dislike_empty_after_normalization(client):
     """dislike: ,,, 全部分隔符经标准化后为空 → allergy_empty。"""
     c, _ = client
-    r = c.post("/webhook", data={
-        "From": "whatsapp:+8613800000307",
-        "Body": "dislike: ,,,",
-        "NumMedia": "0",
-    })
+    r = c.post(
+        "/webhook",
+        data={
+            "From": "whatsapp:+8613800000307",
+            "Body": "dislike: ,,,",
+            "NumMedia": "0",
+        },
+    )
     assert r.status_code == 200
     text = _decoded(r)
     assert "过敏" in text or "allerg" in text.lower()
@@ -10339,11 +11095,14 @@ def test_webhook_dislike_empty_after_normalization(client):
 def test_webhook_like_empty_after_normalization(client):
     """like: ,,, 全部分隔符经标准化后为空 → allergy_empty。"""
     c, _ = client
-    r = c.post("/webhook", data={
-        "From": "whatsapp:+8613800000308",
-        "Body": "like: ,,,",
-        "NumMedia": "0",
-    })
+    r = c.post(
+        "/webhook",
+        data={
+            "From": "whatsapp:+8613800000308",
+            "Body": "like: ,,,",
+            "NumMedia": "0",
+        },
+    )
     assert r.status_code == 200
     text = _decoded(r)
     assert "过敏" in text or "allerg" in text.lower()
@@ -10352,11 +11111,14 @@ def test_webhook_like_empty_after_normalization(client):
 def test_webhook_like_too_long(client):
     """like: 的超长输入触发 allergy_too_long 提示。"""
     c, _ = client
-    r = c.post("/webhook", data={
-        "From": "whatsapp:+8613800000309",
-        "Body": "like: " + "x" * 500,
-        "NumMedia": "0",
-    })
+    r = c.post(
+        "/webhook",
+        data={
+            "From": "whatsapp:+8613800000309",
+            "Body": "like: " + "x" * 500,
+            "NumMedia": "0",
+        },
+    )
     assert r.status_code == 200
     text = _decoded(r)
     assert "200" in text
@@ -10365,11 +11127,14 @@ def test_webhook_like_too_long(client):
 def test_webhook_save_no_profile(client):
     """用户不存在时 save 1 返回 no_recent_menu（+1 不触发 auto-profile）。"""
     c, _ = client
-    r = c.post("/webhook", data={
-        "From": "whatsapp:+14155551213",
-        "Body": "save 1",
-        "NumMedia": "0",
-    })
+    r = c.post(
+        "/webhook",
+        data={
+            "From": "whatsapp:+14155551213",
+            "Body": "save 1",
+            "NumMedia": "0",
+        },
+    )
     assert r.status_code == 200
     text = _decoded(r)
     assert "最近" in text or "no recent" in text.lower()
@@ -10379,6 +11144,7 @@ def test_webhook_save_no_sessions(client):
     """用户有 profile 但无菜单历史时 save 1 返回 no_recent_menu。"""
     c, _ = client
     import database as db
+
     user = "whatsapp:+8613800000311"
     db.update_user_profile(user, target_language="zh")
 
@@ -10391,11 +11157,14 @@ def test_webhook_save_no_sessions(client):
 def test_webhook_ate_no_profile(client):
     """用户不存在时 ate 返回 profile_missing（+1 号码不触发 auto-profile-creation）。"""
     c, _ = client
-    r = c.post("/webhook", data={
-        "From": "whatsapp:+14155551212",
-        "Body": "ate Nasi Goreng",
-        "NumMedia": "0",
-    })
+    r = c.post(
+        "/webhook",
+        data={
+            "From": "whatsapp:+14155551212",
+            "Body": "ate Nasi Goreng",
+            "NumMedia": "0",
+        },
+    )
     assert r.status_code == 200
     text = _decoded(r)
     assert "profile" in text.lower() or "请先" in text or "设置" in text
@@ -10404,11 +11173,14 @@ def test_webhook_ate_no_profile(client):
 def test_webhook_delete_all_no_profile(client):
     """用户不存在时 delete: all 仍能正常返回删除成功（+1 不触发 auto-profile）。"""
     c, _ = client
-    r = c.post("/webhook", data={
-        "From": "whatsapp:+14155551214",
-        "Body": "delete: all",
-        "NumMedia": "0",
-    })
+    r = c.post(
+        "/webhook",
+        data={
+            "From": "whatsapp:+14155551214",
+            "Body": "delete: all",
+            "NumMedia": "0",
+        },
+    )
     assert r.status_code == 200
     text = _decoded(r)
     assert "删除" in text or "deleted" in text.lower()
@@ -10418,6 +11190,7 @@ def test_webhook_favorites_profile_no_favs(client):
     """用户有 profile 但无收藏时 favorites 仍返回空提示。"""
     c, _ = client
     import database as db
+
     user = "whatsapp:+8613800000314"
     db.update_user_profile(user, target_language="zh")
 
@@ -10431,6 +11204,7 @@ def test_webhook_records_profile_no_orders(client):
     """用户有 profile 但无消费记录时 records 返回空提示。"""
     c, _ = client
     import database as db
+
     user = "whatsapp:+8613800000315"
     db.update_user_profile(user, target_language="zh")
 
@@ -10443,11 +11217,14 @@ def test_webhook_records_profile_no_orders(client):
 def test_webhook_favorites_no_profile(client):
     """用户不存在时 favorites 返回空提示（+1 不触发 auto-profile）。"""
     c, _ = client
-    r = c.post("/webhook", data={
-        "From": "whatsapp:+14155551215",
-        "Body": "favorites",
-        "NumMedia": "0",
-    })
+    r = c.post(
+        "/webhook",
+        data={
+            "From": "whatsapp:+14155551215",
+            "Body": "favorites",
+            "NumMedia": "0",
+        },
+    )
     assert r.status_code == 200
     text = _decoded(r)
     assert "暂无" in text or "No favorites" in text
@@ -10456,11 +11233,14 @@ def test_webhook_favorites_no_profile(client):
 def test_webhook_records_no_profile(client):
     """用户不存在时 records 返回空提示（+1 不触发 auto-profile）。"""
     c, _ = client
-    r = c.post("/webhook", data={
-        "From": "whatsapp:+14155551216",
-        "Body": "records",
-        "NumMedia": "0",
-    })
+    r = c.post(
+        "/webhook",
+        data={
+            "From": "whatsapp:+14155551216",
+            "Body": "records",
+            "NumMedia": "0",
+        },
+    )
     assert r.status_code == 200
     text = _decoded(r)
     assert "暂无" in text or "No consumption" in text
@@ -10470,18 +11250,24 @@ def test_webhook_save_no_profile_ate_first(client):
     """ate 命令先覆盖保存，clear profile，验证 save 不崩（+1 号码不 auto-create profile）。"""
     c, _ = client
     # 先发 ate，trigger 失败（无 profile）
-    r1 = c.post("/webhook", data={
-        "From": "whatsapp:+14155551217",
-        "Body": "ate Nasi",
-        "NumMedia": "0",
-    })
+    r1 = c.post(
+        "/webhook",
+        data={
+            "From": "whatsapp:+14155551217",
+            "Body": "ate Nasi",
+            "NumMedia": "0",
+        },
+    )
     assert r1.status_code == 200
     # 再发 save，也不崩
-    r2 = c.post("/webhook", data={
-        "From": "whatsapp:+14155551217",
-        "Body": "save 1",
-        "NumMedia": "0",
-    })
+    r2 = c.post(
+        "/webhook",
+        data={
+            "From": "whatsapp:+14155551217",
+            "Body": "save 1",
+            "NumMedia": "0",
+        },
+    )
     assert r2.status_code == 200
     text = _decoded(r2)
     assert "最近" in text or "no recent" in text.lower()
@@ -10498,7 +11284,9 @@ def test_mobile_logout_exception(mobile_client, jwt_secret, monkeypatch):
         raise RuntimeError("db error")
 
     monkeypatch.setattr(mobile_router, "revoke_refresh_token", _boom)
-    resp = mobile_client.post("/api/v1/auth/logout", json={"refresh_token": "bad.token"}, headers=_mobile_auth_header(42))
+    resp = mobile_client.post(
+        "/api/v1/auth/logout", json={"refresh_token": "bad.token"}, headers=_mobile_auth_header(42)
+    )
     assert resp.status_code == 200
     assert resp.json()["message"] == "退出成功"
 
@@ -10525,6 +11313,7 @@ def test_admin_tenant_admin_delete_tenant_not_found(mobile_client, jwt_secret):
 def test_admin_push_single_user_success(mobile_client, jwt_secret, monkeypatch):
     """推送通知：单用户推送成功。"""
     from routers.admin import _push_rate_limit
+
     _push_rate_limit.clear()
 
     fake_send = AsyncMock(return_value="fcm_msg_id")
@@ -10549,6 +11338,7 @@ def test_admin_push_single_user_success(mobile_client, jwt_secret, monkeypatch):
 def test_admin_push_broadcast(mobile_client, jwt_secret, monkeypatch):
     """推送通知：广播推送（含无 token 用户被跳过 + 推送失败计数）。"""
     from routers.admin import _push_rate_limit
+
     _push_rate_limit.clear()
 
     fake_send = AsyncMock(side_effect=["fcm_msg_id", None, "fcm_msg_id"])
@@ -10583,6 +11373,7 @@ def test_admin_push_broadcast(mobile_client, jwt_secret, monkeypatch):
 def test_admin_push_single_user_failed(mobile_client, jwt_secret, monkeypatch):
     """推送通知：单用户推送接口返回 None（失败）。"""
     from routers.admin import _push_rate_limit
+
     _push_rate_limit.clear()
 
     fake_send = AsyncMock(return_value=None)
@@ -10767,6 +11558,7 @@ def test_admin_tenant_update_not_found_race_condition(mobile_client, jwt_secret,
 def test_admin_push_broadcast_skip_empty_token(mobile_client, jwt_secret, monkeypatch):
     """广播推送中空字符串 token 的用户跳过。"""
     from routers.admin import _push_rate_limit
+
     _push_rate_limit.clear()
 
     fake_send = AsyncMock(side_effect=["msg1", "msg2"])
@@ -10801,7 +11593,9 @@ def test_admin_merchant_me_tenant_not_found(mobile_client, jwt_secret):
     from auth.admin_auth import hash_password
 
     maid = db.create_admin_account("merchant_me_nf@t.com", hash_password("pw"), role="merchant_admin", tenant_id=999999)
-    resp = mobile_client.get("/admin/api/v1/merchant/me", headers=_admin_auth_header(maid, "merchant_admin", tenant_id=999999))
+    resp = mobile_client.get(
+        "/admin/api/v1/merchant/me", headers=_admin_auth_header(maid, "merchant_admin", tenant_id=999999)
+    )
     assert resp.status_code == 404
 
 
@@ -10887,19 +11681,24 @@ def test_webhook_image_processing_exchange_rate(client, monkeypatch):
     monkeypatch.setattr(webhook_mod, "_is_twilio_media_url", lambda _: True)
     monkeypatch.setattr("routers.webhook.check_and_reserve_usage_async", AsyncMock(return_value=(True, 5)))
     monkeypatch.setattr("routers.webhook.menu_service.send_whatsapp", AsyncMock())
+
     # 让 analyze_and_reply 调用 on_dishes_extracted 来覆盖 line 157
     async def _call_callback(**kw):
         if kw.get("on_dishes_extracted"):
             await kw["on_dishes_extracted"](user, [{"name": "Nasi Goreng"}])
         return "mock report"
+
     monkeypatch.setattr("routers.webhook.menu_service.analyze_and_reply", _call_callback)
 
-    r = c.post("/webhook", data={
-        "From": user,
-        "Body": "",
-        "NumMedia": "1",
-        "MediaUrl0": "https://api.twilio.com/2010-04-01/Accounts/ACxxx/Messages/MMxxx/Media/MExxx",
-    })
+    r = c.post(
+        "/webhook",
+        data={
+            "From": user,
+            "Body": "",
+            "NumMedia": "1",
+            "MediaUrl0": "https://api.twilio.com/2010-04-01/Accounts/ACxxx/Messages/MMxxx/Media/MExxx",
+        },
+    )
     assert r.status_code == 200
     text = _decoded(r)
     assert "解析" in text or "analyzing" in text.lower()
@@ -10919,14 +11718,19 @@ def test_webhook_image_new_user_post_analysis_tips_fails(client, monkeypatch):
     monkeypatch.setattr(webhook_mod, "_is_twilio_media_url", lambda _: True)
     monkeypatch.setattr("routers.webhook.check_and_reserve_usage_async", AsyncMock(return_value=(True, 5)))
     # 让 post-analysis tips 里的 send_whatsapp 抛异常
-    monkeypatch.setattr("routers.webhook.menu_service.send_whatsapp", AsyncMock(side_effect=RuntimeError("twilio error")))
+    monkeypatch.setattr(
+        "routers.webhook.menu_service.send_whatsapp", AsyncMock(side_effect=RuntimeError("twilio error"))
+    )
 
-    r = c.post("/webhook", data={
-        "From": user,
-        "Body": "",
-        "NumMedia": "1",
-        "MediaUrl0": "https://api.twilio.com/2010-04-01/Accounts/ACxxx/Messages/MMxxx/Media/MExxx",
-    })
+    r = c.post(
+        "/webhook",
+        data={
+            "From": user,
+            "Body": "",
+            "NumMedia": "1",
+            "MediaUrl0": "https://api.twilio.com/2010-04-01/Accounts/ACxxx/Messages/MMxxx/Media/MExxx",
+        },
+    )
     assert r.status_code == 200
     text = _decoded(r)
     assert "解析" in text or "analyzing" in text.lower()
@@ -10948,6 +11752,7 @@ def test_webhook_is_twilio_media_url_exception(monkeypatch):
 if __name__ == "__main__":
     import subprocess
     import sys
+
     result = subprocess.run(
         [".venv/bin/pytest", __file__, "-v", "--tb=short"],
         cwd=os.path.dirname(os.path.abspath(__file__)) or ".",
@@ -10955,6 +11760,7 @@ if __name__ == "__main__":
     sys.exit(result.returncode)
     import subprocess
     import sys
+
     result = subprocess.run(
         [".venv/bin/pytest", __file__, "-v", "--tb=short"],
         cwd=os.path.dirname(os.path.abspath(__file__)) or ".",
@@ -10962,6 +11768,7 @@ if __name__ == "__main__":
     sys.exit(result.returncode)
     import subprocess
     import sys
+
     result = subprocess.run(
         [".venv/bin/pytest", __file__, "-v", "--tb=short"],
         cwd=os.path.dirname(os.path.abspath(__file__)) or ".",

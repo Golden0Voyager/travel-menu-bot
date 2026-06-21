@@ -3,6 +3,7 @@
 设计：所有函数接收显式参数（aiohttp 会话、Twilio 客户端、汇率等），不依赖任何调度框架 ctx，
 让 FastAPI BackgroundTasks 和 arq worker 两种部署形态都能复用。
 """
+
 from __future__ import annotations
 
 import asyncio
@@ -30,7 +31,10 @@ async def send_whatsapp(twilio: TwilioClient, to: str, body: str) -> None:
     """把同步 Twilio SDK 丢到线程池。长消息按段落自动切分发送。"""
     if len(body) <= _TWILIO_MSG_LIMIT:
         await asyncio.to_thread(
-            twilio.messages.create, body=body, from_=settings.twilio_number, to=to,
+            twilio.messages.create,
+            body=body,
+            from_=settings.twilio_number,
+            to=to,
         )
         return
 
@@ -39,7 +43,7 @@ async def send_whatsapp(twilio: TwilioClient, to: str, body: str) -> None:
     current_part = ""
     for paragraph in body.split("\n"):
         if len(current_part) + len(paragraph) + 1 < _TWILIO_MSG_LIMIT:
-            current_part += (paragraph + "\n")
+            current_part += paragraph + "\n"
         else:
             if current_part:
                 parts.append(current_part.strip())
@@ -51,10 +55,12 @@ async def send_whatsapp(twilio: TwilioClient, to: str, body: str) -> None:
         parts.append(current_part.strip())
 
     for i, p in enumerate(parts):
-        header = f"({i+1}/{len(parts)})\n" if len(parts) > 1 else ""
+        header = f"({i + 1}/{len(parts)})\n" if len(parts) > 1 else ""
         await asyncio.to_thread(
             twilio.messages.create,
-            body=header + p, from_=settings.twilio_number, to=to,
+            body=header + p,
+            from_=settings.twilio_number,
+            to=to,
         )
         await asyncio.sleep(0.5)
 
@@ -98,12 +104,21 @@ async def analyze_and_reply(
     """
     logger.info(
         "analyze_and_reply start user=%s lang=%s currency=%s dest=%s phone_hint=%s",
-        whatsapp_id, target_lang, home_currency, destination_country, phone_country_hint,
+        whatsapp_id,
+        target_lang,
+        home_currency,
+        destination_country,
+        phone_country_hint,
     )
 
     image_bytes = await download_twilio_media(http, media_url)
     result = await analyze_visual(
-        image_bytes, allergens, target_lang, home_currency, exchange_rate, grounding,
+        image_bytes,
+        allergens,
+        target_lang,
+        home_currency,
+        exchange_rate,
+        grounding,
         destination_country=destination_country,
         phone_country_hint=phone_country_hint,
         disliked_ingredients=disliked_ingredients,
@@ -122,25 +137,25 @@ async def analyze_and_reply(
     await send_whatsapp(twilio, whatsapp_id, text)
     logger.info(
         "analyze_and_reply rendered user=%s image_type=%s bytes=%d",
-        whatsapp_id, result.image_type.value, len(text),
+        whatsapp_id,
+        result.image_type.value,
+        len(text),
     )
 
     # Phase 3：持久化分析结果到数据库（尽力而为，失败不影响主流程）
     try:
         import database as _db
+
         profile = _db.get_user_profile(whatsapp_id)
         if profile:
             from services.shared_core import persist_analysis_result
+
             persist_analysis_result(profile["id"], result, text)
     except Exception:
         logger.exception("persist analysis result failed user=%s", whatsapp_id)
 
     # 只有菜单类型才写入 menu_context；dish/bill/unknown 都不写
-    if (
-        on_dishes_extracted
-        and result.image_type == ImageType.MENU
-        and result.menu_report is not None
-    ):
+    if on_dishes_extracted and result.image_type == ImageType.MENU and result.menu_report is not None:
         dishes_for_context = [
             {
                 "seq": d.seq,
@@ -154,7 +169,9 @@ async def analyze_and_reply(
         try:
             await on_dishes_extracted(whatsapp_id, dishes_for_context)
             logger.info(
-                "menu context saved user=%s dishes=%d", whatsapp_id, len(dishes_for_context),
+                "menu context saved user=%s dishes=%d",
+                whatsapp_id,
+                len(dishes_for_context),
             )
         except Exception:
             logger.exception("save menu context failed user=%s", whatsapp_id)
@@ -171,10 +188,15 @@ async def generate_phrase_and_reply(
     """点餐话术生成 → 发回用户。"""
     logger.info(
         "generate_phrase_and_reply start user=%s dishes=%d dest=%s",
-        whatsapp_id, len(dish_names), destination_lang,
+        whatsapp_id,
+        len(dish_names),
+        destination_lang,
     )
     report = await generate_ordering_phrases(
-        dish_names, allergens, destination_lang, user_lang,
+        dish_names,
+        allergens,
+        destination_lang,
+        user_lang,
     )
     await send_whatsapp(twilio, whatsapp_id, report)
     logger.info("generate_phrase_and_reply done user=%s", whatsapp_id)
@@ -192,7 +214,9 @@ async def generate_dish_lore_and_reply(
 
     logger.info(
         "generate_dish_lore_and_reply start user=%s dish=%s lang=%s",
-        whatsapp_id, dish.get("original_name"), user_lang,
+        whatsapp_id,
+        dish.get("original_name"),
+        user_lang,
     )
     report = await generate_dish_lore(
         original_name=dish["original_name"],
@@ -224,7 +248,9 @@ async def generate_menu_qa_and_reply(
 
     logger.info(
         "generate_menu_qa_and_reply start user=%s question_len=%d dishes=%d",
-        whatsapp_id, len(question), len(dishes),
+        whatsapp_id,
+        len(question),
+        len(dishes),
     )
     reply = await answer_menu_question(
         question=question,

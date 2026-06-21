@@ -1,4 +1,5 @@
 """JWT 签发与校验（移动端认证）。"""
+
 import logging
 import uuid
 from datetime import UTC, datetime, timedelta

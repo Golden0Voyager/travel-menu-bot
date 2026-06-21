@@ -9,6 +9,7 @@
 - 输出是自由叙事（无 schema）
 - 不计入每日图片配额
 """
+
 from __future__ import annotations
 
 import logging
@@ -22,7 +23,8 @@ from config import settings
 logger = logging.getLogger(__name__)
 
 _client = genai.Client(
-    api_key=settings.gemini_api_key, http_options=_build_http_options(),
+    api_key=settings.gemini_api_key,
+    http_options=_build_http_options(),
 )
 
 _PROMPT_TEMPLATE = """You are a Michelin chef + clinical dietitian + travel concierge. The user just

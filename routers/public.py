@@ -2,6 +2,7 @@
 
 用于扫码查看商家菜单等场景。
 """
+
 from fastapi import APIRouter, HTTPException, status
 
 from database import get_tenant_by_slug, list_tenant_menu_items

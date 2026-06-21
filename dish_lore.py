@@ -6,6 +6,7 @@
 与 ai_engine 不同，本模块不走 schema —— 输出是自由叙事，
 schema 反而会限制文化表达的丰富性。
 """
+
 from __future__ import annotations
 
 import logging
@@ -19,7 +20,8 @@ from config import settings
 logger = logging.getLogger(__name__)
 
 _client = genai.Client(
-    api_key=settings.gemini_api_key, http_options=_build_http_options(),
+    api_key=settings.gemini_api_key,
+    http_options=_build_http_options(),
 )
 
 _PROMPT_TEMPLATE = """You are a Michelin chef, cultural anthropologist, and travel guide.

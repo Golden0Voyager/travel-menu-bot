@@ -6,6 +6,7 @@
 3. 图片：BackgroundTasks 异步处理 + TwiML ACK
 4. 文本：Onboarding / 设置过敏原 / 语言 / 货币 / 帮助 / 点餐话术
 """
+
 import logging
 
 from fastapi import APIRouter, BackgroundTasks, Depends, Form, Request, Response
@@ -118,9 +119,7 @@ async def whatsapp_webhook(
     user_allergens = (profile or {}).get("allergen_list") or "None specified"
     if is_new_user:
         # 首次交互：脚本嗅探 + 国家码启发式
-        lang = detect_initial_language(
-            whatsapp_id, body_text, set(settings.supported_languages)
-        )
+        lang = detect_initial_language(whatsapp_id, body_text, set(settings.supported_languages))
         if lang != "en":
             await update_user_profile_async(whatsapp_id, ui_language=lang)
             logger.info("language auto-detected user=%s lang=%s", whatsapp_id, lang)
@@ -182,6 +181,7 @@ async def whatsapp_webhook(
 
         # 新用户首次发图：分析完成后再发拍照 tips（让用户先看到价值，再被教育）
         if is_new_user:
+
             async def _post_analysis_tips(twilio_client, wid: str, ui_lang: str) -> None:
                 try:
                     body = t("photo_tips_full", ui_lang)
@@ -198,7 +198,11 @@ async def whatsapp_webhook(
 
         logger.info(
             "analyze scheduled user=%s remaining=%d new=%s dest=%s phone_hint=%s",
-            whatsapp_id, remaining, is_new_user, destination_country, phone_country_hint,
+            whatsapp_id,
+            remaining,
+            is_new_user,
+            destination_country,
+            phone_country_hint,
         )
         return _twiml(t("analyzing", lang, remaining=remaining))
 
@@ -230,7 +234,7 @@ async def whatsapp_webhook(
 
         # 2a. 设置过敏原
         if text_lower.startswith(_ALLERGY_PREFIX):
-            payload = text_cmd[len(_ALLERGY_PREFIX):].strip()
+            payload = text_cmd[len(_ALLERGY_PREFIX) :].strip()
             if len(payload) > _MAX_ALLERGY_LEN:
                 return _twiml(t("allergy_too_long", lang, max_len=_MAX_ALLERGY_LEN))
             allergens = _normalize_allergens(payload)
@@ -242,7 +246,7 @@ async def whatsapp_webhook(
 
         # 2b. 设置语言
         if text_lower.startswith(_LANG_PREFIX):
-            code = text_cmd[len(_LANG_PREFIX):].strip().lower()
+            code = text_cmd[len(_LANG_PREFIX) :].strip().lower()
             if not is_supported_language(code):
                 supported = ", ".join(settings.supported_languages)
                 return _twiml(t("lang_invalid", lang, value=code, supported=supported))
@@ -252,7 +256,7 @@ async def whatsapp_webhook(
 
         # 2c. 设置货币
         if text_lower.startswith(_CURRENCY_PREFIX):
-            code = text_cmd[len(_CURRENCY_PREFIX):].strip().upper()
+            code = text_cmd[len(_CURRENCY_PREFIX) :].strip().upper()
             if not _CURRENCY_RE.match(code):
                 return _twiml(t("currency_invalid", lang, value=code))
             update_user_profile(whatsapp_id, home_currency=code)
@@ -277,7 +281,7 @@ async def whatsapp_webhook(
 
         # 2c2. 设置不喜欢的食材（软约束：含则不进 TOP 推荐，但仍展示）
         if text_lower.startswith(_DISLIKE_PREFIX):
-            payload = text_cmd[len(_DISLIKE_PREFIX):].strip()
+            payload = text_cmd[len(_DISLIKE_PREFIX) :].strip()
             if payload.lower() in {"clear", "remove", "none", "off", "清除", "删除"}:
                 update_user_profile(whatsapp_id, disliked_ingredients=None)
                 logger.info("dislike cleared user=%s", whatsapp_id)
@@ -295,7 +299,7 @@ async def whatsapp_webhook(
 
         # 2c3. 设置喜爱口味（软约束：TOP 推荐向其倾斜）
         if text_lower.startswith(_LIKE_PREFIX):
-            payload = text_cmd[len(_LIKE_PREFIX):].strip()
+            payload = text_cmd[len(_LIKE_PREFIX) :].strip()
             if payload.lower() in {"clear", "remove", "none", "off", "清除", "删除"}:
                 update_user_profile(whatsapp_id, liked_flavors=None)
                 logger.info("like cleared user=%s", whatsapp_id)
@@ -313,7 +317,7 @@ async def whatsapp_webhook(
 
         # 2c2. 删除个人数据
         if text_lower.startswith(_DELETE_PREFIX):
-            arg = text_cmd[len(_DELETE_PREFIX):].strip().lower()
+            arg = text_cmd[len(_DELETE_PREFIX) :].strip().lower()
             if arg == "all":
                 _clear_menu_context(app, whatsapp_id)
                 profile = get_user_profile(whatsapp_id)
@@ -423,9 +427,7 @@ async def whatsapp_webhook(
             idx = int(m.group(1)) - 1
             menu_dicts = _get_menu_context(app, whatsapp_id)
             if not menu_dicts or idx < 0 or idx >= len(menu_dicts):
-                return _twiml(
-                    t("tell_no_menu_or_invalid", lang, max_index=len(menu_dicts))
-                )
+                return _twiml(t("tell_no_menu_or_invalid", lang, max_index=len(menu_dicts)))
             dish = menu_dicts[idx]
             background_tasks.add_task(
                 _safe_background_run,
@@ -440,7 +442,9 @@ async def whatsapp_webhook(
             )
             logger.info(
                 "tell scheduled user=%s seq=%d dish=%s",
-                whatsapp_id, idx + 1, dish["original_name"],
+                whatsapp_id,
+                idx + 1,
+                dish["original_name"],
             )
             return _twiml(t("generating_lore", lang, dish=dish["translated_name"]))
 

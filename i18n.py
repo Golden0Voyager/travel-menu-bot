@@ -12,7 +12,6 @@ from config import settings
 # hi, vi, th, id, ms, tl
 
 _TEMPLATES: dict[str, dict[str, str]] = {
-
     "welcome_new": {
         "en": "👋 *Welcome to AI Travel Menu Assistant*",
         "zh": "👋 *欢迎使用 AI 旅行点餐助手*",
@@ -45,7 +44,6 @@ _TEMPLATES: dict[str, dict[str, str]] = {
         "ms": "👋 *Selamat datang ke Pembantu Menu AI*",
         "tl": "👋 *Maligayang pagdating sa AI Travel Menu Assistant*",
     },
-
     "welcome_back": {
         "en": "👋 *Hello*",
         "zh": "👋 *您好*",
@@ -78,7 +76,6 @@ _TEMPLATES: dict[str, dict[str, str]] = {
         "ms": "👋 *Hai*",
         "tl": "👋 *Kumusta*",
     },
-
     "guide": {
         "en": (
             "\n\n"
@@ -351,7 +348,6 @@ _TEMPLATES: dict[str, dict[str, str]] = {
             "_Araw-araw na quota: {limit} beses_"
         ),
     },
-
     "allergy_set_ok": {
         "en": "✅ *Settings saved!*\nAllergens recorded: *{allergens}*\n_You can now send menu photos_",
         "zh": "✅ *设置成功!*\n已记住您的过敏原: *{allergens}*\n_现在可以发送菜单照片了_",
@@ -384,7 +380,6 @@ _TEMPLATES: dict[str, dict[str, str]] = {
         "ms": "✅ *Tetapan disimpan!*\nAlergen: *{allergens}*\n_Kini anda boleh menghantar foto menu_",
         "tl": "✅ *Na-save ang settings!*\nAllergens: *{allergens}*\n_Pwede ka nang magpadala ng menu photos_",
     },
-
     "allergy_too_long": {
         "en": "⚠️ Allergen list too long (>{max_len} chars). Please shorten it.",
         "zh": "⚠️ 过敏原列表过长（>{max_len} 字符），请精简后重试。",
@@ -417,7 +412,6 @@ _TEMPLATES: dict[str, dict[str, str]] = {
         "ms": "⚠️ Senarai terlalu panjang (>{max_len} aksara). Sila pendekkan.",
         "tl": "⚠️ Masyadong mahaba ang listahan (>{max_len} characters). Paikliin.",
     },
-
     "allergy_empty": {
         "en": "⚠️ No valid allergens detected. Example:\n`allergy: peanuts, shrimp`",
         "zh": "⚠️ 未识别到有效过敏原。示例：\n`allergy: peanuts, shrimp`",
@@ -450,7 +444,6 @@ _TEMPLATES: dict[str, dict[str, str]] = {
         "ms": "⚠️ Tiada alergen sah. Contoh:\n`allergy: kacang, udang`",
         "tl": "⚠️ Walang valid na allergen. Halimbawa:\n`allergy: mani, hipon`",
     },
-
     "limit_reached": {
         "en": "⚠️ *Daily quota used up*\n{limit} analyses per day. Try again tomorrow!",
         "zh": "⚠️ *今日额度已用完*\n每人每日限 {limit} 次解析，明天再试吧～",
@@ -483,7 +476,6 @@ _TEMPLATES: dict[str, dict[str, str]] = {
         "ms": "⚠️ *Kuota harian habis*\n{limit} analisis sehari. Cuba lagi esok!",
         "tl": "⚠️ *Naubos na ang daily quota*\n{limit} analyses bawat araw. Subukan bukas!",
     },
-
     "analyzing": {
         "en": "🍽️ *AI nutritionist is analyzing the menu*\n_About 10-15 seconds, {remaining} left today_",
         "zh": "🍽️ *AI 营养师正在解析菜单并筛查过敏原*\n_约需 10-15 秒，今日剩余 {remaining} 次_",
@@ -516,7 +508,6 @@ _TEMPLATES: dict[str, dict[str, str]] = {
         "ms": "🍽️ *AI sedang menganalisis menu*\n_Kira-kira 10-15 saat, baki {remaining} hari ini_",
         "tl": "🍽️ *AI ang nag-a-analyze ng menu*\n_Mga 10-15 segundo, {remaining} na lang ngayon_",
     },
-
     "lang_set_ok": {
         "en": "✅ Language set to *English*.",
         "zh": "✅ 语言已切换为 *中文*。",
@@ -549,7 +540,6 @@ _TEMPLATES: dict[str, dict[str, str]] = {
         "ms": "✅ Bahasa ditetapkan ke *Bahasa Melayu*.",
         "tl": "✅ Wika na-set sa *Filipino*.",
     },
-
     "lang_invalid": {
         "en": "⚠️ Unsupported language `{value}`. Supported: {supported}",
         "zh": "⚠️ 不支持的语言 `{value}`。支持：{supported}",
@@ -582,7 +572,6 @@ _TEMPLATES: dict[str, dict[str, str]] = {
         "ms": "⚠️ Bahasa tidak disokong `{value}`. Disokong: {supported}",
         "tl": "⚠️ Hindi sinusuportahang wika `{value}`. Sinusuportahan: {supported}",
     },
-
     "currency_set_ok": {
         "en": "✅ Home currency set to *{currency}*. Menu prices will show conversion.",
         "zh": "✅ 本币已设置为 *{currency}*。菜单价格将自动换算。",
@@ -615,7 +604,6 @@ _TEMPLATES: dict[str, dict[str, str]] = {
         "ms": "✅ Mata wang ditetapkan ke *{currency}*. Harga menu akan menunjukkan penukaran.",
         "tl": "✅ Currency na-set sa *{currency}*. Ipapakita ang conversion ng presyo.",
     },
-
     "currency_invalid": {
         "en": "⚠️ Invalid currency code `{value}`. Use 3-letter ISO code (e.g. USD, JPY, EUR).",
         "zh": "⚠️ 无效的货币代码 `{value}`。请使用 3 位 ISO 代码（如 USD, JPY, EUR）。",
@@ -648,9 +636,7 @@ _TEMPLATES: dict[str, dict[str, str]] = {
         "ms": "⚠️ Kod mata wang tidak sah `{value}`. Gunakan kod ISO 3 huruf (cth. USD, EUR, MYR).",
         "tl": "⚠️ Invalid na currency code `{value}`. Gumamit ng 3-letter ISO code (hal. USD, EUR, PHP).",
     },
-
     # --- Phase 3: 会话状态 + 点餐话术 + 数据管理 ---
-
     "data_deleted": {
         "en": "🗑️ *All your data has been deleted.*\nYour allergens, language/currency settings, and history have been cleared.",
         "zh": "🗑️ *您的所有数据已删除。*\n过敏原、语言/货币设置、历史记录均已清除。",
@@ -683,7 +669,6 @@ _TEMPLATES: dict[str, dict[str, str]] = {
         "hi": "🗑️ *आपका सारा डेटा हटा दिया गया है।*",
         "tl": "🗑️ *Lahat ng iyong data ay nabura na.*",
     },
-
     "delete_invalid": {
         "en": "⚠️ To delete all your data, send `delete: all`.",
         "zh": "⚠️ 要删除所有数据，请发送 `delete: all`。",
@@ -716,7 +701,6 @@ _TEMPLATES: dict[str, dict[str, str]] = {
         "vi": "⚠️ Để xóa tất cả dữ liệu, gửi `delete: all`.",
         "tl": "⚠️ Para burahin lahat ng data, ipadala ang `delete: all`.",
     },
-
     "no_recent_menu": {
         "en": "⚠️ No recent menu found (expires after 30 min). Send a menu photo first, then reply `order 1,3` to get ordering phrases.",
         "zh": "⚠️ 未找到最近的菜单（30 分钟后过期）。请先发送菜单照片，然后回复 `order 1,3` 获取点餐话术。",
@@ -749,7 +733,6 @@ _TEMPLATES: dict[str, dict[str, str]] = {
         "hi": "⚠️ कोई हाल का मेनू नहीं (30 मिनट बाद समाप्त)। पहले मेनू फोटो भेजें, फिर `order 1,3` का जवाब दें।",
         "tl": "⚠️ Walang kamakailang menu (matatapos sa 30 min). Magpadala muna ng menu photo, tapos sumagot `order 1,3`.",
     },
-
     "order_invalid": {
         "en": "⚠️ Invalid selection. Menu has {max_index} dishes. Example: `order 1,3`",
         "zh": "⚠️ 无效的选择。当前菜单共 {max_index} 道菜。示例：`order 1,3`",
@@ -782,49 +765,39 @@ _TEMPLATES: dict[str, dict[str, str]] = {
         "hi": "⚠️ अमान्य चयन। मेनू में {max_index} व्यंजन हैं। उदाहरण: `order 1,3`",
         "tl": "⚠️ Maling pagpili. May {max_index} ulam ang menu. Halimbawa: `order 1,3`",
     },
-
     # --- WhatsApp favorites + orders ---
-
     "save_ok": {
         "en": "⭐ *Saved to favorites:* {dish}",
         "zh": "⭐ *已收藏：*{dish}",
     },
-
     "save_invalid": {
         "en": "⚠️ Invalid selection. Menu has {max_index} dishes. Example: `save 1`",
         "zh": "⚠️ 无效的选择。当前菜单共 {max_index} 道菜。示例：`save 1`",
     },
-
     "favorites_empty": {
         "en": "📭 *No favorites yet.*\nReply `save 1` after analyzing a menu to bookmark a dish.",
         "zh": "📭 *暂无收藏。*\n分析菜单后回复 `save 1` 即可收藏菜品。",
     },
-
     "favorites_header": {
         "en": "⭐ *Your favorites ({count} dishes):*",
         "zh": "⭐ *我的收藏（{count} 道菜）：*",
     },
-
     "ate_ok": {
         "en": "📝 *Recorded:* {dish}",
         "zh": "📝 *已记录：*{dish}",
     },
-
     "records_empty": {
         "en": "📭 *No consumption records yet.*\nReply `ate <dish name>` to log a meal.",
         "zh": "📭 *暂无消费记录。*\n回复 `吃了 菜名` 或 `ate 菜名` 即可记一笔。",
     },
-
     "records_header": {
         "en": "📝 *Consumption records ({count}):*",
         "zh": "📝 *消费记录（{count} 条）：*",
     },
-
     "profile_missing": {
         "en": "⚠️ Please send a message or photo first to initialize your profile.",
         "zh": "⚠️ 请先发送一条消息或照片以初始化档案。",
     },
-
     "generating_phrase": {
         "en": "🗣️ *Generating ordering phrases for {count} dish(es)...*\n_About 5-10 seconds_",
         "zh": "🗣️ *正在生成 {count} 道菜的点餐话术...*\n_约需 5-10 秒_",
@@ -857,7 +830,6 @@ _TEMPLATES: dict[str, dict[str, str]] = {
         "hi": "🗣️ *{count} व्यंजन के लिए ऑर्डर वाक्य बनाए जा रहे हैं...*",
         "tl": "🗣️ *Lumilikha ng pang-order na mga parirala para sa {count} ulam...*",
     },
-
     "disclaimer": {
         "en": "\n\n_⚠️ This analysis is AI-generated and for reference only. Always confirm ingredients directly with the restaurant, especially for serious allergies._",
         "zh": "\n\n_⚠️ 本分析由 AI 生成，仅供参考。严重过敏者请务必与餐厅直接确认食材。_",
@@ -890,7 +862,6 @@ _TEMPLATES: dict[str, dict[str, str]] = {
         "hi": "\n\n_⚠️ यह विश्लेषण AI द्वारा बनाया गया है, केवल संदर्भ के लिए। गंभीर एलर्जी होने पर हमेशा रेस्टोरेंट से सामग्री की पुष्टि करें।_",
         "tl": "\n\n_⚠️ Ang pagsusuri ay AI-generated, para sa sanggunian lamang. Laging kumpirmahin sa restawran, lalo sa malubhang allergy._",
     },
-
     "help": {
         "en": "📖 *Help*\n\n_Current settings_\n• Allergens: {allergens}\n• Language: `{lang_code}` | Currency: `{currency}`\n• Today: {remaining}/{limit} left\n\n_Commands_\n• `allergy: peanuts, shrimp` — set allergens\n• `lang: en` — switch language\n• `currency: USD` — set home currency\n• `order 1,3` — ordering phrases (after menu photo)\n• `delete: all` — delete all data\n\n_Supported languages_\n{supported}",
         "zh": "📖 *帮助菜单*\n\n_当前设置_\n• 过敏原: {allergens}\n• 语言: `{lang_code}` | 货币: `{currency}`\n• 今日剩余: {remaining}/{limit}\n\n_指令列表_\n• `allergy: 花生, 虾` — 设置过敏原\n• `lang: en` — 切换语言\n• `currency: CNY` — 设置本币\n• `order 1,3` — 获取点餐话术（菜单照片后）\n• `delete: all` — 删除所有数据\n\n_支持语言_\n{supported}",
@@ -923,7 +894,6 @@ _TEMPLATES: dict[str, dict[str, str]] = {
         "ms": "📖 *Bantuan*\n\n_Tetapan semasa_\n• Alergen: {allergens}\n• Bahasa: `{lang_code}` | Mata Wang: `{currency}`\n• Baki hari ini: {remaining}/{limit}\n\n_Arahan_\n• `allergy: kacang, udang` — alergen\n• `lang: en` — tukar bahasa\n• `currency: MYR` — mata wang\n• `order 1,3` — ayat pesanan (selepas foto menu)\n• `delete: all` — padam semua data\n\n_Bahasa yang disokong_\n{supported}",
         "tl": "📖 *Tulong*\n\n_Kasalukuyang setting_\n• Allergens: {allergens}\n• Wika: `{lang_code}` | Pera: `{currency}`\n• Natitira ngayon: {remaining}/{limit}\n\n_Mga Utos_\n• `allergy: mani, hipon` — allergens\n• `lang: en` — palitan ang wika\n• `currency: PHP` — pera\n• `order 1,3` — pang-order na parirala (pagkatapos ng menu photo)\n• `delete: all` — burahin lahat ng data\n\n_Mga sinusuportahang wika_\n{supported}",
     },
-
     "help_hint": {
         "en": "\n_💡 Send `help` for full reference_",
         "zh": "\n_💡 发送 `help` 查看完整帮助_",
@@ -956,7 +926,6 @@ _TEMPLATES: dict[str, dict[str, str]] = {
         "ms": "\n_💡 Hantar `help` untuk panduan penuh_",
         "tl": "\n_💡 Magpadala ng `help` para sa buong gabay_",
     },
-
     "photo_tips_full": {
         "en": "\n\n📷 *Photo Tips for Best Results*\n- Capture the *full page*, not just one corner\n- For multi-page menus, send *each page separately*\n- Ensure *good lighting* and clear text\n- Hold the camera *straight* on the menu\n- *Avoid glare* on laminated menus (tilt slightly)\n- Don't let fingers / dishes / shadows cover dish names",
         "zh": "\n\n📷 *拍出好菜单的小技巧*\n- 拍 *整页* 菜单，不要只拍一角\n- 多页菜单请 *分别拍多张* 发过来\n- 光线充足，文字 *清晰可读*\n- 角度尽量 *正对* 菜单,避免透视变形\n- 覆膜菜单注意 *避免反光*（侧一点拍）\n- 别让手指 / 餐具 / 阴影遮住菜名",
@@ -989,7 +958,6 @@ _TEMPLATES: dict[str, dict[str, str]] = {
         "ms": "\n\n📷 *Tip Foto Menu Terbaik*\n- Tangkap *seluruh halaman*, bukan hanya sudut\n- Untuk menu berbilang halaman, hantar *setiap halaman berasingan*\n- Pastikan *pencahayaan baik* dan teks jelas\n- Pegang kamera *lurus* di atas menu\n- *Elakkan pantulan* pada menu berlamina (condongkan sedikit)\n- Jangan tutup nama dengan jari / pinggan / bayang",
         "tl": "\n\n📷 *Mga Tip sa Pagkuha ng Litrato ng Menu*\n- Kunan ang *buong pahina*, hindi lamang sulok\n- Sa maraming pahinang menu, ipadala *bawat pahina nang hiwalay*\n- Siguraduhing *maayos ang ilaw* at malinaw ang text\n- Panatilihing *tuwid* ang camera sa ibabaw ng menu\n- *Iwasan ang glare* sa laminadong menu (ikiling nang konti)\n- Huwag takpan ang pangalan ng daliri / plato / anino",
     },
-
     "photo_tips_short": {
         "en": "\n_💡 Photo tip: full page · good light · avoid glare_",
         "zh": "\n_💡 拍照小贴士：整页 · 光线足 · 避免反光_",
@@ -1022,40 +990,38 @@ _TEMPLATES: dict[str, dict[str, str]] = {
         "ms": "\n_💡 Foto: halaman penuh · cahaya cukup · elak pantulan_",
         "tl": "\n_💡 Litrato: buong pahina · sapat na ilaw · walang glare_",
     },
-
     "generating_lore": {
-        "en": "📖 *Looking into \"{dish}\"*\n_About 5-10 seconds..._",
+        "en": '📖 *Looking into "{dish}"*\n_About 5-10 seconds..._',
         "zh": "📖 *正在为你介绍《{dish}》*\n_约需 5-10 秒..._",
         "zh-tw": "📖 *正在為你介紹《{dish}》*\n_約需 5-10 秒..._",
         "ja": "📖 *「{dish}」について調べています*\n_約5-10秒..._",
-        "ko": "📖 *\"{dish}\" 정보 찾는 중*\n_약 5-10초..._",
-        "es": "📖 *Investigando \"{dish}\"*\n_Unos 5-10 segundos..._",
-        "de": "📖 *Recherchiere \"{dish}\"*\n_Etwa 5-10 Sekunden..._",
-        "fr": "📖 *Recherche sur \"{dish}\"*\n_Environ 5-10 secondes..._",
-        "ru": "📖 *Изучаю \"{dish}\"*\n_Около 5-10 секунд..._",
-        "it": "📖 *Indago su \"{dish}\"*\n_Circa 5-10 secondi..._",
-        "pt": "📖 *Pesquisando \"{dish}\"*\n_Cerca de 5-10 segundos..._",
-        "nl": "📖 *Onderzoek naar \"{dish}\"*\n_Ongeveer 5-10 seconden..._",
-        "pl": "📖 *Badam \"{dish}\"*\n_Około 5-10 sekund..._",
-        "sv": "📖 *Tittar närmare på \"{dish}\"*\n_Cirka 5-10 sekunder..._",
-        "da": "📖 *Ser nærmere på \"{dish}\"*\n_Cirka 5-10 sekunder..._",
-        "no": "📖 *Ser nærmere på \"{dish}\"*\n_Cirka 5-10 sekunder..._",
-        "fi": "📖 *Tutkin \"{dish}\"*\n_Noin 5-10 sekuntia..._",
-        "cs": "📖 *Zjišťuji o \"{dish}\"*\n_Asi 5-10 sekund..._",
-        "hu": "📖 *\"{dish}\" után nézek*\n_Kb. 5-10 másodperc..._",
-        "el": "📖 *Ψάχνω για το \"{dish}\"*\n_Περίπου 5-10 δευτερόλεπτα..._",
-        "tr": "📖 *\"{dish}\" araştırılıyor*\n_Yaklaşık 5-10 saniye..._",
-        "uk": "📖 *Досліджую \"{dish}\"*\n_Близько 5-10 секунд..._",
-        "ar": "📖 *أبحث عن \"{dish}\"*\n_حوالي 5-10 ثوانٍ..._",
-        "he": "📖 *מחפש מידע על \"{dish}\"*\n_כ-5-10 שניות..._",
-        "hi": "📖 *\"{dish}\" के बारे में जानकारी देख रहा हूं*\n_लगभग 5-10 सेकंड..._",
-        "vi": "📖 *Đang tìm hiểu về \"{dish}\"*\n_Khoảng 5-10 giây..._",
-        "th": "📖 *กำลังค้นหาข้อมูล \"{dish}\"*\n_ประมาณ 5-10 วินาที..._",
-        "id": "📖 *Mencari informasi \"{dish}\"*\n_Sekitar 5-10 detik..._",
-        "ms": "📖 *Mencari maklumat \"{dish}\"*\n_Kira-kira 5-10 saat..._",
-        "tl": "📖 *Hinahanap ang impormasyon ng \"{dish}\"*\n_Mga 5-10 segundo..._",
+        "ko": '📖 *"{dish}" 정보 찾는 중*\n_약 5-10초..._',
+        "es": '📖 *Investigando "{dish}"*\n_Unos 5-10 segundos..._',
+        "de": '📖 *Recherchiere "{dish}"*\n_Etwa 5-10 Sekunden..._',
+        "fr": '📖 *Recherche sur "{dish}"*\n_Environ 5-10 secondes..._',
+        "ru": '📖 *Изучаю "{dish}"*\n_Около 5-10 секунд..._',
+        "it": '📖 *Indago su "{dish}"*\n_Circa 5-10 secondi..._',
+        "pt": '📖 *Pesquisando "{dish}"*\n_Cerca de 5-10 segundos..._',
+        "nl": '📖 *Onderzoek naar "{dish}"*\n_Ongeveer 5-10 seconden..._',
+        "pl": '📖 *Badam "{dish}"*\n_Około 5-10 sekund..._',
+        "sv": '📖 *Tittar närmare på "{dish}"*\n_Cirka 5-10 sekunder..._',
+        "da": '📖 *Ser nærmere på "{dish}"*\n_Cirka 5-10 sekunder..._',
+        "no": '📖 *Ser nærmere på "{dish}"*\n_Cirka 5-10 sekunder..._',
+        "fi": '📖 *Tutkin "{dish}"*\n_Noin 5-10 sekuntia..._',
+        "cs": '📖 *Zjišťuji o "{dish}"*\n_Asi 5-10 sekund..._',
+        "hu": '📖 *"{dish}" után nézek*\n_Kb. 5-10 másodperc..._',
+        "el": '📖 *Ψάχνω για το "{dish}"*\n_Περίπου 5-10 δευτερόλεπτα..._',
+        "tr": '📖 *"{dish}" araştırılıyor*\n_Yaklaşık 5-10 saniye..._',
+        "uk": '📖 *Досліджую "{dish}"*\n_Близько 5-10 секунд..._',
+        "ar": '📖 *أبحث عن "{dish}"*\n_حوالي 5-10 ثوانٍ..._',
+        "he": '📖 *מחפש מידע על "{dish}"*\n_כ-5-10 שניות..._',
+        "hi": '📖 *"{dish}" के बारे में जानकारी देख रहा हूं*\n_लगभग 5-10 सेकंड..._',
+        "vi": '📖 *Đang tìm hiểu về "{dish}"*\n_Khoảng 5-10 giây..._',
+        "th": '📖 *กำลังค้นหาข้อมูล "{dish}"*\n_ประมาณ 5-10 วินาที..._',
+        "id": '📖 *Mencari informasi "{dish}"*\n_Sekitar 5-10 detik..._',
+        "ms": '📖 *Mencari maklumat "{dish}"*\n_Kira-kira 5-10 saat..._',
+        "tl": '📖 *Hinahanap ang impormasyon ng "{dish}"*\n_Mga 5-10 segundo..._',
     },
-
     "tell_invalid": {
         "en": "⚠️ Invalid format. Use `tell 1` to learn about dish #1 from the recent menu.",
         "zh": "⚠️ 格式错误。请发送 `tell 1` 来了解最近菜单中的第 1 道菜。",
@@ -1088,7 +1054,6 @@ _TEMPLATES: dict[str, dict[str, str]] = {
         "ms": "⚠️ Format tidak sah. Gunakan `tell 1` untuk mengetahui menu #1 dari menu terkini.",
         "tl": "⚠️ Maling format. Gamitin ang `tell 1` para malaman ang ulam #1 mula sa pinakabagong menu.",
     },
-
     "tell_no_menu_or_invalid": {
         "en": "⚠️ No recent menu, or number out of range (1-{max_index}). Send a menu photo first.",
         "zh": "⚠️ 没有最近的菜单，或编号超出范围 (1-{max_index})。请先发菜单照片。",
@@ -1121,7 +1086,6 @@ _TEMPLATES: dict[str, dict[str, str]] = {
         "ms": "⚠️ Tiada menu terkini, atau nombor di luar julat (1-{max_index}). Hantar foto menu dahulu.",
         "tl": "⚠️ Walang kamakailang menu, o numero labas sa saklaw (1-{max_index}). Magpadala muna ng litrato ng menu.",
     },
-
     "dish_list_legend": {
         "en": "\n_💡 #N = original menu number · Send `order 1,3` for ordering phrases · Send `tell 1` for dish background_",
         "zh": "\n_💡 #N = 菜单原编号 · 发送 `order 1,3` 获取点餐话术 · 发送 `tell 1` 了解菜品背景_",
@@ -1154,7 +1118,6 @@ _TEMPLATES: dict[str, dict[str, str]] = {
         "ms": "\n_💡 #N = nombor asal menu · Hantar `order 1,3` untuk frasa pesanan · `tell 1` untuk info menu_",
         "tl": "\n_💡 #N = orihinal na numero ng menu · `order 1,3` para sa pang-order na pananalita · `tell 1` para sa background ng ulam_",
     },
-
     "risk_summary_label": {
         "en": "Risk Summary",
         "zh": "风险总览",
@@ -1187,7 +1150,6 @@ _TEMPLATES: dict[str, dict[str, str]] = {
         "ms": "Ringkasan Risiko",
         "tl": "Buod ng Panganib",
     },
-
     "top3_label": {
         "en": "TOP 3 Recommended",
         "zh": "TOP 3 推荐",
@@ -1220,7 +1182,6 @@ _TEMPLATES: dict[str, dict[str, str]] = {
         "ms": "TOP 3 Cadangan",
         "tl": "TOP 3 Inirerekomenda",
     },
-
     # 全程陪餐：菜品照片识别区块标题
     "dish_report_label": {
         "en": "Dish Identification",
@@ -1254,7 +1215,6 @@ _TEMPLATES: dict[str, dict[str, str]] = {
         "ms": "Pengenalan Hidangan",
         "tl": "Pagkilala sa Putahe",
     },
-
     # 全程陪餐：账单照片分析区块标题
     "bill_report_label": {
         "en": "Bill Analysis",
@@ -1288,7 +1248,6 @@ _TEMPLATES: dict[str, dict[str, str]] = {
         "ms": "Analisis Bil",
         "tl": "Pagsusuri ng Bill",
     },
-
     # 全程陪餐：UNKNOWN 图片类型时给用户的提示
     "unknown_image_hint": {
         "en": "🤔 Hmm, this photo doesn't quite look like a menu, dish, or bill. Could you send a clearer one of those?",
@@ -1322,7 +1281,6 @@ _TEMPLATES: dict[str, dict[str, str]] = {
         "ms": "🤔 Foto ini nampaknya bukan menu, hidangan atau bil. Boleh hantar yang lebih jelas?",
         "tl": "🤔 Mukhang hindi ito menu, putahe, o bill. Pwede po bang magpadala ng mas malinaw?",
     },
-
     # 位置感知：location: 命令的反馈
     "location_set_ok": {
         "en": "📍 *Destination set:* {country}\n_Tipping advice & dish picks will adapt to local custom._",
@@ -1356,7 +1314,6 @@ _TEMPLATES: dict[str, dict[str, str]] = {
         "ms": "📍 *Destinasi ditetapkan:* {country}\n_Saranan tip dan cadangan menu akan disesuaikan dengan adat tempatan._",
         "tl": "📍 *Destinasyon nakatakda:* {country}\n_Mga payo sa tip at rekomendasyon ay aakma sa lokal na kaugalian._",
     },
-
     "location_cleared": {
         "en": "📍 Destination cleared. I'll infer location from the bill image or your phone number.",
         "zh": "📍 目的地已清除。我会从账单图片或你的手机号推断位置。",
@@ -1389,7 +1346,6 @@ _TEMPLATES: dict[str, dict[str, str]] = {
         "ms": "📍 Destinasi dipadam. Saya akan menyimpulkan lokasi daripada gambar bil atau nombor anda.",
         "tl": "📍 Nabura ang destinasyon. Hihinuhain ko ang lokasyon mula sa litrato ng bill o numero mo.",
     },
-
     "location_too_long": {
         "en": "❌ Location name too long (max {max_len} chars). Try a country or city name.",
         "zh": "❌ 目的地名称过长（最长 {max_len} 字符）。请输入国家或城市名。",
@@ -1422,7 +1378,6 @@ _TEMPLATES: dict[str, dict[str, str]] = {
         "ms": "❌ Nama destinasi terlalu panjang (maks {max_len} aksara). Cuba nama negara atau bandar.",
         "tl": "❌ Masyadong mahaba ang pangalan ng destinasyon (max {max_len} chars). Subukan ang bansa o lungsod.",
     },
-
     # 偏好系统：dislike 命令反馈
     "dislike_set_ok": {
         "en": "👎 *Disliked ingredients saved:* {ingredients}\n_Future recommendations will avoid putting these in TOP picks._",
@@ -1456,7 +1411,6 @@ _TEMPLATES: dict[str, dict[str, str]] = {
         "ms": "👎 *Bahan tidak digemari disimpan:* {ingredients}\n_Cadangan akan datang akan mengelakkan ini dalam TOP picks._",
         "tl": "👎 *Naitala ang hindi gustong sangkap:* {ingredients}\n_Iiwasan ng mga rekomendasyon ang mga ito sa TOP picks._",
     },
-
     "dislike_cleared": {
         "en": "👎 Disliked ingredients cleared.",
         "zh": "👎 不喜欢的食材已清除。",
@@ -1489,7 +1443,6 @@ _TEMPLATES: dict[str, dict[str, str]] = {
         "ms": "👎 Bahan tidak digemari dipadam.",
         "tl": "👎 Nabura ang hindi gustong sangkap.",
     },
-
     "like_set_ok": {
         "en": "👍 *Favorite flavors saved:* {flavors}\n_Future TOP picks will lean toward these._",
         "zh": "👍 *已记录喜爱的口味：* {flavors}\n_今后 TOP 推荐会向这些倾斜。_",
@@ -1522,7 +1475,6 @@ _TEMPLATES: dict[str, dict[str, str]] = {
         "ms": "👍 *Citarasa kegemaran disimpan:* {flavors}\n_TOP picks akan datang akan condong ke arah ini._",
         "tl": "👍 *Naitala ang paboritong lasa:* {flavors}\n_Hahapit dito ang mga TOP picks sa hinaharap._",
     },
-
     "like_cleared": {
         "en": "👍 Favorite flavors cleared.",
         "zh": "👍 喜爱的口味已清除。",
@@ -1555,7 +1507,6 @@ _TEMPLATES: dict[str, dict[str, str]] = {
         "ms": "👍 Citarasa kegemaran dipadam.",
         "tl": "👍 Nabura ang paboritong lasa.",
     },
-
     "answering_question": {
         "en": "💭 _Thinking about your menu..._",
         "zh": "💭 _正在结合菜单思考..._",

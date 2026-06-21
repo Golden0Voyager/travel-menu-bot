@@ -1,4 +1,5 @@
 """移动端业务逻辑：OAuth 登录、菜单分析任务调度、手机号绑定。"""
+
 import asyncio
 import logging
 import time
@@ -169,7 +170,9 @@ def create_analysis_task(menu_tasks: dict[str, Any], user_id: int) -> str:
     return task_id
 
 
-def update_analysis_task(menu_tasks: dict[str, Any], task_id: str, status: str, result: str | None = None, session_id: int | None = None) -> None:
+def update_analysis_task(
+    menu_tasks: dict[str, Any], task_id: str, status: str, result: str | None = None, session_id: int | None = None
+) -> None:
     """更新任务状态。"""
     if task_id in menu_tasks:
         menu_tasks[task_id]["status"] = status

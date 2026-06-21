@@ -1,4 +1,5 @@
 """SQLite 用户档案存储。WAL + busy_timeout 保证小规模并发安全。"""
+
 import asyncio
 import datetime
 import logging
@@ -147,7 +148,9 @@ def init_db() -> None:
             conn.execute("ALTER TABLE user_profiles_new RENAME TO user_profiles")
             conn.execute("CREATE INDEX IF NOT EXISTS idx_user_phone ON user_profiles(phone_number)")
             conn.execute("CREATE INDEX IF NOT EXISTS idx_user_whatsapp ON user_profiles(whatsapp_id)")
-            conn.execute("CREATE INDEX IF NOT EXISTS idx_user_provider ON user_profiles(auth_provider, provider_user_id)")
+            conn.execute(
+                "CREATE INDEX IF NOT EXISTS idx_user_provider ON user_profiles(auth_provider, provider_user_id)"
+            )
             conn.execute("COMMIT")
             conn.execute("PRAGMA foreign_keys = ON")
             logger.info("schema migration completed: user_profiles rebuilt with auto-increment id")
@@ -172,9 +175,7 @@ def init_db() -> None:
             )
             """
         )
-        conn.execute(
-            "CREATE INDEX IF NOT EXISTS idx_dish_name_local ON dish_knowledge(name_local)"
-        )
+        conn.execute("CREATE INDEX IF NOT EXISTS idx_dish_name_local ON dish_knowledge(name_local)")
 
         # 菜单分析历史记录（Phase 3）
         conn.execute(
@@ -201,9 +202,7 @@ def init_db() -> None:
             conn.execute("ALTER TABLE menu_sessions ADD COLUMN cloudinary_public_id TEXT")
             logger.info("schema migrated: added cloudinary_public_id column to menu_sessions")
 
-        conn.execute(
-            "CREATE INDEX IF NOT EXISTS idx_sessions_user ON menu_sessions(user_id)"
-        )
+        conn.execute("CREATE INDEX IF NOT EXISTS idx_sessions_user ON menu_sessions(user_id)")
         conn.execute(
             """
             CREATE TABLE IF NOT EXISTS menu_dishes (
@@ -219,9 +218,7 @@ def init_db() -> None:
             )
             """
         )
-        conn.execute(
-            "CREATE INDEX IF NOT EXISTS idx_dishes_session ON menu_dishes(session_id)"
-        )
+        conn.execute("CREATE INDEX IF NOT EXISTS idx_dishes_session ON menu_dishes(session_id)")
 
         # 收藏表（P2）
         conn.execute(
@@ -236,9 +233,7 @@ def init_db() -> None:
             )
             """
         )
-        conn.execute(
-            "CREATE INDEX IF NOT EXISTS idx_favorites_user ON favorites(user_id)"
-        )
+        conn.execute("CREATE INDEX IF NOT EXISTS idx_favorites_user ON favorites(user_id)")
 
         # 消费记录表（P2）
         conn.execute(
@@ -257,9 +252,7 @@ def init_db() -> None:
             )
             """
         )
-        conn.execute(
-            "CREATE INDEX IF NOT EXISTS idx_orders_user ON orders(user_id)"
-        )
+        conn.execute("CREATE INDEX IF NOT EXISTS idx_orders_user ON orders(user_id)")
 
         # 管理后台账号（独立体系）
         conn.execute(
@@ -277,9 +270,7 @@ def init_db() -> None:
             )
             """
         )
-        conn.execute(
-            "CREATE INDEX IF NOT EXISTS idx_admin_email ON admin_accounts(email)"
-        )
+        conn.execute("CREATE INDEX IF NOT EXISTS idx_admin_email ON admin_accounts(email)")
 
         # 租户/商家（阶段2预留）
         conn.execute(
@@ -311,12 +302,8 @@ def init_db() -> None:
             )
             """
         )
-        conn.execute(
-            "CREATE INDEX IF NOT EXISTS idx_tenant_memberships_user ON tenant_memberships(user_id)"
-        )
-        conn.execute(
-            "CREATE INDEX IF NOT EXISTS idx_tenant_memberships_tenant ON tenant_memberships(tenant_id)"
-        )
+        conn.execute("CREATE INDEX IF NOT EXISTS idx_tenant_memberships_user ON tenant_memberships(user_id)")
+        conn.execute("CREATE INDEX IF NOT EXISTS idx_tenant_memberships_tenant ON tenant_memberships(tenant_id)")
 
         # 商家菜单菜品（阶段2）
         conn.execute(
@@ -338,9 +325,7 @@ def init_db() -> None:
             )
             """
         )
-        conn.execute(
-            "CREATE INDEX IF NOT EXISTS idx_tenant_menu_items_tenant ON tenant_menu_items(tenant_id)"
-        )
+        conn.execute("CREATE INDEX IF NOT EXISTS idx_tenant_menu_items_tenant ON tenant_menu_items(tenant_id)")
 
         # Refresh Token 黑名单（用于主动撤销）
         conn.execute(
@@ -355,17 +340,13 @@ def init_db() -> None:
 
 def get_user_profile(whatsapp_id: str) -> dict[str, Any] | None:
     with _connect() as conn:
-        row = conn.execute(
-            "SELECT * FROM user_profiles WHERE whatsapp_id = ?", (whatsapp_id,)
-        ).fetchone()
+        row = conn.execute("SELECT * FROM user_profiles WHERE whatsapp_id = ?", (whatsapp_id,)).fetchone()
         return dict(row) if row else None
 
 
 def get_user_profile_by_id(user_id: int) -> dict[str, Any] | None:
     with _connect() as conn:
-        row = conn.execute(
-            "SELECT * FROM user_profiles WHERE id = ?", (user_id,)
-        ).fetchone()
+        row = conn.execute("SELECT * FROM user_profiles WHERE id = ?", (user_id,)).fetchone()
         return dict(row) if row else None
 
 
@@ -380,9 +361,7 @@ def get_user_profile_by_provider(auth_provider: str, provider_user_id: str) -> d
 
 def get_user_profile_by_phone(phone_number: str) -> dict[str, Any] | None:
     with _connect() as conn:
-        row = conn.execute(
-            "SELECT * FROM user_profiles WHERE phone_number = ?", (phone_number,)
-        ).fetchone()
+        row = conn.execute("SELECT * FROM user_profiles WHERE phone_number = ?", (phone_number,)).fetchone()
         return dict(row) if row else None
 
 
@@ -399,12 +378,8 @@ def merge_users(whatsapp_user_id: int, app_user_id: int) -> int:
     with _connect() as conn:
         conn.execute("BEGIN IMMEDIATE")
         try:
-            wa = conn.execute(
-                "SELECT * FROM user_profiles WHERE id = ?", (whatsapp_user_id,)
-            ).fetchone()
-            app = conn.execute(
-                "SELECT * FROM user_profiles WHERE id = ?", (app_user_id,)
-            ).fetchone()
+            wa = conn.execute("SELECT * FROM user_profiles WHERE id = ?", (whatsapp_user_id,)).fetchone()
+            app = conn.execute("SELECT * FROM user_profiles WHERE id = ?", (app_user_id,)).fetchone()
 
             if not wa or not app:
                 conn.execute("ROLLBACK")
@@ -413,10 +388,17 @@ def merge_users(whatsapp_user_id: int, app_user_id: int) -> int:
             # 以 WhatsApp 为基准，App 数据仅补充 WhatsApp 为空的字段
             # 部分默认值在 WhatsApp 场景下应视为"未设置"
             fields = [
-                "target_language", "allergen_list", "state",
-                "daily_usage_count", "last_reset_date", "last_interaction",
-                "ui_language", "home_currency", "destination_country",
-                "disliked_ingredients", "liked_flavors",
+                "target_language",
+                "allergen_list",
+                "state",
+                "daily_usage_count",
+                "last_reset_date",
+                "last_interaction",
+                "ui_language",
+                "home_currency",
+                "destination_country",
+                "disliked_ingredients",
+                "liked_flavors",
             ]
             wa_default_overrides = {"ui_language": "en", "home_currency": "USD"}
             updates = {}
@@ -454,7 +436,9 @@ def merge_users(whatsapp_user_id: int, app_user_id: int) -> int:
             conn.execute("DELETE FROM user_profiles WHERE id = ?", (app_user_id,))
 
             conn.execute("COMMIT")
-            logger.info("users merged: wa_id=%s app_id=%s updates=%s", whatsapp_user_id, app_user_id, list(updates.keys()))
+            logger.info(
+                "users merged: wa_id=%s app_id=%s updates=%s", whatsapp_user_id, app_user_id, list(updates.keys())
+            )
             return whatsapp_user_id
         except Exception:
             conn.execute("ROLLBACK")
@@ -464,9 +448,7 @@ def merge_users(whatsapp_user_id: int, app_user_id: int) -> int:
 def upsert_user_by_provider(auth_provider: str, provider_user_id: str, **kwargs: Any) -> int:
     """按 OAuth provider 查找或创建用户，返回 user_id。"""
     now = datetime.datetime.now()
-    allowed_kwargs = {
-        k: v for k, v in kwargs.items() if k in _ALLOWED_USER_PROFILE_COLUMNS
-    }
+    allowed_kwargs = {k: v for k, v in kwargs.items() if k in _ALLOWED_USER_PROFILE_COLUMNS}
     with _connect() as conn:
         row = conn.execute(
             "SELECT id FROM user_profiles WHERE auth_provider = ? AND provider_user_id = ?",
@@ -503,9 +485,7 @@ def upsert_user_by_provider(auth_provider: str, provider_user_id: str, **kwargs:
 
 def update_user_profile_by_id(user_id: int, **kwargs: Any) -> None:
     now = datetime.datetime.now()
-    allowed_kwargs = {
-        k: v for k, v in kwargs.items() if k in _ALLOWED_USER_PROFILE_COLUMNS
-    }
+    allowed_kwargs = {k: v for k, v in kwargs.items() if k in _ALLOWED_USER_PROFILE_COLUMNS}
     with _connect() as conn:
         if allowed_kwargs:
             assignments = ", ".join(f"{k} = ?" for k in allowed_kwargs)
@@ -553,9 +533,7 @@ def list_users_with_fcm_token() -> list[dict[str, Any]]:
     """获取所有拥有 FCM Token 的用户列表（用于广播推送）。"""
     with _connect() as conn:
         conn.row_factory = sqlite3.Row
-        rows = conn.execute(
-            "SELECT id, fcm_token, platform FROM user_profiles WHERE fcm_token IS NOT NULL"
-        ).fetchall()
+        rows = conn.execute("SELECT id, fcm_token, platform FROM user_profiles WHERE fcm_token IS NOT NULL").fetchall()
         return [dict(r) for r in rows]
 
 
@@ -696,6 +674,7 @@ def get_remaining_quota(whatsapp_id: str, limit: int) -> int:
 
 # ========== Phase 3: 菜单分析历史 ==========
 
+
 def create_menu_session(
     user_id: int,
     image_type: str,
@@ -740,9 +719,7 @@ def get_menu_sessions_by_user(user_id: int, limit: int = 20) -> list[dict[str, A
 
 def get_menu_session_by_id(session_id: int) -> dict[str, Any] | None:
     with _connect() as conn:
-        row = conn.execute(
-            "SELECT * FROM menu_sessions WHERE id = ?", (session_id,)
-        ).fetchone()
+        row = conn.execute("SELECT * FROM menu_sessions WHERE id = ?", (session_id,)).fetchone()
         return dict(row) if row else None
 
 
@@ -766,6 +743,7 @@ def get_menu_dish_by_session_and_seq(session_id: int, seq: int) -> dict[str, Any
 
 
 # ========== Favorites CRUD ==========
+
 
 def create_favorite(user_id: int, dish_id: int, note: str | None = None) -> int:
     """创建收藏记录，返回 favorite_id。"""
@@ -813,6 +791,7 @@ def get_favorites_by_user(user_id: int) -> list[dict[str, Any]]:
 
 # ========== Orders CRUD ==========
 
+
 def create_order(
     user_id: int,
     dish_name: str,
@@ -853,6 +832,7 @@ def delete_order(order_id: int) -> None:
 
 # ========== 级联删除（GDPR/PDP 合规）==========
 
+
 def delete_user_data_cascade(user_id: int) -> None:
     """彻底删除用户的所有数据：档案、菜单历史、收藏、消费记录。"""
     with _connect() as conn:
@@ -863,9 +843,7 @@ def delete_user_data_cascade(user_id: int) -> None:
             # 2. 删除消费记录
             conn.execute("DELETE FROM orders WHERE user_id = ?", (user_id,))
             # 3. 删除菜品明细（通过 menu_sessions 级联）
-            session_ids = conn.execute(
-                "SELECT id FROM menu_sessions WHERE user_id = ?", (user_id,)
-            ).fetchall()
+            session_ids = conn.execute("SELECT id FROM menu_sessions WHERE user_id = ?", (user_id,)).fetchall()
             for sid in session_ids:
                 conn.execute("DELETE FROM menu_dishes WHERE session_id = ?", (sid["id"],))
             # 4. 删除菜单会话
@@ -880,19 +858,16 @@ def delete_user_data_cascade(user_id: int) -> None:
 
 # ========== Admin Account CRUD ==========
 
+
 def get_admin_by_email(email: str) -> dict[str, Any] | None:
     with _connect() as conn:
-        row = conn.execute(
-            "SELECT * FROM admin_accounts WHERE email = ?", (email,)
-        ).fetchone()
+        row = conn.execute("SELECT * FROM admin_accounts WHERE email = ?", (email,)).fetchone()
         return dict(row) if row else None
 
 
 def get_admin_by_id(admin_id: int) -> dict[str, Any] | None:
     with _connect() as conn:
-        row = conn.execute(
-            "SELECT * FROM admin_accounts WHERE id = ?", (admin_id,)
-        ).fetchone()
+        row = conn.execute("SELECT * FROM admin_accounts WHERE id = ?", (admin_id,)).fetchone()
         return dict(row) if row else None
 
 
@@ -1079,8 +1054,15 @@ def list_tenant_menu_items(tenant_id: int, status: str | None = None) -> list[di
 
 def update_tenant_menu_item(item_id: int, **fields: Any) -> None:
     allowed = {
-        "seq", "original_name", "translated_name", "price",
-        "description", "allergens", "attributes", "image_url", "status",
+        "seq",
+        "original_name",
+        "translated_name",
+        "price",
+        "description",
+        "allergens",
+        "attributes",
+        "image_url",
+        "status",
     }
     updates = {k: v for k, v in fields.items() if k in allowed and v is not None}
     if not updates:
@@ -1111,9 +1093,7 @@ def revoke_refresh_token(jti: str) -> None:
 def is_refresh_token_revoked(jti: str) -> bool:
     """检查 refresh token jti 是否在黑名单中。"""
     with _connect() as conn:
-        row = conn.execute(
-            "SELECT 1 FROM refresh_token_blacklist WHERE jti = ?", (jti,)
-        ).fetchone()
+        row = conn.execute("SELECT 1 FROM refresh_token_blacklist WHERE jti = ?", (jti,)).fetchone()
         return row is not None
 
 

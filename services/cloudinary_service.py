@@ -1,4 +1,5 @@
 """Cloudinary 签名上传服务。"""
+
 import time
 
 from cloudinary.utils import api_sign_request

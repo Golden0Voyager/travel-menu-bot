@@ -1,4 +1,5 @@
 """菜谱知识库：JSON 加载 → SQLite；按菜名模糊匹配返回 grounding context。"""
+
 import json
 import logging
 import sqlite3
@@ -141,9 +142,7 @@ def find_matching_dishes(dish_names: list[str], limit_per_query: int = 3) -> lis
     conn = sqlite3.connect(settings.db_path, isolation_level=None, timeout=5.0)
     conn.row_factory = sqlite3.Row
     try:
-        all_rows = conn.execute(
-            "SELECT * FROM dish_knowledge"
-        ).fetchall()
+        all_rows = conn.execute("SELECT * FROM dish_knowledge").fetchall()
     finally:
         conn.close()
 

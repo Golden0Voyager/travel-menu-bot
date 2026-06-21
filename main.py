@@ -2,6 +2,7 @@
 
 Twilio WhatsApp 业务逻辑已迁移至 routers/webhook.py 与 services/whatsapp_service.py。
 """
+
 import asyncio
 import logging
 from contextlib import asynccontextmanager, suppress
@@ -47,9 +48,7 @@ async def _periodic_cleanup(app: FastAPI) -> None:
         now = time.time()
         # menu_context 格式: {wid: {"dishes": [...], "ts": timestamp}}
         expired_ctx = [
-            wid
-            for wid, ctx in app.state.menu_context.items()
-            if now - ctx.get("ts", 0) > _MENU_CONTEXT_TTL_SECONDS
+            wid for wid, ctx in app.state.menu_context.items() if now - ctx.get("ts", 0) > _MENU_CONTEXT_TTL_SECONDS
         ]
         for wid in expired_ctx:
             del app.state.menu_context[wid]
@@ -148,4 +147,5 @@ __all__ = ["app", "lifespan", "_save_menu_context", "_get_menu_context", "_clear
 
 if __name__ == "__main__":  # pragma: no cover
     import uvicorn
+
     uvicorn.run(app, host="0.0.0.0", port=8000)

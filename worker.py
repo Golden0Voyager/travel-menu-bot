@@ -3,6 +3,7 @@
 由 `arq worker.WorkerSettings` 启动。仅作为 menu_service 在 Redis 队列模式下的薄包装层 ——
 本分支默认走 FastAPI BackgroundTasks（main.py 直调 menu_service），保留这条路径方便 revert。
 """
+
 import logging
 
 import aiohttp

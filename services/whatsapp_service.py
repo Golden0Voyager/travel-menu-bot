@@ -1,4 +1,5 @@
 """WhatsApp 专属工具函数与常量。不构造 HTTP Response，只返回字符串或操作数据结构。"""
+
 import re
 import time
 
@@ -62,6 +63,7 @@ def _user_lang(profile: dict | None) -> str:
 
 
 # --- 内存版菜单上下文（替代 Redis 的 session_state） ---
+
 
 def _save_menu_context(app: FastAPI, whatsapp_id: str, dishes: list[dict]) -> None:
     app.state.menu_context[whatsapp_id] = (time.time(), dishes)

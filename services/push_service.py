@@ -1,4 +1,5 @@
 """Firebase Cloud Messaging 推送服务。"""
+
 from __future__ import annotations
 
 import asyncio
