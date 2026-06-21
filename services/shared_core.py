@@ -3,6 +3,7 @@
 供 whatsapp_service 与 mobile_service 共同使用，避免代码重复。
 Phase 3 新增：分析结果持久化（menu_sessions + menu_dishes）。
 """
+
 import logging
 
 from ai_engine import ImageType, VisualReport
@@ -33,11 +34,7 @@ def persist_analysis_result(
             report_json=report_json,
         )
 
-        if (
-            visual_report
-            and visual_report.image_type == ImageType.MENU
-            and visual_report.menu_report is not None
-        ):
+        if visual_report and visual_report.image_type == ImageType.MENU and visual_report.menu_report is not None:
             for dish in visual_report.menu_report.dishes:
                 create_menu_dish(
                     session_id=session_id,

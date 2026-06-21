@@ -1,4 +1,5 @@
 """移动端 API Pydantic Schema。"""
+
 from typing import Literal
 
 from pydantic import BaseModel, Field, model_validator
@@ -82,6 +83,7 @@ class MessageResponse(BaseModel):
 
 # ========== P1: User Profile ==========
 
+
 class UserProfileUpdateRequest(BaseModel):
     target_language: str | None = Field(None, max_length=10)
     allergen_list: str | None = Field(None, max_length=200)
@@ -93,6 +95,7 @@ class UserProfileUpdateRequest(BaseModel):
 
 
 # ========== P2: Dish Interactions ==========
+
 
 class OrderPhraseResponse(BaseModel):
     phrase_text: str
@@ -125,6 +128,7 @@ class UploadSignatureResponse(BaseModel):
 
 
 # ========== Admin Dashboard ==========
+
 
 class AdminLoginRequest(BaseModel):
     email: str
@@ -197,6 +201,7 @@ class AdminOrdersListResponse(BaseModel):
 
 
 # ========== Phase 2: Tenant / Merchant ==========
+
 
 class TenantCreateRequest(BaseModel):
     name: str
@@ -292,6 +297,7 @@ class TenantMenuListResponse(BaseModel):
 
 
 # ========== Push Notifications (Admin) ==========
+
 
 class AdminPushRequest(BaseModel):
     title: str = Field(..., max_length=100, description="通知标题")

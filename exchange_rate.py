@@ -1,4 +1,5 @@
 """汇率缓存：每日从 frankfurter.dev 拉取，存 Redis（TTL 25h）。"""
+
 import json
 import logging
 

@@ -3,6 +3,7 @@
 独立认证体系（邮箱+密码），与移动端 OAuth 解耦。
 所有端点默认需要 superadmin 角色。
 """
+
 import logging
 from typing import Annotated, Any, cast
 
@@ -60,7 +61,7 @@ SuperAdminRequired = Annotated[dict[str, Any], Depends(require_role("superadmin"
 # 内存速率限制：admin_id -> {last_broadcast: timestamp, last_single: timestamp}
 _push_rate_limit: dict[str, dict[str, float]] = {}
 _PUSH_BROADCAST_INTERVAL = 60  # 广播推送：60 秒一次
-_PUSH_SINGLE_INTERVAL = 5     # 单用户推送：5 秒一次
+_PUSH_SINGLE_INTERVAL = 5  # 单用户推送：5 秒一次
 
 
 def _check_push_rate_limit(admin_id: str, is_broadcast: bool) -> None:
@@ -91,6 +92,7 @@ def _check_push_rate_limit(admin_id: str, is_broadcast: bool) -> None:
 
 
 # ========== Auth ==========
+
 
 @router.post("/auth/login", response_model=AdminTokenResponse)
 async def admin_auth_login(body: AdminLoginRequest) -> AdminTokenResponse:
@@ -130,6 +132,7 @@ async def admin_auth_me(admin: SuperAdminRequired) -> AdminResponse:
 
 # ========== Dashboard ==========
 
+
 @router.get("/dashboard/stats", response_model=DashboardStatsResponse)
 async def admin_dashboard_stats(_admin: SuperAdminRequired) -> DashboardStatsResponse:
     """仪表盘核心指标统计。"""
@@ -140,9 +143,11 @@ async def admin_dashboard_stats(_admin: SuperAdminRequired) -> DashboardStatsRes
     today = datetime.date.today()
     with _connect() as conn:
         total_users = conn.execute("SELECT COUNT(*) FROM user_profiles").fetchone()[0]
-        today_new_users = conn.execute(
-            "SELECT COUNT(*) FROM user_profiles WHERE date(created_at) = date('now')"
-        ).fetchone()[0] if False else 0  # user_profiles 无 created_at，暂用 last_interaction 近似
+        today_new_users = (
+            conn.execute("SELECT COUNT(*) FROM user_profiles WHERE date(created_at) = date('now')").fetchone()[0]
+            if False
+            else 0
+        )  # user_profiles 无 created_at，暂用 last_interaction 近似
         today_active_users = conn.execute(
             "SELECT COUNT(DISTINCT user_id) FROM menu_sessions WHERE date(created_at) = ?",
             (today,),
@@ -167,9 +172,7 @@ async def admin_dashboard_stats(_admin: SuperAdminRequired) -> DashboardStatsRes
         top_countries = [{"country": dict(r)["destination_country"], "count": dict(r)["cnt"]} for r in rows]
 
         # 热门过敏原（从 user_profiles.allergen_list 简单统计）
-        rows = conn.execute(
-            "SELECT allergen_list FROM user_profiles WHERE allergen_list IS NOT NULL"
-        ).fetchall()
+        rows = conn.execute("SELECT allergen_list FROM user_profiles WHERE allergen_list IS NOT NULL").fetchall()
         allergen_counts: dict[str, int] = {}
         for r in rows:
             for a in (r["allergen_list"] or "").split(","):
@@ -195,6 +198,7 @@ async def admin_dashboard_stats(_admin: SuperAdminRequired) -> DashboardStatsRes
 
 
 # ========== User Management ==========
+
 
 @router.get("/users", response_model=AdminUserListResponse)
 async def admin_user_list(
@@ -299,6 +303,7 @@ async def admin_user_delete(
 
 # ========== Menu Sessions Audit ==========
 
+
 @router.get("/menu-sessions", response_model=AdminMenuSessionListResponse)
 async def admin_menu_session_list(
     _admin: SuperAdminRequired,
@@ -380,6 +385,7 @@ async def admin_menu_session_detail(
 
 # ========== Orders Audit ==========
 
+
 @router.get("/orders", response_model=AdminOrdersListResponse)
 async def admin_orders_list(
     _admin: SuperAdminRequired,
@@ -431,6 +437,7 @@ async def admin_orders_list(
 
 
 # ========== Top Dishes ==========
+
 
 @router.get("/dishes/top")
 async def admin_top_dishes(

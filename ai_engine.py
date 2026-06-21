@@ -2,6 +2,7 @@
 
 使用 google-genai 新 SDK（async client）+ 图片压缩降低 token 成本。
 """
+
 import io
 import logging
 import os
@@ -39,6 +40,7 @@ class Allergen(StrEnum):
     在显示给用户的菜品行里渲染为 'Contains: Peanut, Shellfish' 等准确文字，
     避免用单 emoji 表达多义过敏原（🦐 既是虾也可能是甲壳类总称等）。
     """
+
     PEANUT = "Peanut"
     TREE_NUT = "Tree Nut"
     MILK = "Milk"
@@ -59,28 +61,24 @@ class Dish(BaseModel):
     seq: int = Field(description="List sequence starting from 1")
     original_number: str | None = Field(
         default=None,
-        description="Number printed on the menu, e.g. '5' or 'A12'. Omit if menu has no numbering for this dish."
+        description="Number printed on the menu, e.g. '5' or 'A12'. Omit if menu has no numbering for this dish.",
     )
     original_name: str = Field(description="Dish name in original language, always preserved")
     translated_name: str = Field(description="Translated dish name in target language")
     safety: DishSafety
     safety_reason: str | None = Field(
-        default=None,
-        description="If caution/unsafe, the offending or potentially offending ingredient(s)"
+        default=None, description="If caution/unsafe, the offending or potentially offending ingredient(s)"
     )
     attributes: list[DishAttribute] = Field(default_factory=list)
     allergens: list[Allergen] = Field(
         default_factory=list,
         description="International allergen labels triggered by this dish. "
-                    "Use the canonical names from the Allergen enum (Peanut, Shellfish, ...). "
-                    "Empty when none applies."
+        "Use the canonical names from the Allergen enum (Peanut, Shellfish, ...). "
+        "Empty when none applies.",
     )
     spice_level: int = Field(default=0, ge=0, le=3, description="0 none, 1 mild, 2 medium, 3 hot")
     price_original: str | None = Field(default=None, description="e.g. '50K IDR'")
-    price_converted: str | None = Field(
-        default=None,
-        description="e.g. '23 CNY', shown only when home currency != IDR"
-    )
+    price_converted: str | None = Field(default=None, description="e.g. '23 CNY', shown only when home currency != IDR")
     is_top_pick: bool = False
 
 
@@ -93,16 +91,15 @@ class MenuReport(BaseModel):
     risk_summary: str = Field(description="One-line risk overview for the user's allergens")
     dishes: list[Dish]
     top3_reasons: list[TopPickReason] = Field(default_factory=list)
-    cultural_note: str | None = Field(
-        default=None,
-        description="Optional one-line cultural context for the whole menu"
-    )
+    cultural_note: str | None = Field(default=None, description="Optional one-line cultural context for the whole menu")
 
 
 # ========== 全程陪餐：菜品照片 / 账单照片 schema ==========
 
+
 class ImageType(StrEnum):
     """Discriminator for VisualReport sub-routing."""
+
     MENU = "menu"
     DISH = "dish"
     BILL = "bill"
@@ -114,33 +111,23 @@ class DishReport(BaseModel):
 
     用户拍刚上的菜，告诉他：这是什么菜 / 食材有没有过敏原 / 看起来对不对 / 卫生提示。
     """
+
     original_name: str | None = Field(
-        default=None,
-        description="Dish name in original language if identifiable from appearance."
+        default=None, description="Dish name in original language if identifiable from appearance."
     )
-    translated_name: str | None = Field(
-        default=None,
-        description="Translated dish name in target language."
-    )
-    looks_authentic: bool = Field(
-        default=True,
-        description="True if the dish looks like a typical version of itself."
-    )
+    translated_name: str | None = Field(default=None, description="Translated dish name in target language.")
+    looks_authentic: bool = Field(default=True, description="True if the dish looks like a typical version of itself.")
     visible_ingredients: list[str] = Field(
-        default_factory=list,
-        description="Ingredients clearly visible in the photo, in target language."
+        default_factory=list, description="Ingredients clearly visible in the photo, in target language."
     )
     allergen_risks: list[Allergen] = Field(
-        default_factory=list,
-        description="Allergen labels (canonical enum) detected from visible ingredients."
+        default_factory=list, description="Allergen labels (canonical enum) detected from visible ingredients."
     )
     portion_note: str | None = Field(
-        default=None,
-        description="Optional remark on portion size vs typical, in target language."
+        default=None, description="Optional remark on portion size vs typical, in target language."
     )
     hygiene_caution: str | None = Field(
-        default=None,
-        description="Optional hygiene observation (e.g. undercooked, raw garnish), in target language."
+        default=None, description="Optional hygiene observation (e.g. undercooked, raw garnish), in target language."
     )
     overall_assessment: str = Field(
         description="One short sentence: what this dish is and whether to enjoy it, in target language."
@@ -149,10 +136,8 @@ class DishReport(BaseModel):
 
 class BillItem(BaseModel):
     """账单上的一项明细。"""
-    name: str | None = Field(
-        default=None,
-        description="Item name as printed; null if illegible."
-    )
+
+    name: str | None = Field(default=None, description="Item name as printed; null if illegible.")
     price: str = Field(description="Item price as printed, e.g. '50K IDR'.")
 
 
@@ -161,39 +146,33 @@ class BillReport(BaseModel):
 
     解决"我有没有被多收？/ 要不要付小费？"两个最常见焦虑。
     """
+
     items: list[BillItem] = Field(default_factory=list)
     subtotal: str | None = Field(default=None, description="Pre-tax pre-service subtotal if present.")
     service_charge: str | None = Field(
-        default=None,
-        description="Service charge line if present, e.g. '6.5K IDR (10%)'."
+        default=None, description="Service charge line if present, e.g. '6.5K IDR (10%)'."
     )
-    tax: str | None = Field(
-        default=None,
-        description="Tax line if present, e.g. '7.15K IDR (11%)'."
-    )
+    tax: str | None = Field(default=None, description="Tax line if present, e.g. '7.15K IDR (11%)'.")
     total: str = Field(description="Grand total as printed on the bill.")
     total_converted: str | None = Field(
-        default=None,
-        description="Total converted to user's home currency, e.g. '38 CNY'."
+        default=None, description="Total converted to user's home currency, e.g. '38 CNY'."
     )
-    tipping_advice: str = Field(
-        description="One short sentence on local tipping etiquette in target language."
-    )
+    tipping_advice: str = Field(description="One short sentence on local tipping etiquette in target language.")
     anomaly_warnings: list[str] = Field(
         default_factory=list,
-        description="Specific anomalies in target language, e.g. duplicate items, overcharge vs menu."
+        description="Specific anomalies in target language, e.g. duplicate items, overcharge vs menu.",
     )
 
 
 class VisualReport(BaseModel):
     """统一图片分析报告。AI 根据图片内容选择 image_type，填对应子报告。"""
+
     image_type: ImageType
     menu_report: MenuReport | None = None
     dish_report: DishReport | None = None
     bill_report: BillReport | None = None
     routing_note: str | None = Field(
-        default=None,
-        description="User-facing hint in target language when image_type=unknown."
+        default=None, description="User-facing hint in target language when image_type=unknown."
     )
 
 
@@ -202,11 +181,7 @@ def _build_http_options() -> types.HttpOptions | None:
 
     google-genai 的 async httpx client 不默认读 trust_env，必须显式注入 proxy。
     """
-    proxy = (
-        os.environ.get("HTTPS_PROXY")
-        or os.environ.get("https_proxy")
-        or os.environ.get("ALL_PROXY")
-    )
+    proxy = os.environ.get("HTTPS_PROXY") or os.environ.get("https_proxy") or os.environ.get("ALL_PROXY")
     if not proxy:
         return None
     logger.info("genai client using proxy: %s", proxy.split("@")[-1])  # 隐藏可能的 user:pass
@@ -343,7 +318,11 @@ async def analyze_menu_with_allergens(
             ],  # type: ignore[arg-type]
             config=types.GenerateContentConfig(
                 system_instruction=_build_system_prompt(
-                    allergens, target_lang, home_currency, exchange_rate, grounding_context,
+                    allergens,
+                    target_lang,
+                    home_currency,
+                    exchange_rate,
+                    grounding_context,
                 ),
                 response_mime_type="application/json",
                 response_schema=MenuReport,
@@ -394,7 +373,11 @@ def _build_visual_prompt(
     User preferences（likes/dislikes）作为软约束注入：不剔除，只影响排序。
     """
     menu_block = _build_system_prompt(
-        allergens, target_lang, home_currency, exchange_rate, grounding_context,
+        allergens,
+        target_lang,
+        home_currency,
+        exchange_rate,
+        grounding_context,
     )
 
     location_block = ""
@@ -520,7 +503,11 @@ async def analyze_visual(
             ],  # type: ignore[arg-type]
             config=types.GenerateContentConfig(
                 system_instruction=_build_visual_prompt(
-                    allergens, target_lang, home_currency, exchange_rate, grounding_context,
+                    allergens,
+                    target_lang,
+                    home_currency,
+                    exchange_rate,
+                    grounding_context,
                     destination_country=destination_country,
                     phone_country_hint=phone_country_hint,
                     disliked_ingredients=disliked_ingredients,
@@ -532,8 +519,7 @@ async def analyze_visual(
             ),
         )
     except errors.APIError as e:
-        logger.exception("gemini visual api error code=%s message=%s",
-                         getattr(e, "code", "?"), str(e))
+        logger.exception("gemini visual api error code=%s message=%s", getattr(e, "code", "?"), str(e))
         code = getattr(e, "code", None)
         if code == 429:
             return "⚠️ AI 服务当前繁忙，请 1 分钟后重试。"

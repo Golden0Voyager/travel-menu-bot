@@ -5,31 +5,69 @@
 2. 拉丁/空文本回退到 `From` 号码国家码映射
 3. 都不命中 → "en"
 """
+
 from __future__ import annotations
 
 # E.164 国家码 → 主流语言。多语言国家选用最常用一种；冲突由用户后续 `lang:` 修正。
 COUNTRY_CODE_TO_LANG: dict[str, str] = {
     # 东亚
-    "86": "zh", "852": "zh-tw", "853": "zh-tw", "886": "zh-tw",
-    "81": "ja", "82": "ko",
+    "86": "zh",
+    "852": "zh-tw",
+    "853": "zh-tw",
+    "886": "zh-tw",
+    "81": "ja",
+    "82": "ko",
     # 东南亚（项目主战场）
-    "62": "id", "60": "ms", "65": "ms",
-    "66": "th", "84": "vi", "63": "tl",
+    "62": "id",
+    "60": "ms",
+    "65": "ms",
+    "66": "th",
+    "84": "vi",
+    "63": "tl",
     # 南亚
-    "91": "hi", "92": "hi",
+    "91": "hi",
+    "92": "hi",
     # 中东
     "972": "he",
-    "966": "ar", "971": "ar", "20": "ar", "962": "ar", "961": "ar",
-    "974": "ar", "964": "ar", "967": "ar", "973": "ar", "965": "ar", "968": "ar",
+    "966": "ar",
+    "971": "ar",
+    "20": "ar",
+    "962": "ar",
+    "961": "ar",
+    "974": "ar",
+    "964": "ar",
+    "967": "ar",
+    "973": "ar",
+    "965": "ar",
+    "968": "ar",
     # 欧洲
-    "49": "de", "43": "de", "41": "de",
-    "33": "fr", "32": "fr",
-    "34": "es", "54": "es", "52": "es", "57": "es", "56": "es", "51": "es", "58": "es",
-    "39": "it", "351": "pt", "55": "pt",
-    "31": "nl", "48": "pl",
-    "46": "sv", "45": "da", "47": "no", "358": "fi",
-    "420": "cs", "36": "hu", "30": "el", "90": "tr",
-    "380": "uk", "7": "ru",
+    "49": "de",
+    "43": "de",
+    "41": "de",
+    "33": "fr",
+    "32": "fr",
+    "34": "es",
+    "54": "es",
+    "52": "es",
+    "57": "es",
+    "56": "es",
+    "51": "es",
+    "58": "es",
+    "39": "it",
+    "351": "pt",
+    "55": "pt",
+    "31": "nl",
+    "48": "pl",
+    "46": "sv",
+    "45": "da",
+    "47": "no",
+    "358": "fi",
+    "420": "cs",
+    "36": "hu",
+    "30": "el",
+    "90": "tr",
+    "380": "uk",
+    "7": "ru",
 }
 
 
@@ -150,7 +188,7 @@ COUNTRY_CODE_TO_COUNTRY: dict[str, str] = {
     "92": "Pakistan",
     # 1 位前缀
     "1": "North America",  # NANP: US / Canada / Caribbean — 小费文化相近
-    "7": "Russia",         # Russia / Kazakhstan
+    "7": "Russia",  # Russia / Kazakhstan
 }
 
 
@@ -172,9 +210,7 @@ def country_from_phone(whatsapp_id: str) -> str | None:
     return None
 
 
-def detect_initial_language(
-    whatsapp_id: str, body: str | None, supported: set[str]
-) -> str:
+def detect_initial_language(whatsapp_id: str, body: str | None, supported: set[str]) -> str:
     """A+B 组合：文字嗅探优先，落空回退国家码，最终回退 'en'。
 
     特殊规则：文字识别为 'zh' 时，若国家码指向 'zh-tw'，采用 'zh-tw'（粒度更细）。

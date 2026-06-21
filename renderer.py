@@ -3,6 +3,7 @@
 WhatsApp 仅支持 *bold*、_italic_、`code`、~strike~ 四种 markdown，
 不支持 # 标题。所有「区块标题」用 *bold* 模拟。
 """
+
 from __future__ import annotations
 
 import logging

@@ -2,6 +2,7 @@
 
 调 Gemini 生成，用户拿着手机直接给服务员看/说。
 """
+
 import logging
 
 from google.genai import errors, types
