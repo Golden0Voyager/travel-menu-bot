@@ -13,3 +13,11 @@ travel_menu_app/
 # Skill-generated analysis artifacts
 .understand-anything/
 .codegraph/
+
+# Toolchain caches
+.ruff_cache/
+.mypy_cache/
+.pytest_cache/
+
+# Coverage
+htmlcov/
