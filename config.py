@@ -2,7 +2,6 @@
 from pydantic import Field
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
-
 DEFAULT_GEMINI_MODEL_CHAIN = (
     "gemini-3.6-flash",
     "gemini-3.5-flash",

@@ -382,8 +382,7 @@ async def analyze_menu_with_allergens(
         return "⚠️ 图片格式无法识别，请重新拍摄一张清晰的菜单照片。"
 
     try:
-        response = await _client.aio.models.generate_content(
-            model=settings.gemini_model,
+        response = await _generate_content_with_fallback(
             contents=[
                 "请分析这份菜单图片。",
                 types.Part.from_bytes(data=compressed, mime_type="image/jpeg"),
@@ -394,7 +393,6 @@ async def analyze_menu_with_allergens(
                 ),
                 response_mime_type="application/json",
                 response_schema=MenuReport,
-                temperature=0.3,
             ),
         )
     except errors.APIError as e:
@@ -559,8 +557,7 @@ async def analyze_visual(
         return "⚠️ 图片格式无法识别，请重新拍摄一张清晰的照片。"
 
     try:
-        response = await _client.aio.models.generate_content(
-            model=settings.gemini_model,
+        response = await _generate_content_with_fallback(
             contents=[
                 "请分析这张图片。",
                 types.Part.from_bytes(data=compressed, mime_type="image/jpeg"),
@@ -575,7 +572,6 @@ async def analyze_visual(
                 ),
                 response_mime_type="application/json",
                 response_schema=VisualReport,
-                temperature=0.3,
             ),
         )
     except errors.APIError as e:

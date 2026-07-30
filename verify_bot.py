@@ -1916,8 +1916,9 @@ def test_render_visual_report_unknown_without_note_falls_back_to_i18n():
 
 @pytest.mark.asyncio
 async def test_generate_content_falls_back_in_configured_order(monkeypatch):
-    import ai_engine
     from google.genai import errors as genai_errors
+
+    import ai_engine
 
     monkeypatch.setattr(
         settings,
@@ -1953,8 +1954,9 @@ async def test_generate_content_falls_back_in_configured_order(monkeypatch):
 @pytest.mark.asyncio
 @pytest.mark.parametrize("status", [404, 429, 500, 502, 503, 504])
 async def test_generate_content_retries_supported_statuses(monkeypatch, status):
-    import ai_engine
     from google.genai import errors as genai_errors
+
+    import ai_engine
 
     monkeypatch.setattr(settings, "gemini_model_chain", "first,second")
     attempts = []
@@ -1978,8 +1980,9 @@ async def test_generate_content_retries_supported_statuses(monkeypatch, status):
 @pytest.mark.asyncio
 @pytest.mark.parametrize("status", [400, 401, 403])
 async def test_generate_content_stops_on_non_retryable_status(monkeypatch, status):
-    import ai_engine
     from google.genai import errors as genai_errors
+
+    import ai_engine
 
     monkeypatch.setattr(settings, "gemini_model_chain", "first,second")
     attempts = []
@@ -2026,8 +2029,9 @@ async def test_generate_content_retries_timeout(monkeypatch):
 
 @pytest.mark.asyncio
 async def test_generate_content_raises_last_error_after_exhaustion(monkeypatch):
-    import ai_engine
     from google.genai import errors as genai_errors
+
+    import ai_engine
 
     monkeypatch.setattr(settings, "gemini_model_chain", "first,second")
 
@@ -2046,6 +2050,62 @@ async def test_generate_content_raises_last_error_after_exhaustion(monkeypatch):
 
 
 # ========== ai_engine response_schema 集成 ==========
+
+@pytest.mark.asyncio
+async def test_analyze_menu_uses_fallback_executor_without_temperature(
+    monkeypatch,
+):
+    import ai_engine
+
+    fake_response = MagicMock(
+        text='{"risk_summary":"ok","dishes":[],"top3_reasons":[]}',
+        candidates=[],
+    )
+    fallback = AsyncMock(return_value=fake_response)
+    direct_generate = AsyncMock(side_effect=AssertionError("direct SDK call"))
+    monkeypatch.setattr(ai_engine, "_generate_content_with_fallback", fallback)
+    monkeypatch.setattr(
+        ai_engine._client.aio.models, "generate_content", direct_generate
+    )
+    monkeypatch.setattr(ai_engine, "_compress_image", lambda value: value)
+
+    result = await ai_engine.analyze_menu_with_allergens(
+        image_bytes=b"image", allergens="", target_lang="zh"
+    )
+    assert isinstance(result, ai_engine.MenuReport)
+    fallback.assert_awaited_once()
+    direct_generate.assert_not_awaited()
+    config = fallback.await_args.kwargs["config"]
+    assert config.temperature is None
+
+
+@pytest.mark.asyncio
+async def test_analyze_visual_uses_fallback_executor_without_temperature(
+    monkeypatch,
+):
+    import ai_engine
+
+    fake_response = MagicMock(
+        text='{"image_type":"unknown","routing_note":"unknown"}',
+        candidates=[],
+    )
+    fallback = AsyncMock(return_value=fake_response)
+    direct_generate = AsyncMock(side_effect=AssertionError("direct SDK call"))
+    monkeypatch.setattr(ai_engine, "_generate_content_with_fallback", fallback)
+    monkeypatch.setattr(
+        ai_engine._client.aio.models, "generate_content", direct_generate
+    )
+    monkeypatch.setattr(ai_engine, "_compress_image", lambda value: value)
+
+    result = await ai_engine.analyze_visual(
+        image_bytes=b"image", allergens="", target_lang="zh"
+    )
+    assert isinstance(result, ai_engine.VisualReport)
+    fallback.assert_awaited_once()
+    direct_generate.assert_not_awaited()
+    config = fallback.await_args.kwargs["config"]
+    assert config.temperature is None
+
 
 @pytest.mark.asyncio
 async def test_analyze_menu_returns_menu_report_on_valid_json(monkeypatch):
