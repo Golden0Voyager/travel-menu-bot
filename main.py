@@ -535,7 +535,11 @@ async def whatsapp_webhook(
 
 @app.get("/healthz")
 async def healthz() -> dict:
-    return {"status": "ok", "model": settings.gemini_model}
+    return {
+        "status": "ok",
+        "model": settings.gemini_models[0],
+        "model_chain": list(settings.gemini_models),
+    }
 
 
 if __name__ == "__main__":

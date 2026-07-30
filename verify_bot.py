@@ -20,11 +20,60 @@ import pytest
 from fastapi.testclient import TestClient
 from twilio.request_validator import RequestValidator
 
-from config import settings
+from config import DEFAULT_GEMINI_MODEL_CHAIN, Settings, settings
 from database import check_and_reserve_usage, get_user_profile, init_db, update_user_profile
 import main as main_mod
 import menu_service as menu_svc_mod
 from main import app
+
+
+def _settings_for_test(**kwargs):
+    return Settings(
+        gemini_api_key="test",
+        twilio_account_sid="AC" + "0" * 32,
+        twilio_auth_token="test",
+        twilio_number="whatsapp:+14155238886",
+        **kwargs,
+    )
+
+
+def test_default_gemini_model_chain_is_quality_ordered():
+    cfg = _settings_for_test()
+    assert cfg.gemini_models == DEFAULT_GEMINI_MODEL_CHAIN
+    assert cfg.gemini_models == (
+        "gemini-3.6-flash",
+        "gemini-3.5-flash",
+        "gemini-3-flash-preview",
+        "gemini-3.5-flash-lite",
+    )
+
+
+def test_gemini_model_chain_strips_blanks_and_deduplicates():
+    cfg = _settings_for_test(
+        gemini_model_chain=" gemini-a,gemini-b,,gemini-a, gemini-c "
+    )
+    assert cfg.gemini_models == ("gemini-a", "gemini-b", "gemini-c")
+
+
+def test_empty_gemini_model_chain_falls_back_to_default():
+    cfg = _settings_for_test(gemini_model_chain=" , ")
+    assert cfg.gemini_models == DEFAULT_GEMINI_MODEL_CHAIN
+
+
+def test_healthz_exposes_effective_gemini_model_chain(client, monkeypatch):
+    c, _ = client
+    monkeypatch.setattr(
+        settings,
+        "gemini_model_chain",
+        "gemini-primary, gemini-fallback",
+    )
+    response = c.get("/healthz")
+    assert response.status_code == 200
+    assert response.json() == {
+        "status": "ok",
+        "model": "gemini-primary",
+        "model_chain": ["gemini-primary", "gemini-fallback"],
+    }
 
 
 @pytest.fixture
