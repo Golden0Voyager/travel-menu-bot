@@ -152,7 +152,11 @@ async def lifespan(app: FastAPI):
         logger.exception("grounding context load failed")
         app.state.grounding = None
 
-    logger.info("app startup: model=%s limit=%d", settings.gemini_model, settings.daily_limit)
+    logger.info(
+        "app startup: model_chain=%s limit=%d",
+        ",".join(settings.gemini_models),
+        settings.daily_limit,
+    )
     try:
         yield
     finally:

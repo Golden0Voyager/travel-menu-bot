@@ -60,6 +60,11 @@ def test_empty_gemini_model_chain_falls_back_to_default():
     assert cfg.gemini_models == DEFAULT_GEMINI_MODEL_CHAIN
 
 
+def test_legacy_gemini_model_does_not_override_default_chain():
+    cfg = _settings_for_test(gemini_model="legacy-model")
+    assert cfg.gemini_models == DEFAULT_GEMINI_MODEL_CHAIN
+
+
 def test_healthz_exposes_effective_gemini_model_chain(client, monkeypatch):
     c, _ = client
     monkeypatch.setattr(
@@ -74,6 +79,32 @@ def test_healthz_exposes_effective_gemini_model_chain(client, monkeypatch):
         "model": "gemini-primary",
         "model_chain": ["gemini-primary", "gemini-fallback"],
     }
+
+
+@pytest.mark.asyncio
+async def test_lifespan_logs_effective_gemini_model_chain(monkeypatch, caplog):
+    import logging
+
+    monkeypatch.setattr(
+        settings,
+        "gemini_model_chain",
+        "gemini-primary,gemini-fallback",
+    )
+    monkeypatch.setattr(main_mod, "setup_logging", lambda _level: None)
+    monkeypatch.setattr(main_mod, "init_db", lambda: None)
+    monkeypatch.setattr(main_mod, "load_knowledge_base", lambda: 0)
+    monkeypatch.setattr(main_mod, "load_all_dishes", lambda: [])
+    monkeypatch.setattr(
+        main_mod,
+        "fetch_rates_from_api",
+        AsyncMock(return_value={}),
+    )
+
+    with caplog.at_level(logging.INFO):
+        async with main_mod.lifespan(main_mod.app):
+            pass
+
+    assert "model_chain=gemini-primary,gemini-fallback" in caplog.text
 
 
 @pytest.fixture
@@ -1913,6 +1944,110 @@ def test_render_visual_report_unknown_without_note_falls_back_to_i18n():
 
 
 # ========== Gemini 模型降级执行器 ==========
+
+@pytest.mark.asyncio
+async def test_generate_content_stops_on_api_key_invalid_reason(monkeypatch):
+    from google.genai import errors as genai_errors
+
+    import ai_engine
+
+    monkeypatch.setattr(settings, "gemini_model_chain", "first,second")
+    attempts = []
+
+    async def fake_generate(*, model, contents, config):
+        attempts.append(model)
+        raise genai_errors.APIError(
+            429,
+            {
+                "error": {
+                    "status": "RESOURCE_EXHAUSTED",
+                    "message": "invalid key",
+                    "details": [
+                        {
+                            "@type": "type.googleapis.com/google.rpc.ErrorInfo",
+                            "reason": "API_KEY_INVALID",
+                        }
+                    ],
+                }
+            },
+        )
+
+    monkeypatch.setattr(
+        ai_engine._client.aio.models, "generate_content", fake_generate
+    )
+    with pytest.raises(genai_errors.APIError):
+        await ai_engine._generate_content_with_fallback(
+            contents=[], config=MagicMock()
+        )
+    assert attempts == ["first"]
+
+
+@pytest.mark.asyncio
+async def test_generate_content_first_model_success_stops_chain(monkeypatch):
+    import ai_engine
+
+    monkeypatch.setattr(settings, "gemini_model_chain", "first,second")
+    attempts = []
+    expected = MagicMock()
+
+    async def fake_generate(*, model, contents, config):
+        attempts.append(model)
+        return expected
+
+    monkeypatch.setattr(
+        ai_engine._client.aio.models, "generate_content", fake_generate
+    )
+    assert await ai_engine._generate_content_with_fallback(
+        contents=[], config=MagicMock()
+    ) is expected
+    assert attempts == ["first"]
+
+
+@pytest.mark.asyncio
+async def test_generate_content_unknown_exception_stops_chain(monkeypatch):
+    import ai_engine
+
+    monkeypatch.setattr(settings, "gemini_model_chain", "first,second")
+    attempts = []
+
+    async def fake_generate(*, model, contents, config):
+        attempts.append(model)
+        raise RuntimeError("programming error")
+
+    monkeypatch.setattr(
+        ai_engine._client.aio.models, "generate_content", fake_generate
+    )
+    with pytest.raises(RuntimeError, match="programming error"):
+        await ai_engine._generate_content_with_fallback(
+            contents=[], config=MagicMock()
+        )
+    assert attempts == ["first"]
+
+
+@pytest.mark.asyncio
+async def test_generate_content_retries_httpx_timeout(monkeypatch):
+    import httpx
+
+    import ai_engine
+
+    monkeypatch.setattr(settings, "gemini_model_chain", "first,second")
+    attempts = []
+    expected = MagicMock()
+
+    async def fake_generate(*, model, contents, config):
+        attempts.append(model)
+        if model == "first":
+            raise httpx.ReadTimeout("timed out")
+        return expected
+
+    monkeypatch.setattr(
+        ai_engine._client.aio.models, "generate_content", fake_generate
+    )
+    assert await ai_engine._generate_content_with_fallback(
+        contents=[], config=MagicMock()
+    ) is expected
+    assert attempts == ["first", "second"]
+
 
 @pytest.mark.asyncio
 async def test_generate_content_falls_back_in_configured_order(monkeypatch):

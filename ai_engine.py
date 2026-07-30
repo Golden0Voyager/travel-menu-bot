@@ -221,9 +221,34 @@ def _build_http_options() -> types.HttpOptions | None:
 _client = genai.Client(api_key=settings.gemini_api_key, http_options=_build_http_options())
 
 _RETRYABLE_GEMINI_STATUS_CODES = {404, 429, 500, 502, 503, 504}
+_NON_RETRYABLE_GEMINI_REASONS = {"API_KEY_INVALID"}
+
+
+def _gemini_error_reasons(exc: Exception) -> set[str]:
+    reasons: set[str] = set()
+    status = getattr(exc, "status", None)
+    if isinstance(status, str):
+        reasons.add(status)
+
+    payload = getattr(exc, "details", None)
+    if not isinstance(payload, dict):
+        return reasons
+    error = payload.get("error", payload)
+    if not isinstance(error, dict):
+        return reasons
+
+    reason = error.get("reason")
+    if isinstance(reason, str):
+        reasons.add(reason)
+    for detail in error.get("details", []):
+        if isinstance(detail, dict) and isinstance(detail.get("reason"), str):
+            reasons.add(detail["reason"])
+    return reasons
 
 
 def _is_retryable_gemini_error(exc: Exception) -> bool:
+    if _gemini_error_reasons(exc) & _NON_RETRYABLE_GEMINI_REASONS:
+        return False
     if isinstance(exc, (TimeoutError, httpx.TimeoutException)):
         return True
     return getattr(exc, "code", None) in _RETRYABLE_GEMINI_STATUS_CODES
