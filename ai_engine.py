@@ -7,6 +7,7 @@ import logging
 import os
 from enum import Enum
 
+import httpx
 from google import genai
 from google.genai import errors, types
 from PIL import Image
@@ -218,6 +219,51 @@ def _build_http_options() -> types.HttpOptions | None:
 
 
 _client = genai.Client(api_key=settings.gemini_api_key, http_options=_build_http_options())
+
+_RETRYABLE_GEMINI_STATUS_CODES = {404, 429, 500, 502, 503, 504}
+
+
+def _is_retryable_gemini_error(exc: Exception) -> bool:
+    if isinstance(exc, (TimeoutError, httpx.TimeoutException)):
+        return True
+    return getattr(exc, "code", None) in _RETRYABLE_GEMINI_STATUS_CODES
+
+
+async def _generate_content_with_fallback(
+    *,
+    contents: list,
+    config: types.GenerateContentConfig,
+):
+    models = settings.gemini_models
+    for attempt, model in enumerate(models):
+        try:
+            response = await _client.aio.models.generate_content(
+                model=model,
+                contents=contents,
+                config=config,
+            )
+            if attempt:
+                logger.info(
+                    "gemini fallback succeeded model=%s failed_attempts=%d",
+                    model,
+                    attempt,
+                )
+            return response
+        except Exception as exc:
+            if not _is_retryable_gemini_error(exc):
+                raise
+            if attempt == len(models) - 1:
+                raise
+            logger.warning(
+                "gemini model failed; trying fallback model=%s next_model=%s "
+                "code=%s error_type=%s",
+                model,
+                models[attempt + 1],
+                getattr(exc, "code", None),
+                type(exc).__name__,
+            )
+    raise RuntimeError("Gemini model chain is empty")
+
 
 _MAX_IMAGE_DIM = 1024  # 最长边像素，超过则等比缩放
 _JPEG_QUALITY = 85

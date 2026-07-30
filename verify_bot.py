@@ -1912,6 +1912,139 @@ def test_render_visual_report_unknown_without_note_falls_back_to_i18n():
     assert "[missing template" not in text
 
 
+# ========== Gemini 模型降级执行器 ==========
+
+@pytest.mark.asyncio
+async def test_generate_content_falls_back_in_configured_order(monkeypatch):
+    import ai_engine
+    from google.genai import errors as genai_errors
+
+    monkeypatch.setattr(
+        settings,
+        "gemini_model_chain",
+        "gemini-3.6-flash,gemini-3.5-flash,gemini-3-flash-preview",
+    )
+    attempts = []
+    expected = MagicMock()
+
+    async def fake_generate(*, model, contents, config):
+        attempts.append(model)
+        if model != "gemini-3-flash-preview":
+            raise genai_errors.APIError(
+                503, {"error": {"message": "temporarily unavailable"}}
+            )
+        return expected
+
+    monkeypatch.setattr(
+        ai_engine._client.aio.models, "generate_content", fake_generate
+    )
+    result = await ai_engine._generate_content_with_fallback(
+        contents=["image"],
+        config=MagicMock(),
+    )
+    assert result is expected
+    assert attempts == [
+        "gemini-3.6-flash",
+        "gemini-3.5-flash",
+        "gemini-3-flash-preview",
+    ]
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("status", [404, 429, 500, 502, 503, 504])
+async def test_generate_content_retries_supported_statuses(monkeypatch, status):
+    import ai_engine
+    from google.genai import errors as genai_errors
+
+    monkeypatch.setattr(settings, "gemini_model_chain", "first,second")
+    attempts = []
+    expected = MagicMock()
+
+    async def fake_generate(*, model, contents, config):
+        attempts.append(model)
+        if model == "first":
+            raise genai_errors.APIError(status, {"error": {"message": "retry"}})
+        return expected
+
+    monkeypatch.setattr(
+        ai_engine._client.aio.models, "generate_content", fake_generate
+    )
+    assert await ai_engine._generate_content_with_fallback(
+        contents=[], config=MagicMock()
+    ) is expected
+    assert attempts == ["first", "second"]
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("status", [400, 401, 403])
+async def test_generate_content_stops_on_non_retryable_status(monkeypatch, status):
+    import ai_engine
+    from google.genai import errors as genai_errors
+
+    monkeypatch.setattr(settings, "gemini_model_chain", "first,second")
+    attempts = []
+
+    async def fake_generate(*, model, contents, config):
+        attempts.append(model)
+        raise genai_errors.APIError(
+            status, {"error": {"message": "caller error"}}
+        )
+
+    monkeypatch.setattr(
+        ai_engine._client.aio.models, "generate_content", fake_generate
+    )
+    with pytest.raises(genai_errors.APIError) as caught:
+        await ai_engine._generate_content_with_fallback(
+            contents=[], config=MagicMock()
+        )
+    assert caught.value.code == status
+    assert attempts == ["first"]
+
+
+@pytest.mark.asyncio
+async def test_generate_content_retries_timeout(monkeypatch):
+    import ai_engine
+
+    monkeypatch.setattr(settings, "gemini_model_chain", "first,second")
+    attempts = []
+    expected = MagicMock()
+
+    async def fake_generate(*, model, contents, config):
+        attempts.append(model)
+        if model == "first":
+            raise TimeoutError("timed out")
+        return expected
+
+    monkeypatch.setattr(
+        ai_engine._client.aio.models, "generate_content", fake_generate
+    )
+    assert await ai_engine._generate_content_with_fallback(
+        contents=[], config=MagicMock()
+    ) is expected
+    assert attempts == ["first", "second"]
+
+
+@pytest.mark.asyncio
+async def test_generate_content_raises_last_error_after_exhaustion(monkeypatch):
+    import ai_engine
+    from google.genai import errors as genai_errors
+
+    monkeypatch.setattr(settings, "gemini_model_chain", "first,second")
+
+    async def fake_generate(*, model, contents, config):
+        status = 503 if model == "first" else 429
+        raise genai_errors.APIError(status, {"error": {"message": model}})
+
+    monkeypatch.setattr(
+        ai_engine._client.aio.models, "generate_content", fake_generate
+    )
+    with pytest.raises(genai_errors.APIError) as caught:
+        await ai_engine._generate_content_with_fallback(
+            contents=[], config=MagicMock()
+        )
+    assert caught.value.code == 429
+
+
 # ========== ai_engine response_schema 集成 ==========
 
 @pytest.mark.asyncio
