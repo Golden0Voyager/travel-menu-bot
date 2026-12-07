@@ -145,6 +145,14 @@ select{width:100%;border:1px solid var(--line);border-radius:12px;padding:12px;f
         <option value="en">English</option>
       </select>
       <button class="primary" id="btn-save">保存设置</button>
+      <h2 class="section-title">调试 · 识图后端</h2>
+      <label class="section-title" for="provider-select" style="margin-top:0">Provider</label>
+      <select id="provider-select">
+        <option value="">跟随服务器默认</option>
+        <option value="gemini">Gemini</option>
+        <option value="modelscope">ModelScope（Qwen）</option>
+      </select>
+      <p class="hint" style="text-align:left">仅对本设备生效，切换后下一次拍照解析时生效。</p>
       <h2 class="section-title">账号</h2>
       <div class="card">
         <div class="kv"><span>今日剩余次数</span><b id="me-quota">—</b></div>
@@ -185,6 +193,7 @@ select{width:100%;border:1px solid var(--line);border-radius:12px;padding:12px;f
   var TYPE_ICON = { menu: "🍽", dish: "🥢", bill: "🧾", unknown: "🖼" };
   var SPICE = ["", "微辣", "中辣", "很辣"];
   var STEPS = ["正在识别文字…", "翻译菜名…", "推断隐性食材…", "比对过敏原…", "整理报告…"];
+  var PROVIDER_KEY = "tmb.provider";
   var DEVICE_KEY = "tmb.device";
   var ACCESS_KEY = "tmb.access";
   var REFRESH_KEY = "tmb.refresh";
@@ -442,6 +451,8 @@ select{width:100%;border:1px solid var(--line);border-radius:12px;padding:12px;f
     return compress(file).then(function (blob) {
       var fd = new FormData();
       fd.append("image", blob, "menu.jpg");
+      var provider = localStorage.getItem(PROVIDER_KEY);
+      if (provider) fd.append("vision_provider", provider);
       var headers = {};
       var token = localStorage.getItem(ACCESS_KEY);
       if (token) headers.Authorization = "Bearer " + token;
@@ -660,6 +671,14 @@ select{width:100%;border:1px solid var(--line);border-radius:12px;padding:12px;f
     onFile(f);
   });
   $("#btn-back").addEventListener("click", function () { switchTab(lastTab || "home"); });
+  var providerSelect = $("#provider-select");
+  providerSelect.value = localStorage.getItem(PROVIDER_KEY) || "";
+  providerSelect.addEventListener("change", function () {
+    if (providerSelect.value) localStorage.setItem(PROVIDER_KEY, providerSelect.value);
+    else localStorage.removeItem(PROVIDER_KEY);
+    toast("已切换识图后端：" + providerSelect.selectedOptions[0].textContent);
+  });
+
   $("#btn-save").addEventListener("click", saveProfile);
   $("#btn-reset").addEventListener("click", resetIdentity);
 
