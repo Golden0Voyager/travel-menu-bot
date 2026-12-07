@@ -1446,11 +1446,30 @@ async def test_analyze_menu_model_override_is_used(monkeypatch):
     assert seen.get("model") == "candidate-model-x"
 
 
+def test_eval_harness_matches_bilingual_dish_names():
+    """模型把本地名拼在英文后面（Gaeng Tai Pla แกงไตปลา）时不应判为识别失败。"""
+    ev = _load_eval_module()
+    expected = {"dishes": [{"original_name": "Gaeng Tai Pla", "translated_name": "南方鱼杂咖喱", "allergens": ["Fish"]}]}
+    actual = {
+        "dishes": [
+            {"original_name": "Gaeng Tai Pla แกงไตปลา", "translated_name": "泰式鱼肠咖喱", "allergens": ["Fish"]},
+        ]
+    }
+    scored = ev.score_report(expected, actual)
+    assert scored["name_recall"] == 1.0
+    # 只输出中文译名也应能对齐（避免把翻译正确的模型误判）
+    actual_zh = {"dishes": [{"original_name": "ส้มตำ", "translated_name": "南方鱼杂咖喱", "allergens": ["Fish"]}]}
+    assert ev.score_report(expected, actual_zh)["name_recall"] == 1.0
+    # 泛化词（单个 Curry）不应误配到 Green Curry
+    wrong = {"dishes": [{"original_name": "Curry", "translated_name": "", "allergens": []}]}
+    assert ev.score_report(expected, wrong)["name_recall"] == 0.0
+
+
 def test_eval_harness_make_sample_images(tmp_path):
     """合成样本图可生成且非空（自生成菜单，不含真实用户照片）。"""
     ev = _load_eval_module()
     written = ev.make_sample_images(tmp_path, ev.default_samples())
-    assert len(written) == 2
+    assert len(written) == 4
     assert all(p.exists() and p.stat().st_size > 0 for p in written)
     assert ev.summarize([])["samples"] == 0
 
