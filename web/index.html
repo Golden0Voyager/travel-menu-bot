@@ -149,10 +149,11 @@ select{width:100%;border:1px solid var(--line);border-radius:12px;padding:12px;f
       <label class="section-title" for="provider-select" style="margin-top:0">Provider</label>
       <select id="provider-select">
         <option value="">跟随服务器默认</option>
-        <option value="gemini">Gemini</option>
-        <option value="modelscope">ModelScope（Qwen）</option>
+        <option value="gemini">Gemini（需可访问 Google）</option>
+        <option value="modelscope:Qwen/Qwen3.5-397B-A17B">Qwen3.5-397B · 质量优先（较慢）</option>
+        <option value="modelscope:deepseek-ai/DeepSeek-V4.1-Flash-1017">DeepSeek-V4.1-Flash · 速度优先</option>
       </select>
-      <p class="hint" style="text-align:left">仅对本设备生效，切换后下一次拍照解析时生效。</p>
+      <p class="hint" style="text-align:left">仅对本设备生效，切换后下一次拍照解析时生效。ModelScope 选项较慢（约 10–70 秒）。</p>
       <h2 class="section-title">账号</h2>
       <div class="card">
         <div class="kv"><span>今日剩余次数</span><b id="me-quota">—</b></div>
@@ -451,8 +452,12 @@ select{width:100%;border:1px solid var(--line);border-radius:12px;padding:12px;f
     return compress(file).then(function (blob) {
       var fd = new FormData();
       fd.append("image", blob, "menu.jpg");
-      var provider = localStorage.getItem(PROVIDER_KEY);
-      if (provider) fd.append("vision_provider", provider);
+      var backend = localStorage.getItem(PROVIDER_KEY);
+      if (backend) {
+        var parts = backend.split(":");
+        fd.append("vision_provider", parts[0]);
+        if (parts.length > 1) fd.append("vision_model", parts.slice(1).join(":"));
+      }
       var headers = {};
       var token = localStorage.getItem(ACCESS_KEY);
       if (token) headers.Authorization = "Bearer " + token;
@@ -478,7 +483,7 @@ select{width:100%;border:1px solid var(--line);border-radius:12px;padding:12px;f
     var tries = 0;
     function step() {
       tries += 1;
-      if (tries > 75) return Promise.reject(new Error("等待超时，请重试"));
+      if (tries > 120) return Promise.reject(new Error("等待超时，请重试"));
       return sleep(1200).then(function () {
         return api("/api/v1/menu/analyze/" + taskId);
       }).then(function (s) {
