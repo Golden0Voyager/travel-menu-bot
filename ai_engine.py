@@ -222,8 +222,15 @@ def _compress_image(image_bytes: bytes, max_dim: int | None = None) -> bytes:
 
 # ========== ModelScope（OpenAI 兼容）可选后端 ==========
 
-def _use_modelscope(model: str | None) -> bool:
-    """含 '/' 的模型名视为 ModelScope 模型 ID（如 Qwen/Qwen4-35B-A3B）；否则看 provider 配置。"""
+def _use_modelscope(model: str | None, provider: str | None = None) -> bool:
+    """provider 显式指定时优先（含调试开关）；其次看模型名/服务器配置。
+
+    含 '/' 的模型名视为 ModelScope 模型 ID（如 Qwen/Qwen4-35B-A3B）。
+    """
+    if provider == "modelscope":
+        return True
+    if provider == "gemini":
+        return False
     if model and "/" in model:
         return True
     return settings.vision_provider == "modelscope"
@@ -420,6 +427,7 @@ async def analyze_menu_with_allergens(
     grounding_context: str | None = None,
     model: str | None = None,
     max_dim: int | None = None,
+    provider: str | None = None,
 ) -> MenuReport | str:
     """分析菜单图片，返回结构化 MenuReport 对象。
 
@@ -432,7 +440,7 @@ async def analyze_menu_with_allergens(
         logger.exception("image preprocess failed")
         return "⚠️ 图片格式无法识别，请重新拍摄一张清晰的菜单照片。"
 
-    if _use_modelscope(model):
+    if _use_modelscope(model, provider):
         return await _analyze_via_modelscope(
             compressed,
             _build_system_prompt(allergens, target_lang, home_currency, exchange_rate, grounding_context),
@@ -613,6 +621,7 @@ async def analyze_visual(
     liked_flavors: str | None = None,
     model: str | None = None,
     max_dim: int | None = None,
+    provider: str | None = None,
 ) -> VisualReport | str:
     """统一图片入口：自动判别 menu / dish / bill / unknown，填对应子报告。
 
@@ -628,7 +637,7 @@ async def analyze_visual(
         logger.exception("image preprocess failed")
         return "⚠️ 图片格式无法识别，请重新拍摄一张清晰的照片。"
 
-    if _use_modelscope(model):
+    if _use_modelscope(model, provider):
         return await _analyze_via_modelscope(
             compressed,
             _build_visual_prompt(
