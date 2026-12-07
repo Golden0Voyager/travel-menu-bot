@@ -5,11 +5,13 @@ Twilio WhatsApp 业务逻辑已迁移至 routers/webhook.py 与 services/whatsap
 
 import asyncio
 import logging
+import pathlib
 from contextlib import asynccontextmanager, suppress
 
 import aiohttp
-from fastapi import FastAPI
+from fastapi import FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import FileResponse, RedirectResponse
 from twilio.rest import Client as TwilioClient
 
 from config import settings
@@ -134,6 +136,25 @@ app.include_router(webhook_router)
 app.include_router(mobile_router)
 app.include_router(admin_router)
 app.include_router(public_router)
+
+
+# ========== H5 验证版客户端（单文件，无构建步骤） ==========
+
+_WEB_INDEX = pathlib.Path(__file__).parent / "web" / "index.html"
+
+
+@app.get("/app", include_in_schema=False)
+@app.get("/app/", include_in_schema=False)
+async def h5_app() -> FileResponse:
+    """H5 验证版前端：拍照 → 翻译 → 过敏原卡片。"""
+    if not _WEB_INDEX.exists():
+        raise HTTPException(status_code=404, detail="H5 client not found")
+    return FileResponse(_WEB_INDEX, media_type="text/html; charset=utf-8")
+
+
+@app.get("/", include_in_schema=False)
+async def h5_root() -> RedirectResponse:
+    return RedirectResponse(url="/app")
 
 
 @app.get("/healthz")
