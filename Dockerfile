@@ -18,6 +18,7 @@ RUN uv sync --frozen --no-install-project --no-dev
 # 再复制源码和数据
 COPY *.py ./
 COPY data/ ./data/
+COPY web/ ./web/
 
 # 把 .venv 的 bin 放进 PATH
 ENV PATH="/app/.venv/bin:${PATH}"
