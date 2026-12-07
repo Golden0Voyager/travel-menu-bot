@@ -1,6 +1,6 @@
 """移动端 API Pydantic Schema。"""
 
-from typing import Literal
+from typing import Any, Literal
 
 from pydantic import BaseModel, Field, model_validator
 
@@ -8,6 +8,13 @@ from pydantic import BaseModel, Field, model_validator
 class LoginRequest(BaseModel):
     provider: Literal["apple", "google", "wechat"] = Field(..., description="OAuth 提供商")
     id_token: str = Field(..., description="Apple / Google 签发的 id_token；微信登录时传 code")
+
+
+class GuestLoginRequest(BaseModel):
+    """匿名设备登录（H5 验证阶段使用，无需手机号/第三方账号）。"""
+
+    device_id: str = Field(..., min_length=16, max_length=128, description="客户端生成的设备指纹（UUID）")
+    ui_language: str = Field("zh", max_length=10)
 
 
 class TokenResponse(BaseModel):
@@ -38,6 +45,10 @@ class TaskStatusResponse(BaseModel):
     status: Literal["queued", "processing", "completed", "failed"]
     result: str | None = None
     session_id: int | None = None
+    report: dict[str, Any] | None = Field(
+        default=None,
+        description="结构化报告（ai_engine.VisualReport 的 JSON dump），供 H5/小程序原生渲染",
+    )
 
 
 class MenuDishResponse(BaseModel):
@@ -56,6 +67,7 @@ class MenuSessionResponse(BaseModel):
     image_type: str
     result_text: str | None = None
     dishes: list[MenuDishResponse] | None = None
+    report: dict[str, Any] | None = None
 
 
 class MenuHistoryResponse(BaseModel):
