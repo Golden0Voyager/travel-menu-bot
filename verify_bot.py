@@ -1339,8 +1339,8 @@ def test_thai_dishes_data_integrity(tmp_path, monkeypatch):
     data = json.loads(Path("data/dishes.json").read_text(encoding="utf-8"))
     dishes = data["dishes"]
     thai = [d for d in dishes if _is_thai_region(d.get("region", ""))]
-    assert len(thai) >= 90, f"thai dishes={len(thai)}"
-    assert len(dishes) >= 136, f"total dishes={len(dishes)}"
+    assert len(thai) >= 120, f"thai dishes={len(thai)}"
+    assert len(dishes) >= 166, f"total dishes={len(dishes)}"
     ids = [d["id"] for d in dishes]
     assert len(ids) == len(set(ids)), "duplicate dish ids"
     for d in dishes:
