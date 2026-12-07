@@ -1599,7 +1599,7 @@ def test_mobile_analyze_passes_vision_provider(mobile_client, monkeypatch, jwt_s
 
     seen: dict = {}
 
-    async def fake_run(request, task_id, image_bytes, user_id, vision_provider=None):
+    async def fake_run(request, task_id, image_bytes, user_id, vision_provider=None, vision_model=None):
         seen["vision_provider"] = vision_provider
 
     monkeypatch.setattr(mobile_router, "_run_menu_analysis", fake_run)
@@ -1614,12 +1614,58 @@ def test_mobile_analyze_passes_vision_provider(mobile_client, monkeypatch, jwt_s
     assert seen.get("vision_provider") == "modelscope"
 
 
+def test_mobile_analyze_passes_vision_model(mobile_client, monkeypatch, jwt_secret):
+    """上传表单带允许的 vision_model 时应透传，并固定走 ModelScope。"""
+    import routers.mobile as mobile_router
+
+    seen: dict = {}
+
+    async def fake_run(request, task_id, image_bytes, user_id, vision_provider=None, vision_model=None):
+        seen["provider"] = vision_provider
+        seen["model"] = vision_model
+
+    monkeypatch.setattr(mobile_router, "_run_menu_analysis", fake_run)
+    monkeypatch.setattr(mobile_router, "check_and_reserve_usage_by_id_async", AsyncMock(return_value=(True, 19)))
+    resp = mobile_client.post(
+        "/api/v1/menu/analyze",
+        headers=_mobile_auth_header(42),
+        files={"image": ("menu.jpg", b"\xff\xd8\xff fake_image", "image/jpeg")},
+        data={"vision_model": "Qwen/Qwen3.5-397B-A17B"},
+    )
+    assert resp.status_code == 200
+    assert seen.get("model") == "Qwen/Qwen3.5-397B-A17B"
+    assert seen.get("provider") == "modelscope"
+
+
+def test_mobile_analyze_rejects_unknown_vision_model(mobile_client, monkeypatch, jwt_secret):
+    """未列入白名单的模型 ID 应被忽略，避免任意模型被公网请求选中。"""
+    import routers.mobile as mobile_router
+
+    seen: dict = {}
+
+    async def fake_run(request, task_id, image_bytes, user_id, vision_provider=None, vision_model=None):
+        seen["model"] = vision_model
+
+    monkeypatch.setattr(mobile_router, "_run_menu_analysis", fake_run)
+    monkeypatch.setattr(mobile_router, "check_and_reserve_usage_by_id_async", AsyncMock(return_value=(True, 19)))
+    resp = mobile_client.post(
+        "/api/v1/menu/analyze",
+        headers=_mobile_auth_header(42),
+        files={"image": ("menu.jpg", b"\xff\xd8\xff fake_image", "image/jpeg")},
+        data={"vision_model": "evil/expensive-model"},
+    )
+    assert resp.status_code == 200
+    assert seen.get("model") is None
+
+
 def test_h5_provider_debug_option_is_served(mobile_client):
     """H5 设置页应包含 provider 调试下拉与本机持久化键。"""
     resp = mobile_client.get("/app")
     assert resp.status_code == 200
     assert 'id="provider-select"' in resp.text
     assert "tmb.provider" in resp.text
+    assert "Qwen/Qwen3.5-397B-A17B" in resp.text
+    assert "deepseek-ai/DeepSeek-V4.1-Flash-1017" in resp.text
 
 
 def test_compress_image_respects_max_dim_argument():
