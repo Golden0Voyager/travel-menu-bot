@@ -3,11 +3,16 @@
 使用 google-genai 新 SDK（async client）+ 图片压缩降低 token 成本。
 """
 
+import asyncio
+import base64
 import io
+import json
 import logging
 import os
 from enum import StrEnum
+from typing import Any
 
+import httpx
 from google import genai
 from google.genai import errors, types
 from PIL import Image
@@ -197,21 +202,143 @@ _MAX_IMAGE_DIM = 1024  # 最长边像素，超过则等比缩放
 _JPEG_QUALITY = 85
 
 
-def _compress_image(image_bytes: bytes) -> bytes:
-    """等比压缩到最长边 <=1024，转 JPEG 降低 token 消耗。"""
+def _compress_image(image_bytes: bytes, max_dim: int | None = None) -> bytes:
+    """等比压缩到最长边 <=max_dim（缺省 _MAX_IMAGE_DIM），转 JPEG 降低 token 消耗。"""
+    cap = max_dim if max_dim is not None else _MAX_IMAGE_DIM
     img: Image.Image = Image.open(io.BytesIO(image_bytes))
     if img.mode not in ("RGB", "L"):
         img = img.convert("RGB")
     w, h = img.size
     longest = max(w, h)
-    if longest > _MAX_IMAGE_DIM:
-        scale = _MAX_IMAGE_DIM / longest
+    if longest > cap:
+        scale = cap / longest
         img = img.resize((int(w * scale), int(h * scale)), Image.Resampling.LANCZOS)
     buf = io.BytesIO()
     img.save(buf, format="JPEG", quality=_JPEG_QUALITY, optimize=True)
     out = buf.getvalue()
     logger.debug("image compressed: %d -> %d bytes (%dx%d)", len(image_bytes), len(out), *img.size)
     return out
+
+
+# ========== ModelScope（OpenAI 兼容）可选后端 ==========
+
+def _use_modelscope(model: str | None, provider: str | None = None) -> bool:
+    """provider 显式指定时优先（含调试开关）；其次看模型名/服务器配置。
+
+    含 '/' 的模型名视为 ModelScope 模型 ID（如 Qwen/Qwen4-35B-A3B）。
+    """
+    if provider == "modelscope":
+        return True
+    if provider == "gemini":
+        return False
+    if model and "/" in model:
+        return True
+    return settings.vision_provider == "modelscope"
+
+
+def _extract_json_object(text: str) -> str:
+    """从模型输出中抽取第一个 JSON 对象（兼容 markdown 围栏与前后说明文字）。"""
+    cleaned = text.strip()
+    if cleaned.startswith("```"):
+        lines = cleaned.splitlines()
+        cleaned = "\n".join(line for line in lines if not line.strip().startswith("```")).strip()
+    start = cleaned.find("{")
+    end = cleaned.rfind("}")
+    if start < 0 or end <= start:
+        raise ValueError("no JSON object found in model output")
+    return cleaned[start : end + 1]
+
+
+async def _call_modelscope_chat(messages: list[dict[str, Any]], model: str) -> str:
+    """调用 ModelScope OpenAI 兼容端点，返回助手消息文本。429/503 时重试一次。"""
+    api_key = settings.modelscope_api_key
+    if not api_key:
+        raise RuntimeError("modelscope api key missing")
+    payload = {"model": model, "messages": messages, "temperature": 0.3, "max_tokens": 8192}
+    headers = {"Content-Type": "application/json", "Authorization": f"Bearer {api_key}"}
+    url = f"{settings.modelscope_base_url.rstrip('/')}/chat/completions"
+    last_exc: Exception | None = None
+    for attempt in range(2):
+        try:
+            async with httpx.AsyncClient(timeout=120.0, headers=headers) as client:
+                resp = await client.post(url, json=payload)
+            if resp.status_code in (429, 503) and attempt == 0:
+                logger.warning("modelscope throttled status=%s, retrying once", resp.status_code)
+                await asyncio.sleep(2.0)
+                continue
+            resp.raise_for_status()
+            data = resp.json()
+            content = data["choices"][0]["message"]["content"]
+            if not content:
+                raise ValueError("modelscope returned empty content")
+            logger.debug("modelscope ok model=%s usage=%s", model, data.get("usage"))
+            return str(content)
+        except httpx.HTTPStatusError as exc:
+            if exc.response.status_code in (429, 503) and attempt == 0:
+                last_exc = exc
+                await asyncio.sleep(2.0)
+                continue
+            raise
+        except Exception as exc:  # noqa: BLE001 - 与上层统一降级为友好提示
+            last_exc = exc
+            if attempt == 0 and isinstance(exc, (httpx.TimeoutException, httpx.ConnectError)):
+                await asyncio.sleep(2.0)
+                continue
+            raise
+    raise RuntimeError("modelscope call failed") from last_exc
+
+
+async def _analyze_via_modelscope[ReportT: BaseModel](
+    compressed: bytes,
+    system_prompt: str,
+    schema: type[ReportT],
+    user_text: str,
+    model: str | None,
+) -> ReportT | str:
+    """走 ModelScope 后端并解析为已有契约模型；失败返回面向用户的友好字符串（与 Gemini 路径一致）。"""
+    if not settings.modelscope_api_key:
+        return "⚠️ AI 模型配置错误，请联系开发者。"
+    effective_model = model if (model and "/" in model) else settings.modelscope_model
+    schema_json = json.dumps(schema.model_json_schema(), ensure_ascii=False)
+    messages: list[dict[str, Any]] = [
+        {
+            "role": "system",
+            "content": (
+                system_prompt
+                + "\n\nOutput ONLY a valid JSON object conforming to this JSON Schema "
+                "(no markdown fences, no commentary):\n"
+                + schema_json
+            ),
+        },
+        {
+            "role": "user",
+            "content": [
+                {"type": "text", "text": user_text},
+                {
+                    "type": "image_url",
+                    "image_url": {"url": f"data:image/jpeg;base64,{base64.b64encode(compressed).decode()}"},
+                },
+            ],
+        },
+    ]
+    try:
+        raw = await _call_modelscope_chat(messages, effective_model)
+    except httpx.HTTPStatusError as exc:
+        code = exc.response.status_code
+        logger.exception("modelscope api error code=%s", code)
+        if code == 429 or code == 503:
+            return "⚠️ AI 服务当前繁忙，请 1 分钟后重试。"
+        if code in (401, 403, 404):
+            return "⚠️ AI 模型配置错误，请联系开发者。"
+        return "⚠️ AI 解析失败，请稍后重试。"
+    except Exception:
+        logger.exception("modelscope unexpected error")
+        return "⚠️ AI 解析异常，请稍后重试。"
+    try:
+        return schema.model_validate_json(_extract_json_object(raw))
+    except Exception:
+        logger.exception("modelscope returned malformed json: %s", raw[:500])
+        return "⚠️ AI 输出格式异常，请稍后重试。"
 
 
 def _build_system_prompt(
@@ -298,20 +425,33 @@ async def analyze_menu_with_allergens(
     home_currency: str | None = None,
     exchange_rate: float | None = None,
     grounding_context: str | None = None,
+    model: str | None = None,
+    max_dim: int | None = None,
+    provider: str | None = None,
 ) -> MenuReport | str:
     """分析菜单图片，返回结构化 MenuReport 对象。
 
     失败路径返回 str（面向用户的友好提示），调用方据 isinstance 区分。
+    model/max_dim 仅供离线评测对比候选模型与预处理尺寸，缺省走 settings 默认。
     """
     try:
-        compressed = _compress_image(image_bytes)
+        compressed = _compress_image(image_bytes) if max_dim is None else _compress_image(image_bytes, max_dim=max_dim)
     except Exception:
         logger.exception("image preprocess failed")
         return "⚠️ 图片格式无法识别，请重新拍摄一张清晰的菜单照片。"
 
+    if _use_modelscope(model, provider):
+        return await _analyze_via_modelscope(
+            compressed,
+            _build_system_prompt(allergens, target_lang, home_currency, exchange_rate, grounding_context),
+            MenuReport,
+            "请分析这份菜单图片。",
+            model,
+        )
+
     try:
         response = await _client.aio.models.generate_content(
-            model=settings.gemini_model,
+            model=model or settings.gemini_model,
             contents=[
                 "请分析这份菜单图片。",
                 types.Part.from_bytes(data=compressed, mime_type="image/jpeg"),
@@ -479,6 +619,9 @@ async def analyze_visual(
     phone_country_hint: str | None = None,
     disliked_ingredients: str | None = None,
     liked_flavors: str | None = None,
+    model: str | None = None,
+    max_dim: int | None = None,
+    provider: str | None = None,
 ) -> VisualReport | str:
     """统一图片入口：自动判别 menu / dish / bill / unknown，填对应子报告。
 
@@ -489,14 +632,33 @@ async def analyze_visual(
     失败路径返回 str（面向用户的友好提示），调用方据 isinstance 区分。
     """
     try:
-        compressed = _compress_image(image_bytes)
+        compressed = _compress_image(image_bytes) if max_dim is None else _compress_image(image_bytes, max_dim=max_dim)
     except Exception:
         logger.exception("image preprocess failed")
         return "⚠️ 图片格式无法识别，请重新拍摄一张清晰的照片。"
 
+    if _use_modelscope(model, provider):
+        return await _analyze_via_modelscope(
+            compressed,
+            _build_visual_prompt(
+                allergens,
+                target_lang,
+                home_currency,
+                exchange_rate,
+                grounding_context,
+                destination_country=destination_country,
+                phone_country_hint=phone_country_hint,
+                disliked_ingredients=disliked_ingredients,
+                liked_flavors=liked_flavors,
+            ),
+            VisualReport,
+            "请分析这张图片。",
+            model,
+        )
+
     try:
         response = await _client.aio.models.generate_content(
-            model=settings.gemini_model,
+            model=model or settings.gemini_model,
             contents=[
                 "请分析这张图片。",
                 types.Part.from_bytes(data=compressed, mime_type="image/jpeg"),

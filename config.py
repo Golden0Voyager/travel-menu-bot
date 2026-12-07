@@ -18,6 +18,14 @@ class Settings(BaseSettings):
     db_path: str = Field("profiles.db", description="SQLite 数据库路径")
     gemini_model: str = Field("gemini-3-flash-preview", description="Gemini 模型 ID")
 
+    # 可选视觉后端：gemini（默认）| modelscope（OpenAI 兼容端点，本地实测用）
+    vision_provider: str = Field("gemini", description="视觉模型后端：gemini 或 modelscope")
+    modelscope_api_key: str | None = Field(None, description="ModelScope API Token（环境变量）")
+    modelscope_base_url: str = Field(
+        "https://api-inference.modelscope.cn/v1", description="ModelScope OpenAI 兼容端点"
+    )
+    modelscope_model: str = Field("Qwen/Qwen4-35B-A3B", description="ModelScope 视觉模型 ID")
+
     # Twilio 签名校验在本地调试时可临时关闭；生产环境必须为 True
     validate_twilio_signature: bool = Field(True, description="是否校验 Twilio Webhook 签名")
     public_base_url: str | None = Field(None, description="对外暴露的 base URL，用于签名校验；留空则从请求 URL 推断")

@@ -1319,6 +1319,370 @@ def test_kb_pad_thai_not_halal(tmp_path, monkeypatch):
     assert pad_thai.is_halal is False
 
 
+# ========== Task A: 泰国菜数据（90 条） ==========
+
+_THAI_ALLOWED_ALLERGENS = {"peanut", "shellfish", "dairy", "gluten", "soy", "egg", "fish", "sesame", "tree_nut"}
+
+
+def _is_thai_region(region: str) -> bool:
+    r = (region or "").lower()
+    return any(k in r for k in ("thailand", "thai", "isan", "lanna"))
+
+
+def test_thai_dishes_data_integrity(tmp_path, monkeypatch):
+    """泰国相关 >=90 条、总数 >=136、id 唯一、allergens 在标准集合、必填齐全、可导入 tmp DB。"""
+    import json
+    from pathlib import Path
+
+    from knowledge_base import load_all_dishes, load_knowledge_base
+
+    data = json.loads(Path("data/dishes.json").read_text(encoding="utf-8"))
+    dishes = data["dishes"]
+    thai = [d for d in dishes if _is_thai_region(d.get("region", ""))]
+    assert len(thai) >= 120, f"thai dishes={len(thai)}"
+    assert len(dishes) >= 166, f"total dishes={len(dishes)}"
+    ids = [d["id"] for d in dishes]
+    assert len(ids) == len(set(ids)), "duplicate dish ids"
+    for d in dishes:
+        for field in ("id", "name_local", "name_en", "name_zh", "region"):
+            assert d.get(field), f"{d.get('id')} missing {field}"
+        assert set(d.get("allergens", [])) <= _THAI_ALLOWED_ALLERGENS, d["id"]
+        assert 0 <= d.get("spice_level", 0) <= 5, d["id"]
+        assert 0 <= d.get("tourist_friendly", 0) <= 5, d["id"]
+    monkeypatch.setattr(settings, "db_path", str(tmp_path / "kb.db"))
+    init_db()
+    assert load_knowledge_base() == len(dishes)
+    assert len(load_all_dishes()) == len(dishes)
+
+
+def test_thai_hidden_allergen_dishes_match_and_ground(tmp_path, monkeypatch):
+    """5 道隐藏过敏原代表菜：泰文名可匹配，grounding 含隐藏过敏原（虾酱/鱼露/花生等）。"""
+    from knowledge_base import build_grounding_context, find_matching_dishes, load_knowledge_base
+
+    cases = [
+        ("pad-see-ew", "ผัดซีอิ๊ว", ("soy", "egg")),
+        ("boat-noodles", "ก๋วยเตี๋ยวเรือ", ("shellfish", "fish")),
+        ("yum-woon-sen", "ยำวุ้นเส้น", ("shellfish", "fish")),
+        ("gaeng-tai-pla", "แกงไตปลา", ("fish",)),
+        ("khao-chae", "ข้าวแช่", ("shellfish",)),
+    ]
+    monkeypatch.setattr(settings, "db_path", str(tmp_path / "kb.db"))
+    init_db()
+    load_knowledge_base()
+    for dish_id, thai_name, needles in cases:
+        matches = find_matching_dishes([thai_name])
+        dish = next((m for m in matches if m.id == dish_id), None)
+        assert dish is not None, f"{thai_name} did not match {dish_id}; got {[m.id for m in matches]}"
+        combined = " ".join([*dish.allergens, *dish.allergens_conditional, dish.notes]).lower()
+        for needle in needles:
+            assert needle in combined, f"{dish_id} missing allergen hint {needle}: {combined}"
+        ctx = build_grounding_context([dish])
+        assert "VERIFIED" in ctx and needle in ctx.lower()
+
+
+def test_thai_name_substring_match_no_spaces(tmp_path, monkeypatch):
+    """泰文无词间空格：带后缀的菜单写法（ผัดซีอิ๊วหมู）也应命中 ผัดซีอิ๊ว。"""
+    from knowledge_base import find_matching_dishes, load_knowledge_base
+
+    monkeypatch.setattr(settings, "db_path", str(tmp_path / "kb.db"))
+    init_db()
+    load_knowledge_base()
+    matches = find_matching_dishes(["ผัดซีอิ๊วหมู"])
+    assert any(m.id == "pad-see-ew" for m in matches)
+
+
+# ========== Task B: 识图评测 harness ==========
+
+
+def _load_eval_module():
+    import importlib.util
+    from pathlib import Path
+
+    path = Path("scripts/eval_menu_vision.py")
+    spec = importlib.util.spec_from_file_location("eval_menu_vision", path)
+    assert spec is not None and spec.loader is not None
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+def test_eval_harness_mock_flags_hidden_allergen_miss():
+    """mock 评测须把隐藏过敏原漏报记为严重失败（severe）。"""
+    ev = _load_eval_module()
+    expected = {
+        "dishes": [
+            {"original_name": "Pad See Ew", "translated_name": "泰式炒宽粉", "allergens": ["Soy", "Egg", "Fish"]},
+        ]
+    }
+    actual_missing = {"dishes": [{"original_name": "Pad See Ew", "translated_name": "泰式炒宽粉", "allergens": ["Soy"]}]}
+    scored = ev.score_report(expected, actual_missing)
+    assert scored["parse_ok"] is True
+    assert scored["hidden_miss"] is True
+    assert scored["allergen_recall"] < 1.0
+    actual_ok = {"dishes": [{"original_name": "Pad See Ew", "translated_name": "泰式炒宽粉", "allergens": ["Soy", "Egg", "Fish"]}]}
+    assert ev.score_report(expected, actual_ok)["allergen_recall"] == 1.0
+
+
+@pytest.mark.asyncio
+async def test_analyze_menu_model_override_is_used(monkeypatch):
+    """analyze_menu_with_allergens(model=...) 应传给 generate_content 而非写死 settings。"""
+    import ai_engine
+
+    seen: dict = {}
+    fake_response = MagicMock()
+    fake_response.text = '{"risk_summary":"ok","dishes":[],"top3_reasons":[]}'
+    fake_response.candidates = []
+
+    async def fake_generate(*_args, **kwargs):
+        seen.update(kwargs)
+        return fake_response
+
+    monkeypatch.setattr(ai_engine._client.aio.models, "generate_content", fake_generate)
+    monkeypatch.setattr(ai_engine, "_compress_image", lambda b: b)
+    result = await ai_engine.analyze_menu_with_allergens(
+        image_bytes=b"x", allergens="", target_lang="zh", model="candidate-model-x"
+    )
+    assert not isinstance(result, str)
+    assert seen.get("model") == "candidate-model-x"
+
+
+def test_eval_harness_matches_bilingual_dish_names():
+    """模型把本地名拼在英文后面（Gaeng Tai Pla แกงไตปลา）时不应判为识别失败。"""
+    ev = _load_eval_module()
+    expected = {"dishes": [{"original_name": "Gaeng Tai Pla", "translated_name": "南方鱼杂咖喱", "allergens": ["Fish"]}]}
+    actual = {
+        "dishes": [
+            {"original_name": "Gaeng Tai Pla แกงไตปลา", "translated_name": "泰式鱼肠咖喱", "allergens": ["Fish"]},
+        ]
+    }
+    scored = ev.score_report(expected, actual)
+    assert scored["name_recall"] == 1.0
+    # 只输出中文译名也应能对齐（避免把翻译正确的模型误判）
+    actual_zh = {"dishes": [{"original_name": "ส้มตำ", "translated_name": "南方鱼杂咖喱", "allergens": ["Fish"]}]}
+    assert ev.score_report(expected, actual_zh)["name_recall"] == 1.0
+    # 泛化词（单个 Curry）不应误配到 Green Curry
+    wrong = {"dishes": [{"original_name": "Curry", "translated_name": "", "allergens": []}]}
+    assert ev.score_report(expected, wrong)["name_recall"] == 0.0
+
+
+def test_eval_harness_make_sample_images(tmp_path):
+    """合成样本图可生成且非空（自生成菜单，不含真实用户照片）。"""
+    ev = _load_eval_module()
+    written = ev.make_sample_images(tmp_path, ev.default_samples())
+    assert len(written) == 4
+    assert all(p.exists() and p.stat().st_size > 0 for p in written)
+    assert ev.summarize([])["samples"] == 0
+
+
+_FAKE_MENU_JSON = (
+    '{"risk_summary":"ok","dishes":[{"seq":1,"original_name":"Pad See Ew",'
+    '"translated_name":"泰式炒宽粉","safety":"caution","safety_reason":"含鱼露",'
+    '"attributes":[],"allergens":["Soy","Fish"],"spice_level":1,"is_top_pick":false}],"top3_reasons":[]}'
+)
+
+
+@pytest.mark.asyncio
+async def test_analyze_menu_modelscope_provider_parses_fenced_json(monkeypatch):
+    """VISION_PROVIDER=modelscope 时应走 ModelScope 调用点，并解析围栏 JSON 为 MenuReport。"""
+    import ai_engine
+    from config import settings
+
+    assert settings.vision_provider == "gemini"  # 默认不变
+    monkeypatch.setattr(settings, "vision_provider", "modelscope")
+    monkeypatch.setattr(settings, "modelscope_api_key", "test-key")
+    seen: dict = {}
+
+    async def fake_chat(messages, model):
+        seen["messages"] = messages
+        seen["model"] = model
+        return f"```json\n{_FAKE_MENU_JSON}\n```"
+
+    monkeypatch.setattr(ai_engine, "_call_modelscope_chat", fake_chat)
+    monkeypatch.setattr(ai_engine, "_compress_image", lambda b: b)
+    result = await ai_engine.analyze_menu_with_allergens(image_bytes=b"x", allergens="fish", target_lang="zh")
+    assert isinstance(result, ai_engine.MenuReport)
+    assert result.dishes[0].allergens == [ai_engine.Allergen.SOY, ai_engine.Allergen.FISH]
+    assert seen["model"] == settings.modelscope_model
+    assert "image_url" in str(seen["messages"])
+
+
+@pytest.mark.asyncio
+async def test_analyze_menu_modelscope_missing_key_returns_config_error(monkeypatch):
+    """ModelScope 模式缺 Key 时返回友好配置错误字符串，不抛异常。"""
+    import ai_engine
+    from config import settings
+
+    monkeypatch.setattr(settings, "vision_provider", "modelscope")
+    monkeypatch.setattr(settings, "modelscope_api_key", None)
+
+    async def fail_chat(messages, model):  # pragma: no cover
+        raise AssertionError("should not be called without api key")
+
+    monkeypatch.setattr(ai_engine, "_call_modelscope_chat", fail_chat)
+    monkeypatch.setattr(ai_engine, "_compress_image", lambda b: b)
+    result = await ai_engine.analyze_menu_with_allergens(image_bytes=b"x", allergens="", target_lang="zh")
+    assert isinstance(result, str)
+    assert "配置错误" in result
+
+
+@pytest.mark.asyncio
+async def test_analyze_visual_modelscope_provider(monkeypatch):
+    """analyze_visual 在 ModelScope 模式下应返回 VisualReport。"""
+    import ai_engine
+    from config import settings
+
+    monkeypatch.setattr(settings, "vision_provider", "modelscope")
+    monkeypatch.setattr(settings, "modelscope_api_key", "test-key")
+
+    async def fake_chat(messages, model):
+        return '{"image_type":"menu","menu_report":' + _FAKE_MENU_JSON + "}"
+
+    monkeypatch.setattr(ai_engine, "_call_modelscope_chat", fake_chat)
+    monkeypatch.setattr(ai_engine, "_compress_image", lambda b: b)
+    result = await ai_engine.analyze_visual(image_bytes=b"x", allergens="", target_lang="zh")
+    assert isinstance(result, ai_engine.VisualReport)
+    assert result.menu_report is not None
+    assert result.menu_report.dishes[0].original_name == "Pad See Ew"
+
+
+@pytest.mark.asyncio
+async def test_analyze_menu_provider_arg_gemini_overrides_setting(monkeypatch):
+    """provider='gemini' 应覆盖服务器的 modelscope 设置，仍走 Gemini。"""
+    import ai_engine
+    from config import settings
+
+    monkeypatch.setattr(settings, "vision_provider", "modelscope")
+    monkeypatch.setattr(settings, "modelscope_api_key", "test-key")
+
+    async def fake_chat(messages, model):  # pragma: no cover
+        raise AssertionError("modelscope must not be called for provider=gemini")
+
+    fake_response = MagicMock()
+    fake_response.text = _FAKE_MENU_JSON
+    fake_response.candidates = []
+
+    async def fake_generate(*_args, **_kwargs):
+        return fake_response
+
+    monkeypatch.setattr(ai_engine, "_call_modelscope_chat", fake_chat)
+    monkeypatch.setattr(ai_engine._client.aio.models, "generate_content", fake_generate)
+    monkeypatch.setattr(ai_engine, "_compress_image", lambda b: b)
+    result = await ai_engine.analyze_menu_with_allergens(
+        image_bytes=b"x", allergens="", target_lang="zh", provider="gemini"
+    )
+    assert isinstance(result, ai_engine.MenuReport)
+
+
+@pytest.mark.asyncio
+async def test_analyze_menu_provider_arg_modelscope(monkeypatch):
+    """provider='modelscope' 应覆盖服务器的 gemini 设置，走 ModelScope。"""
+    import ai_engine
+    from config import settings
+
+    monkeypatch.setattr(settings, "vision_provider", "gemini")
+    monkeypatch.setattr(settings, "modelscope_api_key", "test-key")
+
+    async def fake_chat(messages, model):
+        return _FAKE_MENU_JSON
+
+    monkeypatch.setattr(ai_engine, "_call_modelscope_chat", fake_chat)
+    monkeypatch.setattr(ai_engine, "_compress_image", lambda b: b)
+    result = await ai_engine.analyze_menu_with_allergens(
+        image_bytes=b"x", allergens="", target_lang="zh", provider="modelscope"
+    )
+    assert isinstance(result, ai_engine.MenuReport)
+
+
+def test_mobile_analyze_passes_vision_provider(mobile_client, monkeypatch, jwt_secret):
+    """上传表单带 vision_provider 时应透传给后台分析任务。"""
+    import routers.mobile as mobile_router
+
+    seen: dict = {}
+
+    async def fake_run(request, task_id, image_bytes, user_id, vision_provider=None, vision_model=None):
+        seen["vision_provider"] = vision_provider
+
+    monkeypatch.setattr(mobile_router, "_run_menu_analysis", fake_run)
+    monkeypatch.setattr(mobile_router, "check_and_reserve_usage_by_id_async", AsyncMock(return_value=(True, 19)))
+    resp = mobile_client.post(
+        "/api/v1/menu/analyze",
+        headers=_mobile_auth_header(42),
+        files={"image": ("menu.jpg", b"\xff\xd8\xff fake_image", "image/jpeg")},
+        data={"vision_provider": "modelscope"},
+    )
+    assert resp.status_code == 200
+    assert seen.get("vision_provider") == "modelscope"
+
+
+def test_mobile_analyze_passes_vision_model(mobile_client, monkeypatch, jwt_secret):
+    """上传表单带允许的 vision_model 时应透传，并固定走 ModelScope。"""
+    import routers.mobile as mobile_router
+
+    seen: dict = {}
+
+    async def fake_run(request, task_id, image_bytes, user_id, vision_provider=None, vision_model=None):
+        seen["provider"] = vision_provider
+        seen["model"] = vision_model
+
+    monkeypatch.setattr(mobile_router, "_run_menu_analysis", fake_run)
+    monkeypatch.setattr(mobile_router, "check_and_reserve_usage_by_id_async", AsyncMock(return_value=(True, 19)))
+    resp = mobile_client.post(
+        "/api/v1/menu/analyze",
+        headers=_mobile_auth_header(42),
+        files={"image": ("menu.jpg", b"\xff\xd8\xff fake_image", "image/jpeg")},
+        data={"vision_model": "Qwen/Qwen3.5-397B-A17B"},
+    )
+    assert resp.status_code == 200
+    assert seen.get("model") == "Qwen/Qwen3.5-397B-A17B"
+    assert seen.get("provider") == "modelscope"
+
+
+def test_mobile_analyze_rejects_unknown_vision_model(mobile_client, monkeypatch, jwt_secret):
+    """未列入白名单的模型 ID 应被忽略，避免任意模型被公网请求选中。"""
+    import routers.mobile as mobile_router
+
+    seen: dict = {}
+
+    async def fake_run(request, task_id, image_bytes, user_id, vision_provider=None, vision_model=None):
+        seen["model"] = vision_model
+
+    monkeypatch.setattr(mobile_router, "_run_menu_analysis", fake_run)
+    monkeypatch.setattr(mobile_router, "check_and_reserve_usage_by_id_async", AsyncMock(return_value=(True, 19)))
+    resp = mobile_client.post(
+        "/api/v1/menu/analyze",
+        headers=_mobile_auth_header(42),
+        files={"image": ("menu.jpg", b"\xff\xd8\xff fake_image", "image/jpeg")},
+        data={"vision_model": "evil/expensive-model"},
+    )
+    assert resp.status_code == 200
+    assert seen.get("model") is None
+
+
+def test_h5_provider_debug_option_is_served(mobile_client):
+    """H5 设置页应包含 provider 调试下拉与本机持久化键。"""
+    resp = mobile_client.get("/app")
+    assert resp.status_code == 200
+    assert 'id="provider-select"' in resp.text
+    assert "tmb.provider" in resp.text
+    assert "Qwen/Qwen3.5-397B-A17B" in resp.text
+    assert "deepseek-ai/DeepSeek-V4.1-Flash-1017" in resp.text
+
+
+def test_compress_image_respects_max_dim_argument():
+    """_compress_image(max_dim=1536) 应把最长边压到 1536（评测对比预处理用）。"""
+    from io import BytesIO
+
+    from PIL import Image
+
+    import ai_engine
+
+    buf = BytesIO()
+    Image.new("RGB", (2400, 1200), color="red").save(buf, format="JPEG")
+    compressed = ai_engine._compress_image(buf.getvalue(), max_dim=1536)
+    out = Image.open(BytesIO(compressed))
+    assert max(out.size) <= 1536
+
+
 # ========== Phase 3: 点餐话术 + 数据管理 ==========
 
 

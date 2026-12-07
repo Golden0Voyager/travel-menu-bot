@@ -5,90 +5,115 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#fbf7f2">
 <title>看菜单 · 旅行翻译</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>🍽</text></svg>">
 <style>
+:root{
+  color-scheme:light dark;
+  --bg:#fbf7f2;--surface:#fff;--ink:#1c1a17;--muted:#6f665b;--soft:#f5efe6;
+  --line:#9c8f7d;--line-soft:#e2d9cd;--brand:#0f6b60;--brand-soft:#e6f4f1;
+  --safe:#166534;--safe-bg:#e8f5ec;--caution:#92400e;--caution-bg:#fdf0dc;
+  --unsafe:#991b1b;--unsafe-bg:#fdeaea;
+}
+@media (prefers-color-scheme:dark){
+  :root{--bg:#171310;--surface:#241d18;--ink:#f5efe6;--muted:#cfc4b4;--soft:#2e2620;--line:#8a7c68;--line-soft:#4a3f34;--brand:#5eead4;--brand-soft:#123a35;--safe-bg:#123524;--caution-bg:#3a2a10;--unsafe-bg:#3a1515}
+  .pill.safe{color:#86efac}.pill.caution{color:#fcd34d}.pill.unsafe{color:#fca5a5}
+  .allergen{color:#fca5a5}.reason,.phrase{color:var(--ink)}
+  .shoot-btn{box-shadow:0 14px 30px rgba(0,0,0,.5)}
+}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 html,body{margin:0;padding:0}
-body{background:#fbf7f2;color:#1c1a17;font-family:-apple-system,BlinkMacSystemFont,"PingFang SC","Helvetica Neue",Arial,sans-serif;font-size:16px;line-height:1.5}
+body{background:var(--bg);color:var(--ink);font-family:-apple-system,BlinkMacSystemFont,"PingFang SC","Helvetica Neue","Noto Sans Thai","Thonburi",Arial,sans-serif;font-size:16px;line-height:1.5;overflow-wrap:break-word}
 #app{max-width:640px;margin:0 auto;min-height:100dvh;display:flex;flex-direction:column}
-.topbar{display:flex;align-items:center;justify-content:space-between;padding:14px 18px 6px}
+.topbar{display:flex;align-items:center;justify-content:space-between;padding:calc(14px + env(safe-area-inset-top,0px)) 18px 6px}
 .brand{font-weight:700;letter-spacing:.5px;font-size:15px}
-.brand:before{content:"🍽";margin-right:6px}
-.quota{font-size:12px;color:#8a8177;background:#f1ebe3;padding:4px 10px;border-radius:999px}
+.brand:before{content:"";margin-right:0}
+.quota{font-size:12px;color:var(--muted);background:var(--soft);padding:4px 10px;border-radius:999px;white-space:nowrap}
 main{flex:1;padding:0 18px 96px}
 .view{display:none}
 .view.active{display:block;animation:fade .18s ease}
 @keyframes fade{from{opacity:0;transform:translateY(4px)}to{opacity:1;transform:none}}
 .hero{padding:22px 0 6px}
-.hero h1{margin:0;font-size:30px;line-height:1.28;letter-spacing:-.5px}
-.hero p{margin:10px 0 0;color:#8a8177;font-size:13.5px}
+.hero h1{margin:0;font-size:clamp(26px,7vw,40px);line-height:1.28;letter-spacing:-.5px;text-wrap:balance}
+.hero p{margin:10px 0 0;color:var(--muted);font-size:13.5px}
 .shoot{display:flex;flex-direction:column;align-items:center;gap:12px;margin:34px 0 18px}
-.shoot-btn{width:168px;height:168px;border-radius:50%;border:0;background:linear-gradient(150deg,#1b9e8f,#0f6b60);color:#fff;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;box-shadow:0 14px 30px rgba(15,107,96,.25);transition:transform .12s}
+.shoot-btn{width:168px;height:168px;border-radius:50%;border:0;background:linear-gradient(150deg,#1b9e8f,#0f6b60);color:#fff;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;box-shadow:0 14px 30px rgba(15,107,96,.25);transition:transform .12s;cursor:pointer}
+.file-input{position:absolute;width:1px;height:1px;opacity:0;overflow:hidden;clip-path:inset(50%);pointer-events:none}
 .shoot-btn:active{transform:scale(.96)}
 .shoot-btn .cam{font-size:46px;line-height:1}
 .shoot-btn .lbl{font-size:13.5px;font-weight:600;opacity:.95}
-.ghost-btn{background:none;border:1px solid #e2d9cd;color:#5c554d;padding:10px 22px;border-radius:999px;font-size:14px}
-.hint{margin-top:6px;text-align:center;font-size:12.5px;color:#9a9187;background:#f5efe6;padding:10px 14px;border-radius:12px}
-.card{background:#fff;border-radius:16px;padding:16px;box-shadow:0 1px 2px rgba(28,26,23,.05);margin-bottom:12px}
+.ghost-btn{background:none;border:1px solid var(--line);color:var(--muted);padding:10px 22px;border-radius:999px;font-size:14px;min-height:44px}
+.hint{margin-top:6px;text-align:center;font-size:12.5px;color:var(--muted);background:var(--soft);padding:10px 14px;border-radius:12px}
+.error-box{margin-top:10px;font-size:13.5px;color:var(--unsafe);background:var(--unsafe-bg);border:1px solid var(--unsafe);padding:12px 14px;border-radius:12px;line-height:1.5}
+.card{background:var(--surface);border-radius:16px;padding:16px;box-shadow:0 1px 2px rgba(28,26,23,.12);margin-bottom:12px}
 .banner{border-radius:16px;padding:14px 16px;margin-bottom:14px;color:#fff}
-.banner .label{font-size:11.5px;letter-spacing:1px;opacity:.85}
+.banner .label{font-size:11.5px;letter-spacing:1px;opacity:.9}
 .banner .text{font-size:15px;font-weight:600;margin-top:4px;line-height:1.45}
 .bg-safe{background:#15803d}.bg-caution{background:#b45309}.bg-unsafe{background:#b91c1c}
 .dot{width:9px;height:9px;border-radius:50%;display:inline-block;flex:0 0 auto}
-.dot.safe{background:#15803d}.dot.caution{background:#b45309}.dot.unsafe{background:#b91c1c}
-.dish{background:#fff;border-radius:16px;padding:14px 16px;margin-bottom:10px;box-shadow:0 1px 2px rgba(28,26,23,.05)}
+.dot.safe{background:var(--safe)}.dot.caution{background:var(--caution)}.dot.unsafe{background:var(--unsafe)}
+.dish{background:var(--surface);border-radius:16px;padding:14px 16px;margin-bottom:10px;box-shadow:0 1px 2px rgba(28,26,23,.12)}
 .dish-head{display:flex;gap:9px;align-items:flex-start}
 .dish-head .dot{margin-top:7px}
 .names{flex:1;min-width:0}
-.orig{font-size:12.5px;color:#9a9187;word-break:break-word}
-.trans{font-size:16.5px;font-weight:650;margin-top:1px;word-break:break-word}
-.pill{font-size:11px;padding:3px 8px;border-radius:999px;font-weight:600;white-space:nowrap;flex:0 0 auto}
-.pill.safe{background:#e8f5ec;color:#15803d}
-.pill.caution{background:#fdf0dc;color:#b45309}
-.pill.unsafe{background:#fdeaea;color:#b91c1c}
-.reason{margin-top:8px;font-size:13.5px;color:#6b635a;background:#faf6f0;padding:8px 10px;border-radius:10px}
+.orig{font-size:12.5px;color:var(--muted);overflow-wrap:anywhere;line-height:1.6}
+.trans{font-size:16.5px;font-weight:650;margin-top:1px;overflow-wrap:anywhere}
+.pill{font-size:11.5px;padding:3px 9px;border-radius:999px;font-weight:700;white-space:nowrap;flex:0 0 auto;border:1px solid transparent}
+.pill.safe{background:var(--safe-bg);color:var(--safe);border-color:var(--safe)}
+.pill.caution{background:var(--caution-bg);color:var(--caution);border-color:var(--caution)}
+.pill.unsafe{background:var(--unsafe-bg);color:var(--unsafe);border-color:var(--unsafe)}
+.reason{margin-top:8px;font-size:13.5px;color:var(--muted);background:var(--soft);padding:8px 10px;border-radius:10px;overflow-wrap:anywhere}
 .allergens{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}
-.allergen{font-size:11.5px;background:#fdeaea;color:#b91c1c;padding:2px 8px;border-radius:999px;font-weight:600}
-.chips{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px;font-size:12px;color:#7a736a}
-.chips span{background:#f5efe6;padding:2px 8px;border-radius:999px}
-.mini{margin-top:10px;border:1px solid #e2d9cd;background:#fff;color:#0f6b60;font-size:12.5px;padding:7px 12px;border-radius:999px;font-weight:600}
-.phrase{margin-top:10px;font-size:13px;background:#e6f4f1;color:#0b534b;padding:10px 12px;border-radius:10px;line-height:1.45}
-.sub-title{font-size:12.5px;color:#8a8177;font-weight:600;margin:18px 2px 8px}
-.overlay{position:fixed;inset:0;background:rgba(251,247,242,.96);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px;z-index:50}
+.allergen{font-size:11.5px;background:var(--unsafe-bg);color:var(--unsafe);padding:2px 8px;border-radius:999px;font-weight:700;border:1px solid var(--unsafe)}
+.chips{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px;font-size:12px;color:var(--muted)}
+.chips span{background:var(--soft);padding:2px 8px;border-radius:999px}
+.mini{margin-top:10px;border:1px solid var(--line);background:var(--surface);color:var(--brand);font-size:12.5px;padding:10px 14px;border-radius:999px;font-weight:600;min-height:44px}
+.phrase{margin-top:10px;font-size:13px;background:var(--brand-soft);color:var(--brand);padding:10px 12px;border-radius:10px;line-height:1.45;overflow-wrap:anywhere}
+.sub-title{font-size:12.5px;color:var(--muted);font-weight:600;margin:18px 2px 8px}
+.overlay{position:fixed;inset:0;background:var(--bg);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px;z-index:50}
 .overlay.hidden{display:none}
-.spinner{width:44px;height:44px;border-radius:50%;border:3px solid #e6ddd0;border-top-color:#0f6b60;animation:spin .9s linear infinite}
+.spinner{width:44px;height:44px;border-radius:50%;border:3px solid var(--line-soft);border-top-color:var(--brand);animation:spin .9s linear infinite}
 @keyframes spin{to{transform:rotate(360deg)}}
 .loading-title{font-size:16px;font-weight:600}
-.loading-steps{font-size:12.5px;color:#9a9187;text-align:center;padding:0 30px}
-.tabbar{position:fixed;bottom:0;left:0;right:0;max-width:640px;margin:0 auto;display:flex;background:rgba(255,255,255,.94);border-top:1px solid #efe7db;padding:8px 8px calc(8px + env(safe-area-inset-bottom))}
-.tab{flex:1;border:0;background:none;font-size:12.5px;color:#9a9187;padding:6px 0;font-weight:600}
-.tab.active{color:#0f6b60}
-.section-title{font-size:13px;color:#8a8177;font-weight:600;margin:18px 2px 8px;letter-spacing:.3px}
+.loading-steps{font-size:12.5px;color:var(--muted);text-align:center;padding:0 30px}
+.tabbar{position:fixed;bottom:0;left:0;right:0;max-width:640px;margin:0 auto;display:flex;background:var(--surface);border-top:1px solid var(--line-soft);padding:8px 8px calc(8px + env(safe-area-inset-bottom,0px))}
+.tab{flex:1;border:0;background:none;font-size:12.5px;color:var(--muted);padding:8px 0;font-weight:600;min-height:48px}
+.tab.active{color:var(--brand)}
+.section-title{display:block;font-size:13px;color:var(--muted);font-weight:600;margin:18px 2px 8px;letter-spacing:.3px}
 .alg-grid{display:grid;grid-template-columns:repeat(2,1fr);gap:8px}
-.alg{border:1px solid #e6ddd0;background:#fff;border-radius:12px;padding:10px 12px;font-size:13.5px;color:#5c554d;text-align:left}
-.alg.on{border-color:#0f6b60;background:#e6f4f1;color:#0f6b60;font-weight:600}
-.primary{width:100%;border:0;background:#0f6b60;color:#fff;border-radius:14px;padding:14px;font-size:15px;font-weight:600;margin-top:16px}
-select{width:100%;border:1px solid #e6ddd0;border-radius:12px;padding:12px;font-size:15px;background:#fff;color:#1c1a17}
+.alg{border:1px solid var(--line);background:var(--surface);border-radius:12px;padding:12px;font-size:13.5px;color:var(--muted);text-align:left;min-height:48px}
+.alg.on{border-color:var(--brand);background:var(--brand-soft);color:var(--brand);font-weight:600}
+.primary{width:100%;border:0;background:#0f6b60;color:#fff;border-radius:14px;padding:14px;font-size:15px;font-weight:600;margin-top:16px;min-height:48px}
+select{width:100%;border:1px solid var(--line);border-radius:12px;padding:12px;font-size:15px;background:var(--surface);color:var(--ink);min-height:48px}
 .hist{display:flex;gap:12px;align-items:center}
-.hist .thumb{width:52px;height:52px;border-radius:12px;background:#f1ebe3;display:flex;align-items:center;justify-content:center;font-size:20px;flex:0 0 auto}
+.hist .thumb{width:52px;height:52px;border-radius:12px;background:var(--soft);display:flex;align-items:center;justify-content:center;font-size:20px;flex:0 0 auto}
 .hist .body{flex:1;min-width:0}
 .hist .t{font-size:14px;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.hist .d{font-size:12px;color:#9a9187;margin-top:2px}
-.empty{text-align:center;color:#9a9187;font-size:13.5px;padding:40px 0}
-.back{border:0;background:none;color:#0f6b60;font-size:14px;font-weight:600;padding:14px 0 6px}
-.toast{position:fixed;left:50%;bottom:92px;transform:translate(-50%,10px);background:#1c1a17;color:#fff;font-size:13px;padding:10px 16px;border-radius:999px;opacity:0;pointer-events:none;transition:.2s;z-index:60;max-width:82vw;text-align:center}
+.hist .d{font-size:12px;color:var(--muted);margin-top:2px}
+.empty{text-align:center;color:var(--muted);font-size:13.5px;padding:40px 0}
+.back{border:0;background:none;color:var(--brand);font-size:14px;font-weight:600;padding:10px 0;min-height:44px}
+.toast{position:fixed;left:50%;bottom:96px;transform:translate(-50%,10px);background:#1c1a17;color:#fff;font-size:13px;padding:10px 16px;border-radius:999px;opacity:0;pointer-events:none;transition:.2s;z-index:60;max-width:82vw;text-align:center}
 .toast.show{opacity:1;transform:translate(-50%,0)}
-.raw{white-space:pre-wrap;font-family:inherit;font-size:14px;margin:0}
-.disclaimer{font-size:11.5px;color:#a89f94;line-height:1.5;margin:14px 2px 0}
-.kv{display:flex;justify-content:space-between;font-size:13.5px;color:#5c554d;padding:9px 0;border-bottom:1px solid #f3ece1}
+.raw{white-space:pre-wrap;font-family:inherit;font-size:14px;margin:0;overflow-wrap:anywhere}
+.disclaimer{font-size:12px;color:var(--muted);line-height:1.5;margin:14px 2px 0}
+.kv{display:flex;justify-content:space-between;gap:12px;font-size:13.5px;color:var(--muted);padding:10px 0;border-bottom:1px solid var(--line-soft)}
 .kv:last-child{border-bottom:0}
-.kv b{font-weight:600;color:#1c1a17}
+.kv b{font-weight:600;color:var(--ink)}
+:focus-visible{outline:3px solid var(--brand);outline-offset:2px}
+@media (prefers-reduced-motion:reduce){
+  .view.active,.spinner{animation:none}
+  .shoot-btn,.toast{transition:none}
+}
+@media (forced-colors:active){
+  .card,.dish,.pill,.allergen,.alg,select,.ghost-btn,.mini{border:1px solid ButtonText}
+  .banner,.primary,.shoot-btn{border:1px solid ButtonText}
+}
 </style>
 </head>
 <body>
 <div id="app">
   <header class="topbar">
     <div class="brand">看菜单</div>
-    <div class="quota" id="quota">加载中…</div>
+    <div class="quota" id="quota" role="status" aria-live="polite">加载中…</div>
   </header>
   <main>
     <section id="view-home" class="view active">
@@ -97,29 +122,39 @@ select{width:100%;border:1px solid #e6ddd0;border-radius:12px;padding:12px;font-
         <p>秒级翻译 · 隐性食材推断 · 过敏原预警</p>
       </div>
       <div class="shoot">
-        <button class="shoot-btn" id="btn-camera"><span class="cam">📷</span><span class="lbl">拍照识别</span></button>
+        <label class="shoot-btn" id="btn-camera" for="file-camera" role="button" tabindex="0"><span class="cam" aria-hidden="true">📷</span><span class="lbl">拍照识别</span></label>
         <button class="ghost-btn" id="btn-album">从相册选择</button>
       </div>
+      <div class="error-box" id="error-box" role="alert" hidden></div>
       <div class="hint" id="allergy-hint">正在准备…</div>
     </section>
-    <section id="view-history" class="view">
-      <div class="section-title">最近解析</div>
+    <section id="view-history" class="view" aria-label="历史记录">
+      <h2 class="section-title">最近解析</h2>
       <div id="history-list"><div class="empty">加载中…</div></div>
     </section>
-    <section id="view-detail" class="view">
-      <button class="back" id="btn-back">← 返回</button>
+    <section id="view-detail" class="view" aria-label="解析结果">
+      <button class="back" id="btn-back"><span aria-hidden="true">←</span> 返回</button>
       <div id="detail-body"></div>
     </section>
-    <section id="view-me" class="view">
-      <div class="section-title">我的过敏原</div>
+    <section id="view-me" class="view" aria-label="我的设置">
+      <h2 class="section-title">我的过敏原</h2>
       <div class="alg-grid" id="alg-grid"></div>
-      <div class="section-title">翻译成</div>
+      <label class="section-title" for="lang-select">翻译成</label>
       <select id="lang-select">
         <option value="zh">中文</option>
         <option value="en">English</option>
       </select>
       <button class="primary" id="btn-save">保存设置</button>
-      <div class="section-title">账号</div>
+      <h2 class="section-title">调试 · 识图后端</h2>
+      <label class="section-title" for="provider-select" style="margin-top:0">Provider</label>
+      <select id="provider-select">
+        <option value="">跟随服务器默认</option>
+        <option value="gemini">Gemini（需可访问 Google）</option>
+        <option value="modelscope:Qwen/Qwen3.5-397B-A17B">Qwen3.5-397B · 质量优先（较慢）</option>
+        <option value="modelscope:deepseek-ai/DeepSeek-V4.1-Flash-1017">DeepSeek-V4.1-Flash · 速度优先</option>
+      </select>
+      <p class="hint" style="text-align:left">仅对本设备生效，切换后下一次拍照解析时生效。ModelScope 选项较慢（约 10–70 秒）。</p>
+      <h2 class="section-title">账号</h2>
       <div class="card">
         <div class="kv"><span>今日剩余次数</span><b id="me-quota">—</b></div>
         <div class="kv"><span>设备身份</span><b id="me-device">—</b></div>
@@ -128,20 +163,20 @@ select{width:100%;border:1px solid #e6ddd0;border-radius:12px;padding:12px;font-
       <p class="disclaimer">本服务仅做菜单翻译与食材推断辅助，不构成医疗建议。严重过敏请务必向餐厅当面确认，并随身携带急救药物。</p>
     </section>
   </main>
-  <nav class="tabbar">
-    <button class="tab active" data-tab="home">菜单</button>
+  <nav class="tabbar" aria-label="主导航">
+    <button class="tab active" data-tab="home" aria-current="page">菜单</button>
     <button class="tab" data-tab="history">历史</button>
     <button class="tab" data-tab="me">我的</button>
   </nav>
 </div>
-<div id="loading" class="overlay hidden">
-  <div class="spinner"></div>
-  <div class="loading-title" id="loading-title">正在识别菜单…</div>
-  <div class="loading-steps" id="loading-steps">上传图片</div>
+<div id="loading" class="overlay hidden" role="status" aria-label="正在解析菜单" aria-busy="true">
+  <div class="spinner" aria-hidden="true"></div>
+  <div class="loading-title" id="loading-title">正在解析菜单…</div>
+  <div class="loading-steps" id="loading-steps" aria-live="off">上传图片</div>
 </div>
-<div id="toast" class="toast"></div>
-<input type="file" id="file-camera" accept="image/*" capture="environment" hidden>
-<input type="file" id="file-album" accept="image/*" hidden>
+<div id="toast" class="toast" role="status" aria-live="polite"></div>
+<input type="file" id="file-camera" class="file-input" accept="image/*" aria-label="拍摄菜单照片">
+<input type="file" id="file-album" class="file-input" accept="image/*" aria-label="从相册选择菜单照片">
 <script>
 (function () {
   "use strict";
@@ -159,6 +194,7 @@ select{width:100%;border:1px solid #e6ddd0;border-radius:12px;padding:12px;font-
   var TYPE_ICON = { menu: "🍽", dish: "🥢", bill: "🧾", unknown: "🖼" };
   var SPICE = ["", "微辣", "中辣", "很辣"];
   var STEPS = ["正在识别文字…", "翻译菜名…", "推断隐性食材…", "比对过敏原…", "整理报告…"];
+  var PROVIDER_KEY = "tmb.provider";
   var DEVICE_KEY = "tmb.device";
   var ACCESS_KEY = "tmb.access";
   var REFRESH_KEY = "tmb.refresh";
@@ -188,6 +224,22 @@ select{width:100%;border:1px solid #e6ddd0;border-radius:12px;padding:12px;font-
     t.classList.add("show");
     clearTimeout(toastTimer);
     toastTimer = setTimeout(function () { t.classList.remove("show"); }, 2600);
+  }
+
+  function showError(msg) {
+    var box = $("#error-box");
+    if (!box) return;
+    box.textContent = msg;
+    box.hidden = false;
+  }
+
+  function clearError() {
+    var box = $("#error-box");
+    if (box) box.hidden = true;
+  }
+
+  function langAttr(name) {
+    return /[\u0E00-\u0E7F]/.test(name || "") ? ' lang="th"' : "";
   }
 
   function allergenLabel(key) {
@@ -296,8 +348,10 @@ select{width:100%;border:1px solid #e6ddd0;border-radius:12px;padding:12px;font-
     ALLERGENS.forEach(function (pair) {
       var b = document.createElement("button");
       b.type = "button";
-      b.className = "alg" + (selected.indexOf(pair[0]) >= 0 ? " on" : "");
+      var isOn = selected.indexOf(pair[0]) >= 0;
+      b.className = "alg" + (isOn ? " on" : "");
       b.dataset.key = pair[0];
+      b.setAttribute("aria-pressed", isOn ? "true" : "false");
       b.textContent = pair[1];
       grid.appendChild(b);
     });
@@ -309,7 +363,12 @@ select{width:100%;border:1px solid #e6ddd0;border-radius:12px;padding:12px;font-
     var target = document.getElementById("view-" + name);
     if (target) target.classList.add("active");
     var tabs = document.querySelectorAll(".tab");
-    for (var j = 0; j < tabs.length; j++) tabs[j].classList.toggle("active", tabs[j].dataset.tab === name);
+    for (var j = 0; j < tabs.length; j++) {
+      var isActive = tabs[j].dataset.tab === name;
+      tabs[j].classList.toggle("active", isActive);
+      if (isActive) tabs[j].setAttribute("aria-current", "page");
+      else tabs[j].removeAttribute("aria-current");
+    }
     if (name !== "detail") lastTab = name;
     if (name === "history") loadHistory();
     window.scrollTo(0, 0);
@@ -371,6 +430,7 @@ select{width:100%;border:1px solid #e6ddd0;border-radius:12px;padding:12px;font-
 
   function onFile(file) {
     if (!file) return;
+    clearError();
     showLoading();
     upload(file).then(function (task) {
       $("#loading-steps").textContent = "排队中…";
@@ -382,7 +442,9 @@ select{width:100%;border:1px solid #e6ddd0;border-radius:12px;padding:12px;font-
       renderDetail({ report: status.report, result: status.result, session_id: status.session_id });
     }).catch(function (e) {
       hideLoading();
-      toast(e && e.message ? e.message : "识别失败，请重试");
+      var msg = e && e.message ? e.message : "识别失败，请重试";
+      showError("识别失败：" + msg + "。请换一张更清晰、光线均匀的菜单照片再试。");
+      toast(msg);
     });
   }
 
@@ -390,6 +452,12 @@ select{width:100%;border:1px solid #e6ddd0;border-radius:12px;padding:12px;font-
     return compress(file).then(function (blob) {
       var fd = new FormData();
       fd.append("image", blob, "menu.jpg");
+      var backend = localStorage.getItem(PROVIDER_KEY);
+      if (backend) {
+        var parts = backend.split(":");
+        fd.append("vision_provider", parts[0]);
+        if (parts.length > 1) fd.append("vision_model", parts.slice(1).join(":"));
+      }
       var headers = {};
       var token = localStorage.getItem(ACCESS_KEY);
       if (token) headers.Authorization = "Bearer " + token;
@@ -415,7 +483,7 @@ select{width:100%;border:1px solid #e6ddd0;border-radius:12px;padding:12px;font-
     var tries = 0;
     function step() {
       tries += 1;
-      if (tries > 75) return Promise.reject(new Error("等待超时，请重试"));
+      if (tries > 120) return Promise.reject(new Error("等待超时，请重试"));
       return sleep(1200).then(function () {
         return api("/api/v1/menu/analyze/" + taskId);
       }).then(function (s) {
@@ -438,8 +506,9 @@ select{width:100%;border:1px solid #e6ddd0;border-radius:12px;padding:12px;font-
     });
     var topMap = {};
     (m.top3_reasons || []).forEach(function (t) { topMap[t.seq] = t.reason; });
+    var worstWord = worst === "unsafe" ? "✕ 慎点" : (worst === "caution" ? "! 注意" : "✓ 安全");
     var html = "";
-    html += '<div class="banner bg-' + worst + '"><div class="label">整体风险</div><div class="text">' + esc(m.risk_summary || "未发现明显风险") + "</div></div>";
+    html += '<div class="banner bg-' + worst + '"><div class="label">整体风险 · ' + worstWord + '</div><div class="text">' + esc(m.risk_summary || "未发现明显风险") + "</div></div>";
     html += '<div class="sub-title">共 ' + dishes.length + " 道 · 安全 " + counts.safe + " / 注意 " + counts.caution + " / 慎点 " + counts.unsafe + "</div>";
     dishes.forEach(function (d) { html += dishCard(d, sessionId, topMap); });
     if (m.cultural_note) html += '<div class="card">💡 ' + esc(m.cultural_note) + "</div>";
@@ -448,22 +517,22 @@ select{width:100%;border:1px solid #e6ddd0;border-radius:12px;padding:12px;font-
 
   function dishCard(d, sessionId, topMap) {
     var s = d.safety || "safe";
-    var label = s === "unsafe" ? "慎点" : (s === "caution" ? "注意" : "安全");
+    var label = s === "unsafe" ? "✕ 慎点" : (s === "caution" ? "! 注意" : "✓ 安全");
     var price = d.price_original || "";
     if (d.price_converted) price = price ? (price + " ≈ " + d.price_converted) : d.price_converted;
     var chips = (d.attributes || []).map(function (a) { return ATTR[a] || a; });
     if (SPICE[d.spice_level]) chips.push(SPICE[d.spice_level]);
     if (price) chips.push(price);
     var html = '<article class="dish">';
-    html += '<div class="dish-head"><span class="dot ' + s + '"></span><div class="names">';
-    html += '<div class="orig">' + esc((d.original_number ? "#" + d.original_number + " " : "") + (d.original_name || "")) + "</div>";
+    html += '<div class="dish-head"><span class="dot ' + s + '" aria-hidden="true"></span><div class="names">';
+    html += '<div class="orig"' + langAttr(d.original_name) + ">" + esc((d.original_number ? "#" + d.original_number + " " : "") + (d.original_name || "")) + "</div>";
     html += '<div class="trans">' + esc(d.translated_name || "") + "</div></div>";
     html += '<span class="pill ' + s + '">' + label + "</span></div>";
     if (d.safety_reason) html += '<div class="reason">' + esc(d.safety_reason) + "</div>";
     if (topMap && topMap[d.seq]) html += '<div class="reason">★ ' + esc(topMap[d.seq]) + "</div>";
     if (d.allergens && d.allergens.length) {
-      html += '<div class="allergens">';
-      d.allergens.forEach(function (a) { html += '<span class="allergen">' + esc(allergenLabel(a)) + "</span>"; });
+      html += '<div class="sub-title" style="margin:10px 2px 0">含过敏原</div><div class="allergens">';
+      d.allergens.forEach(function (a) { html += '<span class="allergen">⚠ ' + esc(allergenLabel(a)) + "</span>"; });
       html += "</div>";
     }
     if (chips.length) {
@@ -490,8 +559,8 @@ select{width:100%;border:1px solid #e6ddd0;border-radius:12px;padding:12px;font-
       html += "</div>";
     }
     if (r.allergen_risks && r.allergen_risks.length) {
-      html += '<div class="allergens">';
-      r.allergen_risks.forEach(function (a) { html += '<span class="allergen">' + esc(allergenLabel(a)) + "</span>"; });
+      html += '<div class="sub-title" style="margin:10px 2px 0">含过敏原</div><div class="allergens">';
+      r.allergen_risks.forEach(function (a) { html += '<span class="allergen">⚠ ' + esc(allergenLabel(a)) + "</span>"; });
       html += "</div>";
     }
     if (r.portion_note) html += '<div class="reason">份量：' + esc(r.portion_note) + "</div>";
@@ -512,7 +581,7 @@ select{width:100%;border:1px solid #e6ddd0;border-radius:12px;padding:12px;font-
     html += "</div>";
     if (r.tipping_advice) html += '<div class="card">💡 ' + esc(r.tipping_advice) + "</div>";
     (r.anomaly_warnings || []).forEach(function (w) {
-      html += '<div class="card"><div class="reason" style="color:#b91c1c">⚠️ ' + esc(w) + "</div></div>";
+      html += '<div class="card"><div class="reason" style="color:var(--unsafe)">⚠️ ' + esc(w) + "</div></div>";
     });
     return html;
   }
@@ -586,7 +655,15 @@ select{width:100%;border:1px solid #e6ddd0;border-radius:12px;padding:12px;font-
     toast("已切换身份");
   }
 
-  $("#btn-camera").addEventListener("click", function () { $("#file-camera").click(); });
+  // 相机入口是原生 <label>，点击直接激活文件框；这里只补键盘激活（Enter 触发、Space 松开触发，同原生按钮）。
+  var cameraLabel = $("#btn-camera");
+  cameraLabel.addEventListener("keydown", function (e) {
+    if (e.key === "Enter") { e.preventDefault(); $("#file-camera").click(); }
+    if (e.key === " ") e.preventDefault();
+  });
+  cameraLabel.addEventListener("keyup", function (e) {
+    if (e.key === " ") { e.preventDefault(); $("#file-camera").click(); }
+  });
   $("#btn-album").addEventListener("click", function () { $("#file-album").click(); });
   $("#file-camera").addEventListener("change", function (e) {
     var f = e.target.files && e.target.files[0];
@@ -599,6 +676,14 @@ select{width:100%;border:1px solid #e6ddd0;border-radius:12px;padding:12px;font-
     onFile(f);
   });
   $("#btn-back").addEventListener("click", function () { switchTab(lastTab || "home"); });
+  var providerSelect = $("#provider-select");
+  providerSelect.value = localStorage.getItem(PROVIDER_KEY) || "";
+  providerSelect.addEventListener("change", function () {
+    if (providerSelect.value) localStorage.setItem(PROVIDER_KEY, providerSelect.value);
+    else localStorage.removeItem(PROVIDER_KEY);
+    toast("已切换识图后端：" + providerSelect.selectedOptions[0].textContent);
+  });
+
   $("#btn-save").addEventListener("click", saveProfile);
   $("#btn-reset").addEventListener("click", resetIdentity);
 
@@ -616,6 +701,7 @@ select{width:100%;border:1px solid #e6ddd0;border-radius:12px;padding:12px;font-
     var idx = selected.indexOf(key);
     if (idx >= 0) selected.splice(idx, 1); else selected.push(key);
     b.classList.toggle("on");
+    b.setAttribute("aria-pressed", idx >= 0 ? "false" : "true");
   });
 
   $("#history-list").addEventListener("click", function (e) {
