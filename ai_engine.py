@@ -197,15 +197,16 @@ _MAX_IMAGE_DIM = 1024  # 最长边像素，超过则等比缩放
 _JPEG_QUALITY = 85
 
 
-def _compress_image(image_bytes: bytes) -> bytes:
-    """等比压缩到最长边 <=1024，转 JPEG 降低 token 消耗。"""
+def _compress_image(image_bytes: bytes, max_dim: int | None = None) -> bytes:
+    """等比压缩到最长边 <=max_dim（缺省 _MAX_IMAGE_DIM），转 JPEG 降低 token 消耗。"""
+    cap = max_dim if max_dim is not None else _MAX_IMAGE_DIM
     img: Image.Image = Image.open(io.BytesIO(image_bytes))
     if img.mode not in ("RGB", "L"):
         img = img.convert("RGB")
     w, h = img.size
     longest = max(w, h)
-    if longest > _MAX_IMAGE_DIM:
-        scale = _MAX_IMAGE_DIM / longest
+    if longest > cap:
+        scale = cap / longest
         img = img.resize((int(w * scale), int(h * scale)), Image.Resampling.LANCZOS)
     buf = io.BytesIO()
     img.save(buf, format="JPEG", quality=_JPEG_QUALITY, optimize=True)
@@ -298,20 +299,23 @@ async def analyze_menu_with_allergens(
     home_currency: str | None = None,
     exchange_rate: float | None = None,
     grounding_context: str | None = None,
+    model: str | None = None,
+    max_dim: int | None = None,
 ) -> MenuReport | str:
     """分析菜单图片，返回结构化 MenuReport 对象。
 
     失败路径返回 str（面向用户的友好提示），调用方据 isinstance 区分。
+    model/max_dim 仅供离线评测对比候选模型与预处理尺寸，缺省走 settings 默认。
     """
     try:
-        compressed = _compress_image(image_bytes)
+        compressed = _compress_image(image_bytes) if max_dim is None else _compress_image(image_bytes, max_dim=max_dim)
     except Exception:
         logger.exception("image preprocess failed")
         return "⚠️ 图片格式无法识别，请重新拍摄一张清晰的菜单照片。"
 
     try:
         response = await _client.aio.models.generate_content(
-            model=settings.gemini_model,
+            model=model or settings.gemini_model,
             contents=[
                 "请分析这份菜单图片。",
                 types.Part.from_bytes(data=compressed, mime_type="image/jpeg"),
@@ -479,6 +483,8 @@ async def analyze_visual(
     phone_country_hint: str | None = None,
     disliked_ingredients: str | None = None,
     liked_flavors: str | None = None,
+    model: str | None = None,
+    max_dim: int | None = None,
 ) -> VisualReport | str:
     """统一图片入口：自动判别 menu / dish / bill / unknown，填对应子报告。
 
@@ -489,14 +495,14 @@ async def analyze_visual(
     失败路径返回 str（面向用户的友好提示），调用方据 isinstance 区分。
     """
     try:
-        compressed = _compress_image(image_bytes)
+        compressed = _compress_image(image_bytes) if max_dim is None else _compress_image(image_bytes, max_dim=max_dim)
     except Exception:
         logger.exception("image preprocess failed")
         return "⚠️ 图片格式无法识别，请重新拍摄一张清晰的照片。"
 
     try:
         response = await _client.aio.models.generate_content(
-            model=settings.gemini_model,
+            model=model or settings.gemini_model,
             contents=[
                 "请分析这张图片。",
                 types.Part.from_bytes(data=compressed, mime_type="image/jpeg"),
