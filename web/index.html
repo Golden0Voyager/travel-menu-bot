@@ -36,7 +36,8 @@ main{flex:1;padding:0 18px 96px}
 .hero h1{margin:0;font-size:clamp(26px,7vw,40px);line-height:1.28;letter-spacing:-.5px;text-wrap:balance}
 .hero p{margin:10px 0 0;color:var(--muted);font-size:13.5px}
 .shoot{display:flex;flex-direction:column;align-items:center;gap:12px;margin:34px 0 18px}
-.shoot-btn{width:168px;height:168px;border-radius:50%;border:0;background:linear-gradient(150deg,#1b9e8f,#0f6b60);color:#fff;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;box-shadow:0 14px 30px rgba(15,107,96,.25);transition:transform .12s}
+.shoot-btn{width:168px;height:168px;border-radius:50%;border:0;background:linear-gradient(150deg,#1b9e8f,#0f6b60);color:#fff;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;box-shadow:0 14px 30px rgba(15,107,96,.25);transition:transform .12s;cursor:pointer}
+.file-input{position:absolute;width:1px;height:1px;opacity:0;overflow:hidden;clip-path:inset(50%);pointer-events:none}
 .shoot-btn:active{transform:scale(.96)}
 .shoot-btn .cam{font-size:46px;line-height:1}
 .shoot-btn .lbl{font-size:13.5px;font-weight:600;opacity:.95}
@@ -121,7 +122,7 @@ select{width:100%;border:1px solid var(--line);border-radius:12px;padding:12px;f
         <p>秒级翻译 · 隐性食材推断 · 过敏原预警</p>
       </div>
       <div class="shoot">
-        <button class="shoot-btn" id="btn-camera"><span class="cam" aria-hidden="true">📷</span><span class="lbl">拍照识别</span></button>
+        <label class="shoot-btn" id="btn-camera" for="file-camera" role="button" tabindex="0"><span class="cam" aria-hidden="true">📷</span><span class="lbl">拍照识别</span></label>
         <button class="ghost-btn" id="btn-album">从相册选择</button>
       </div>
       <div class="error-box" id="error-box" role="alert" hidden></div>
@@ -165,8 +166,8 @@ select{width:100%;border:1px solid var(--line);border-radius:12px;padding:12px;f
   <div class="loading-steps" id="loading-steps" aria-live="off">上传图片</div>
 </div>
 <div id="toast" class="toast" role="status" aria-live="polite"></div>
-<input type="file" id="file-camera" accept="image/*" capture="environment" hidden aria-label="拍摄菜单照片">
-<input type="file" id="file-album" accept="image/*" hidden aria-label="从相册选择菜单照片">
+<input type="file" id="file-camera" class="file-input" accept="image/*" capture="environment" aria-label="拍摄菜单照片">
+<input type="file" id="file-album" class="file-input" accept="image/*" aria-label="从相册选择菜单照片">
 <script>
 (function () {
   "use strict";
@@ -638,7 +639,15 @@ select{width:100%;border:1px solid var(--line);border-radius:12px;padding:12px;f
     toast("已切换身份");
   }
 
-  $("#btn-camera").addEventListener("click", function () { $("#file-camera").click(); });
+  // 相机入口是原生 <label>，点击直接激活文件框；这里只补键盘激活（Enter 触发、Space 松开触发，同原生按钮）。
+  var cameraLabel = $("#btn-camera");
+  cameraLabel.addEventListener("keydown", function (e) {
+    if (e.key === "Enter") { e.preventDefault(); $("#file-camera").click(); }
+    if (e.key === " ") e.preventDefault();
+  });
+  cameraLabel.addEventListener("keyup", function (e) {
+    if (e.key === " ") { e.preventDefault(); $("#file-camera").click(); }
+  });
   $("#btn-album").addEventListener("click", function () { $("#file-album").click(); });
   $("#file-camera").addEventListener("change", function (e) {
     var f = e.target.files && e.target.files[0];
