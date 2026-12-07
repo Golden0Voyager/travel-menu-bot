@@ -3600,6 +3600,50 @@ def test_mobile_auth_login_bad_provider(mobile_client):
     assert resp.status_code == 422
 
 
+def test_mobile_auth_guest_login_creates_and_reuses_user(mobile_client, jwt_secret):
+    """匿名设备登录：同一 device_id 复用同一个用户。"""
+    first = mobile_client.post("/api/v1/auth/guest", json={"device_id": "device-abcdefghijklmnop"})
+    assert first.status_code == 200
+    token_a = first.json()["access_token"]
+    assert token_a
+
+    second = mobile_client.post("/api/v1/auth/guest", json={"device_id": "device-abcdefghijklmnop"})
+    assert second.status_code == 200
+    token_b = second.json()["access_token"]
+
+    profile_a = mobile_client.get("/api/v1/user/profile", headers={"Authorization": f"Bearer {token_a}"})
+    profile_b = mobile_client.get("/api/v1/user/profile", headers={"Authorization": f"Bearer {token_b}"})
+    assert profile_a.status_code == 200
+    assert profile_a.json()["id"] == profile_b.json()["id"]
+
+
+def test_mobile_auth_guest_rejects_weak_device_id(mobile_client, jwt_secret):
+    """device_id 过短直接 422，避免可枚举的弱标识。"""
+    resp = mobile_client.post("/api/v1/auth/guest", json={"device_id": "short"})
+    assert resp.status_code == 422
+
+
+def test_mobile_analysis_task_carries_structured_report():
+    """任务完成后，状态查询能拿到结构化报告（H5/小程序原生渲染用）。"""
+    from services.mobile_service import create_analysis_task, get_analysis_task, update_analysis_task
+
+    tasks: dict = {}
+    task_id = create_analysis_task(tasks, user_id=1)
+    update_analysis_task(tasks, task_id, "completed", "report text", 7, {"image_type": "menu"})
+    task = get_analysis_task(tasks, task_id)
+    assert task is not None
+    assert task["session_id"] == 7
+    assert task["report"] == {"image_type": "menu"}
+
+
+def test_h5_client_is_served(mobile_client):
+    """H5 验证版前端挂载在 /app。"""
+    resp = mobile_client.get("/app")
+    assert resp.status_code == 200
+    assert "text/html" in resp.headers["content-type"]
+    assert "看菜单" in resp.text
+
+
 def test_mobile_auth_login_wechat_success(mobile_client, monkeypatch, jwt_secret):
     import services.mobile_service as mobile_svc
 
