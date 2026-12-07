@@ -3993,6 +3993,524 @@
       "spice_level": 0,
       "tourist_friendly": 4,
       "notes": "Fresh young coconut juice served in the shell."
+    },
+    {
+      "id": "khao-phat-american",
+      "name_local": "ข้าวผัดอเมริกัน",
+      "name_en": "American Fried Rice",
+      "name_zh": "泰式美式炒饭",
+      "aliases": [
+        "khao pad amerikan",
+        "american fried rice"
+      ],
+      "region": "Thailand (Central)",
+      "ingredients": [
+        "rice",
+        "tomato ketchup",
+        "sausage",
+        "fried chicken",
+        "egg",
+        "raisins",
+        "onion"
+      ],
+      "allergens": [
+        "egg",
+        "soy"
+      ],
+      "allergens_conditional": [
+        "fish (fish sauce seasoning)",
+        "gluten (sausage/breading)"
+      ],
+      "is_halal": false,
+      "spice_level": 1,
+      "tourist_friendly": 3,
+      "notes": "Thai-invented 'American' fried rice in ketchup with sausage, chicken and a fried egg."
+    },
+    {
+      "id": "khanom-chin-sao-nam",
+      "name_local": "ขนมจีนซาวน้ำ",
+      "name_en": "Khanom Chin Sao Nam (cold noodles)",
+      "name_zh": "泰式冷拌米粉",
+      "aliases": [
+        "khanom jeen sao nam"
+      ],
+      "region": "Thailand (Central)",
+      "ingredients": [
+        "cold rice noodles",
+        "coconut milk",
+        "pineapple",
+        "dried prawns",
+        "ginger",
+        "lime",
+        "fish sauce",
+        "chili"
+      ],
+      "allergens": [
+        "shellfish",
+        "fish"
+      ],
+      "allergens_conditional": [
+        "egg (some accompaniment sets)"
+      ],
+      "is_halal": false,
+      "spice_level": 2,
+      "tourist_friendly": 3,
+      "notes": "Cold curry-dressed noodles with coconut milk, pineapple and pounded dried prawns."
+    },
+    {
+      "id": "hoy-tod",
+      "name_local": "หอยทอด",
+      "name_en": "Hoi Tod (mussel fritter)",
+      "name_zh": "泰式蚝煎饼",
+      "aliases": [
+        "hoi tod",
+        "oyster omelette fritter"
+      ],
+      "region": "Thailand (Central)",
+      "ingredients": [
+        "mussels or oysters",
+        "egg",
+        "rice flour batter",
+        "bean sprouts",
+        "soy sauce",
+        "chili sauce"
+      ],
+      "allergens": [
+        "shellfish",
+        "egg"
+      ],
+      "allergens_conditional": [
+        "gluten (batter in some shops)",
+        "soy"
+      ],
+      "is_halal": false,
+      "spice_level": 1,
+      "tourist_friendly": 4,
+      "notes": "Crisp-edged mussel or oyster fritter with egg, eaten with chili sauce."
+    },
+    {
+      "id": "kai-phat-met-mamuang",
+      "name_local": "ไก่ผัดเม็ดมะม่วงหิมพานต์",
+      "name_en": "Stir-Fried Chicken with Cashew Nuts",
+      "name_zh": "泰式腰果鸡丁",
+      "aliases": [
+        "kai phat met mamuang himmaphan",
+        "cashew chicken"
+      ],
+      "region": "Thailand (Central)",
+      "ingredients": [
+        "chicken",
+        "cashew nuts",
+        "dried chili",
+        "onion",
+        "soy sauce",
+        "oyster sauce"
+      ],
+      "allergens": [
+        "tree_nut",
+        "soy"
+      ],
+      "allergens_conditional": [
+        "shellfish (oyster sauce)"
+      ],
+      "is_halal": false,
+      "spice_level": 2,
+      "tourist_friendly": 4,
+      "notes": "Thai-Chinese cashew chicken; cashew is a tree nut and oyster sauce often seasons it."
+    },
+    {
+      "id": "gaeng-thepho",
+      "name_local": "แกงเทโพ",
+      "name_en": "Gaeng Thepho (royal pork curry)",
+      "name_zh": "泰式王室猪腹咖喱",
+      "aliases": [
+        "kaeng thepho"
+      ],
+      "region": "Thailand (Central)",
+      "ingredients": [
+        "belly pork",
+        "water spinach",
+        "curry paste",
+        "fermented fish sauce"
+      ],
+      "allergens": [],
+      "allergens_conditional": [
+        "fish (fermented fish in paste)",
+        "shellfish (shrimp paste)"
+      ],
+      "is_halal": false,
+      "spice_level": 3,
+      "tourist_friendly": 2,
+      "notes": "Palace-poem curry of fatty pork belly and greens; the paste is fish-fermented."
+    },
+    {
+      "id": "tom-khlong",
+      "name_local": "ต้มโคล้ง",
+      "name_en": "Tom Khlong (tamarind sour soup)",
+      "name_zh": "泰式罗望子酸汤",
+      "aliases": [
+        "tom khlong"
+      ],
+      "region": "Thailand (Central)",
+      "ingredients": [
+        "smoked fish",
+        "tamarind juice",
+        "tomato",
+        "mushroom",
+        "chili",
+        "lemongrass"
+      ],
+      "allergens": [
+        "fish"
+      ],
+      "allergens_conditional": [],
+      "is_halal": false,
+      "spice_level": 3,
+      "tourist_friendly": 3,
+      "notes": "Sour tamarind soup like tom yum but soured with tamarind instead of lime."
+    },
+    {
+      "id": "khao-soi-mae-sai",
+      "name_local": "ข้าวซอยแม่สาย",
+      "name_en": "Mae Sai Khao Soi",
+      "name_zh": "泰北แม่สาย咖喱面",
+      "aliases": [
+        "khao soi mae sai"
+      ],
+      "region": "Northern Thailand (Lanna)",
+      "ingredients": [
+        "wide rice noodles",
+        "pork ribs",
+        "minced pork",
+        "congealed pork blood",
+        "tomato",
+        "fermented soy bean"
+      ],
+      "allergens": [
+        "soy"
+      ],
+      "allergens_conditional": [
+        "fish (fish sauce)"
+      ],
+      "is_halal": false,
+      "spice_level": 3,
+      "tourist_friendly": 3,
+      "notes": "Mae Sai border style of khao soi: pork-blood broth with ribs, no coconut milk."
+    },
+    {
+      "id": "gaeng-cha-om",
+      "name_local": "แกงชะอม",
+      "name_en": "Gaeng Cha-Om (acacia curry)",
+      "name_zh": "泰北金合欢叶咖喱",
+      "aliases": [
+        "kaeng cha om"
+      ],
+      "region": "Northern Thailand (Lanna)",
+      "ingredients": [
+        "cha-om acacia leaves",
+        "dried fish",
+        "mushroom",
+        "curry paste",
+        "no coconut milk"
+      ],
+      "allergens": [
+        "fish"
+      ],
+      "allergens_conditional": [
+        "shellfish (shrimp paste)"
+      ],
+      "is_halal": false,
+      "spice_level": 3,
+      "tourist_friendly": 2,
+      "notes": "Northern curry of acacia leaves and dried fish; paste carries seafood base."
+    },
+    {
+      "id": "nam-phrik-pla-chee",
+      "name_local": "น้ำพริกปลาจี่",
+      "name_en": "Grilled Fish Chili Paste",
+      "name_zh": "泰北烤鱼辣椒酱",
+      "aliases": [
+        "nam prik pla chi"
+      ],
+      "region": "Northern Thailand (Lanna)",
+      "ingredients": [
+        "grilled fish",
+        "roasted chili",
+        "shallot",
+        "garlic",
+        "lemongrass",
+        "shrimp paste"
+      ],
+      "allergens": [
+        "fish"
+      ],
+      "allergens_conditional": [
+        "shellfish (shrimp paste)"
+      ],
+      "is_halal": false,
+      "spice_level": 3,
+      "tourist_friendly": 2,
+      "notes": "Northern fish chili paste with lemongrass and shrimp paste bite."
+    },
+    {
+      "id": "gaeng-khae-hoi",
+      "name_local": "แกงแคหอย",
+      "name_en": "Snail Curry (Khae Hoi)",
+      "name_zh": "伊桑田螺咖喱",
+      "aliases": [
+        "kaeng khae hoi",
+        "kaeng khao khua hoi"
+      ],
+      "region": "Thailand (Isan)",
+      "ingredients": [
+        "snails",
+        "roasted ground rice",
+        "herbs",
+        "curry paste",
+        "bamboo shoot"
+      ],
+      "allergens": [],
+      "allergens_conditional": [
+        "fish (fermented fish sauce)",
+        "shellfish (shrimp paste in paste)"
+      ],
+      "is_halal": false,
+      "spice_level": 3,
+      "tourist_friendly": 2,
+      "notes": "Isan snail curry thickened with roasted rice; seasoning is fermented fish."
+    },
+    {
+      "id": "yam-moo-yor",
+      "name_local": "ยำหมูยอ",
+      "name_en": "Yam Moo Yor (pork sausage salad)",
+      "name_zh": "泰式猪肉肠沙拉",
+      "aliases": [
+        "yam mu yo"
+      ],
+      "region": "Thailand (Isan)",
+      "ingredients": [
+        "mu yo pork sausage",
+        "fish sauce",
+        "lime",
+        "chili",
+        "shallot",
+        "coriander"
+      ],
+      "allergens": [
+        "fish"
+      ],
+      "allergens_conditional": [
+        "gluten (sausage binders in some brands)"
+      ],
+      "is_halal": false,
+      "spice_level": 3,
+      "tourist_friendly": 3,
+      "notes": "Spicy salad of sliced Vietnamese-style pork sausage in lime fish-sauce dressing."
+    },
+    {
+      "id": "sator-phat-goong",
+      "name_local": "สะตอผัดกุ้ง",
+      "name_en": "Stink Bean with Shrimp",
+      "name_zh": "泰南臭豆炒虾",
+      "aliases": [
+        "sato phat kung",
+        "sator fried shrimp"
+      ],
+      "region": "Thailand (Southern)",
+      "ingredients": [
+        "sator beans",
+        "shrimp",
+        "curry paste",
+        "coconut milk",
+        "chili"
+      ],
+      "allergens": [
+        "shellfish"
+      ],
+      "allergens_conditional": [
+        "fish (fish sauce / paste)"
+      ],
+      "is_halal": false,
+      "spice_level": 3,
+      "tourist_friendly": 2,
+      "notes": "Southern stir-fry of pungent sator beans with shrimp in spicy paste."
+    },
+    {
+      "id": "gaeng-kua-yuak",
+      "name_local": "แกงคั่วหยวก",
+      "name_en": "Banana Stem Curry",
+      "name_zh": "泰南香蕉茎咖喱",
+      "aliases": [
+        "kaeng khua yuak",
+        "gaeng kua yuak"
+      ],
+      "region": "Thailand (Southern)",
+      "ingredients": [
+        "banana stem core",
+        "pork",
+        "curry paste",
+        "star gooseberry",
+        "coconut milk"
+      ],
+      "allergens": [],
+      "allergens_conditional": [
+        "fish (fish sauce)",
+        "shellfish (shrimp paste)"
+      ],
+      "is_halal": false,
+      "spice_level": 2,
+      "tourist_friendly": 2,
+      "notes": "Southern curry of fibrous banana stem with pork; paste is seafood-based."
+    },
+    {
+      "id": "miang-kham",
+      "name_local": "เมี่ยงคำ",
+      "name_en": "Miang Kham (one-bite leaf wraps)",
+      "name_zh": "泰式一口叶包",
+      "aliases": [
+        "miang kham"
+      ],
+      "region": "Thailand (Eastern)",
+      "ingredients": [
+        "betel/chaphlu leaves",
+        "dried shrimp",
+        "roasted peanut",
+        "lime",
+        "ginger",
+        "shallot",
+        "coconut",
+        "shrimp-paste sauce"
+      ],
+      "allergens": [
+        "shellfish",
+        "peanut"
+      ],
+      "allergens_conditional": [
+        "fish (sauce blends)"
+      ],
+      "is_halal": false,
+      "spice_level": 1,
+      "tourist_friendly": 3,
+      "notes": "Wrap-everything bites: dried shrimp and peanut sit inside the leaf by design."
+    },
+    {
+      "id": "pla-insee-thot-khamin",
+      "name_local": "ปลาอินทรีทอดขมิ้น",
+      "name_en": "Turmeric Fried Spanish Mackerel",
+      "name_zh": "东部姜黄炸马鲛鱼",
+      "aliases": [
+        "pla insee thot khamin"
+      ],
+      "region": "Thailand (Eastern)",
+      "ingredients": [
+        "Spanish mackerel (pla insee)",
+        "turmeric marinade",
+        "fried garlic topping"
+      ],
+      "allergens": [
+        "fish"
+      ],
+      "allergens_conditional": [],
+      "is_halal": false,
+      "spice_level": 0,
+      "tourist_friendly": 3,
+      "notes": "Trat-style king mackerel marinated in turmeric and fried crisp."
+    },
+    {
+      "id": "luk-tan-loy-kaew",
+      "name_local": "ลูกตาลลอยแก้ว",
+      "name_en": "Palm Fruit in Syrup",
+      "name_zh": "西部棕榈果糖水",
+      "aliases": [
+        "luk tan loi gaew"
+      ],
+      "region": "Thailand (Western)",
+      "ingredients": [
+        "palmyra palm fruit",
+        "sugar syrup",
+        "ice"
+      ],
+      "allergens": [],
+      "allergens_conditional": [],
+      "is_halal": false,
+      "spice_level": 0,
+      "tourist_friendly": 3,
+      "notes": "Phetchaburi palm fruit in cool syrup, a summer sweet."
+    },
+    {
+      "id": "thong-yod",
+      "name_local": "ทองหยอด",
+      "name_en": "Thong Yod (golden drops)",
+      "name_zh": "泰式金蛋滴",
+      "aliases": [
+        "thong yot"
+      ],
+      "region": "Thailand",
+      "ingredients": [
+        "egg yolk drops",
+        "jasmine sugar syrup",
+        "flour"
+      ],
+      "allergens": [
+        "egg"
+      ],
+      "allergens_conditional": [
+        "gluten (batter flour)"
+      ],
+      "is_halal": false,
+      "spice_level": 0,
+      "tourist_friendly": 3,
+      "notes": "Round golden egg-yolk drops in jasmine syrup, one of the nine auspicious sweets."
+    },
+    {
+      "id": "chor-muang",
+      "name_local": "ช่อม่วง",
+      "name_en": "Chor Muang (purple flower dumplings)",
+      "name_zh": "泰式紫花饺",
+      "aliases": [
+        "chor muang"
+      ],
+      "region": "Thailand",
+      "ingredients": [
+        "rice-flour flower skin",
+        "pork or shrimp filling",
+        "garlic",
+        "pepper",
+        "coriander"
+      ],
+      "allergens": [
+        "shellfish"
+      ],
+      "allergens_conditional": [
+        "egg (some recipes)",
+        "gluten (mixed flours)"
+      ],
+      "is_halal": false,
+      "spice_level": 0,
+      "tourist_friendly": 3,
+      "notes": "Royal purple flower dumplings; fillings commonly include shrimp or pork."
+    },
+    {
+      "id": "nam-bai-bua-bok",
+      "name_local": "น้ำใบบัวบก",
+      "name_en": "Centella Drink",
+      "name_zh": "泰式积雪草饮",
+      "aliases": [
+        "nam bai bua bok"
+      ],
+      "region": "Thailand",
+      "ingredients": [
+        "centella asiatica leaves",
+        "water",
+        "sugar",
+        "ice"
+      ],
+      "allergens": [],
+      "allergens_conditional": [],
+      "is_halal": true,
+      "spice_level": 0,
+      "tourist_friendly": 3,
+      "notes": "Herbal green drink from pennywort leaves, served iced and sweetened."
     }
   ]
 }
