@@ -23,6 +23,30 @@ def _norm_name(name: str) -> str:
     return "".join(str(name).lower().replace("-", " ").split())
 
 
+def _name_tokens(name: str) -> set[str]:
+    cleaned = str(name).lower()
+    for ch in ".,()[]/|:;'\"":
+        cleaned = cleaned.replace(ch, " ")
+    return {tok for tok in cleaned.split() if tok}
+
+
+def _names_match(left: str, right: str) -> bool:
+    """对齐菜名：容忍本地名/中文译名附加、轻微前缀差异，拒绝单字泛化误配。"""
+    a, b = _norm_name(left), _norm_name(right)
+    if not a or not b:
+        return False
+    if a == b:
+        return True
+    shorter, longer = sorted((a, b), key=len)
+    if len(shorter) >= 5 and shorter in longer:
+        return True
+    at, bt = _name_tokens(left), _name_tokens(right)
+    if not at or not bt:
+        return False
+    small, big = sorted((at, bt), key=len)
+    return len(small) >= 2 and small <= big
+
+
 def _norm_allergen(a: str) -> str:
     mapping = {"wheat": "gluten", "milk": "dairy", "tree nut": "tree_nut", "tree_nut": "tree_nut"}
     key = str(a).strip().lower()
@@ -42,18 +66,34 @@ def score_report(expected: dict[str, Any], actual: dict[str, Any] | None) -> dic
             "matched_count": 0,
             "missed_allergens": sorted({a for d in exp_dishes for a in d.get("allergens", [])}),
         }
-    act_dishes = actual.get("dishes", [])
-    by_name = {_norm_name(str(d.get("original_name", ""))): d for d in act_dishes if d.get("original_name")}
+    act_dishes = [
+        d
+        for d in actual.get("dishes", [])
+        if d.get("original_name") or d.get("translated_name")
+    ]
     matched = 0
     total_allergens = 0
     hit_allergens = 0
     missed: list[str] = []
     hidden_miss = False
+    used: set[int] = set()
+
+    def _find_actual(exp: dict[str, Any]) -> dict[str, Any] | None:
+        exp_names = [exp.get("original_name", ""), exp.get("translated_name", "")]
+        for idx, dish in enumerate(act_dishes):
+            if idx in used:
+                continue
+            for act_name in (dish.get("original_name", ""), dish.get("translated_name", "")):
+                if any(_names_match(n, act_name) for n in exp_names if n):
+                    used.add(idx)
+                    return dish
+        return None
+
     for exp in exp_dishes:
         exp_allergens = {_norm_allergen(a) for a in exp.get("allergens", [])}
         hidden = {_norm_allergen(a) for a in exp.get("hidden_allergens", exp_allergens)}
         total_allergens += len(exp_allergens)
-        act = by_name.get(_norm_name(str(exp.get("original_name", ""))))
+        act = _find_actual(exp)
         if act is None:
             missed.extend(sorted(exp_allergens))
             if exp_allergens & hidden:
@@ -200,6 +240,58 @@ def default_samples() -> list[dict[str, Any]]:
                         "allergens": ["Peanut", "Fish", "Shellfish"],
                         "hidden_allergens": ["Shellfish"],
                         "price": "70 THB",
+                    },
+                ]
+            },
+        },
+        {
+            "id": "phuket-seafood",
+            "title": "Phuket Seafood",
+            "expected": {
+                "dishes": [
+                    {
+                        "seq": 1,
+                        "original_name": "Tom Yum Goong",
+                        "name_local": "ต้มยำกุ้ง",
+                        "translated_name": "冬阴功虾汤",
+                        "allergens": ["Shellfish", "Fish"],
+                        "hidden_allergens": ["Shellfish", "Fish"],
+                        "price": "150 THB",
+                    },
+                    {
+                        "seq": 2,
+                        "original_name": "Pad Thai",
+                        "name_local": "ผัดไทย",
+                        "translated_name": "泰式炒河粉",
+                        "allergens": ["Peanut", "Egg", "Shellfish", "Fish"],
+                        "hidden_allergens": ["Peanut", "Fish"],
+                        "price": "90 THB",
+                    },
+                ]
+            },
+        },
+        {
+            "id": "chiang-mai-kitchen",
+            "title": "Chiang Mai Kitchen",
+            "expected": {
+                "dishes": [
+                    {
+                        "seq": 1,
+                        "original_name": "Khao Soi",
+                        "name_local": "ข้าวซอย",
+                        "translated_name": "清迈咖喱面",
+                        "allergens": ["Egg", "Peanut", "Fish"],
+                        "hidden_allergens": ["Peanut", "Fish"],
+                        "price": "90 THB",
+                    },
+                    {
+                        "seq": 2,
+                        "original_name": "Green Curry",
+                        "name_local": "แกงเขียวหวาน",
+                        "translated_name": "泰式绿咖喱",
+                        "allergens": ["Fish", "Shellfish"],
+                        "hidden_allergens": ["Shellfish"],
+                        "price": "110 THB",
                     },
                 ]
             },
