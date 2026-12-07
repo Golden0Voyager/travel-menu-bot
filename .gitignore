@@ -21,3 +21,6 @@ travel_menu_app/
 
 # Coverage
 htmlcov/
+
+# Git worktrees
+.worktrees/
