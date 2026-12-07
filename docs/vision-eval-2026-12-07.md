@@ -48,6 +48,25 @@ mock 分析器只报每道菜首个过敏原，harness 结果：
   `uv run python scripts/eval_menu_vision.py --live --models gemini-3-flash-preview,gemini-3.8-flash,gemini-4-hydrogen --max-dim 1024`
   再以同一 harness 对比 1536px，满足「召回不劣 + 综合胜出」才改默认配置。
 
+## ModelScope Qwen 实测补充（2026-12-07，本地真实后端）
+
+应本地实测需要新增可选后端（`VISION_PROVIDER=modelscope`，默认仍为 Gemini）：
+OpenAI 兼容端点 `https://api-inference.modelscope.cn/v1/chat/completions`，模型
+`Qwen/Qwen4-35B-A3B`。先行探针确认该模型支持图片输入（image_tokens 1352）且
+能正确识别合成菜单的菜名与价格（1.6s）。
+
+端到端（本地 uvicorn + 游客登录 + 上传合成菜单）结果：
+
+| 样本 | 识别 | 过敏原召回 | 耗时（含轮询） |
+|---|---|---|---|
+| Bangkok Noodles | Pad See Ew、Boat Noodles 全对 | 5/6（船面漏 Shellfish） | 约 30s |
+| Southern Curry | แกงไตปลา（南泰咖喱）、ส้มตำ 全对 | 5/5 | 约 22s |
+
+合计过敏原召回 **10/11**。耗时主要来自推理模型的思考开销与前端 1.2–2s 轮询间隔；
+免费端点偶发限流（429），客户端已带一次重试。结论：可用于本地真实链路验证，
+但正式替换 Gemini 前仍需用真实菜单照片再测一轮过敏原召回（尤其船面这类
+汤底含虾酱的隐性项）。
+
 ## 预处理与提示词
 
 - 尺寸：保留服务端最长边 1024（既有单测钉住该行为）；H5 前端先行压缩到 1600 再由服务端二次压缩，
