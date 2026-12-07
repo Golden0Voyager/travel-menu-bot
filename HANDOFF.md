@@ -14,8 +14,9 @@
 - Config: `VISION_PROVIDER` (gemini|modelscope), `MODELSCOPE_API_KEY`, `MODELSCOPE_BASE_URL`,
   `MODELSCOPE_MODEL`; key from process env only, never `.env`
 - Routing: explicit request `provider` > model name containing `/` > `settings.vision_provider`
-- Upload accepts form field `vision_provider` (gemini|modelscope); H5 settings stores it in
-  `localStorage["tmb.provider"]` and only sends it on the next upload
+- Upload accepts form fields `vision_provider` (gemini|modelscope) and `vision_model`
+  (allowlist: `Qwen/Qwen3.5-397B-A17B`, `deepseek-ai/DeepSeek-V4.1-Flash-1017`); H5 settings store
+  `localStorage["tmb.provider"]` as `provider[:model]` and send both on the next upload
 - Local run: `VISION_PROVIDER=modelscope ... uvicorn main:app --host 0.0.0.0 --port 8000`
 - Comparison result: quality → `Qwen/Qwen3.5-397B-A17B` (0.917 recall, 52s);
   speed → `Qwen/Qwen4-35B-A3B` (0.817, 9s); balanced → `deepseek-ai/DeepSeek-V4.1-Flash-1017`
