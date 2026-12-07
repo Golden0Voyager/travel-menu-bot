@@ -1526,6 +1526,83 @@ async def test_analyze_visual_modelscope_provider(monkeypatch):
     assert result.menu_report.dishes[0].original_name == "Pad See Ew"
 
 
+@pytest.mark.asyncio
+async def test_analyze_menu_provider_arg_gemini_overrides_setting(monkeypatch):
+    """provider='gemini' 应覆盖服务器的 modelscope 设置，仍走 Gemini。"""
+    import ai_engine
+    from config import settings
+
+    monkeypatch.setattr(settings, "vision_provider", "modelscope")
+    monkeypatch.setattr(settings, "modelscope_api_key", "test-key")
+
+    async def fake_chat(messages, model):  # pragma: no cover
+        raise AssertionError("modelscope must not be called for provider=gemini")
+
+    fake_response = MagicMock()
+    fake_response.text = _FAKE_MENU_JSON
+    fake_response.candidates = []
+
+    async def fake_generate(*_args, **_kwargs):
+        return fake_response
+
+    monkeypatch.setattr(ai_engine, "_call_modelscope_chat", fake_chat)
+    monkeypatch.setattr(ai_engine._client.aio.models, "generate_content", fake_generate)
+    monkeypatch.setattr(ai_engine, "_compress_image", lambda b: b)
+    result = await ai_engine.analyze_menu_with_allergens(
+        image_bytes=b"x", allergens="", target_lang="zh", provider="gemini"
+    )
+    assert isinstance(result, ai_engine.MenuReport)
+
+
+@pytest.mark.asyncio
+async def test_analyze_menu_provider_arg_modelscope(monkeypatch):
+    """provider='modelscope' 应覆盖服务器的 gemini 设置，走 ModelScope。"""
+    import ai_engine
+    from config import settings
+
+    monkeypatch.setattr(settings, "vision_provider", "gemini")
+    monkeypatch.setattr(settings, "modelscope_api_key", "test-key")
+
+    async def fake_chat(messages, model):
+        return _FAKE_MENU_JSON
+
+    monkeypatch.setattr(ai_engine, "_call_modelscope_chat", fake_chat)
+    monkeypatch.setattr(ai_engine, "_compress_image", lambda b: b)
+    result = await ai_engine.analyze_menu_with_allergens(
+        image_bytes=b"x", allergens="", target_lang="zh", provider="modelscope"
+    )
+    assert isinstance(result, ai_engine.MenuReport)
+
+
+def test_mobile_analyze_passes_vision_provider(mobile_client, monkeypatch, jwt_secret):
+    """上传表单带 vision_provider 时应透传给后台分析任务。"""
+    import routers.mobile as mobile_router
+
+    seen: dict = {}
+
+    async def fake_run(request, task_id, image_bytes, user_id, vision_provider=None):
+        seen["vision_provider"] = vision_provider
+
+    monkeypatch.setattr(mobile_router, "_run_menu_analysis", fake_run)
+    monkeypatch.setattr(mobile_router, "check_and_reserve_usage_by_id_async", AsyncMock(return_value=(True, 19)))
+    resp = mobile_client.post(
+        "/api/v1/menu/analyze",
+        headers=_mobile_auth_header(42),
+        files={"image": ("menu.jpg", b"\xff\xd8\xff fake_image", "image/jpeg")},
+        data={"vision_provider": "modelscope"},
+    )
+    assert resp.status_code == 200
+    assert seen.get("vision_provider") == "modelscope"
+
+
+def test_h5_provider_debug_option_is_served(mobile_client):
+    """H5 设置页应包含 provider 调试下拉与本机持久化键。"""
+    resp = mobile_client.get("/app")
+    assert resp.status_code == 200
+    assert 'id="provider-select"' in resp.text
+    assert "tmb.provider" in resp.text
+
+
 def test_compress_image_respects_max_dim_argument():
     """_compress_image(max_dim=1536) 应把最长边压到 1536（评测对比预处理用）。"""
     from io import BytesIO
