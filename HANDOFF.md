@@ -6,7 +6,7 @@
   (from baseline `c4559fa`; main baseline and branch both pushed 2026-12-07)
 - Open PR: #21 feat/thai-menu-optimization → main (awaiting CI/review)
 - Last merged PR: #11 (feat/improve-code-quality-and-test-coverage)
-- Delivered on branch: Thai dishes 9→101 (total 147, sources in
+- Delivered on branch: Thai dishes 9→120 (total 166, sources in
   `docs/thai-dishes-sources.md`); Thai substring matching fix; vision eval harness
   (`scripts/eval_menu_vision.py`, mock proven); H5 whole-package polish incl. guest login +
   structured report (baseline) and a11y/contrast/dark-mode pass; screenshots in `docs/assets/`
