@@ -1455,6 +1455,77 @@ def test_eval_harness_make_sample_images(tmp_path):
     assert ev.summarize([])["samples"] == 0
 
 
+_FAKE_MENU_JSON = (
+    '{"risk_summary":"ok","dishes":[{"seq":1,"original_name":"Pad See Ew",'
+    '"translated_name":"泰式炒宽粉","safety":"caution","safety_reason":"含鱼露",'
+    '"attributes":[],"allergens":["Soy","Fish"],"spice_level":1,"is_top_pick":false}],"top3_reasons":[]}'
+)
+
+
+@pytest.mark.asyncio
+async def test_analyze_menu_modelscope_provider_parses_fenced_json(monkeypatch):
+    """VISION_PROVIDER=modelscope 时应走 ModelScope 调用点，并解析围栏 JSON 为 MenuReport。"""
+    import ai_engine
+    from config import settings
+
+    assert settings.vision_provider == "gemini"  # 默认不变
+    monkeypatch.setattr(settings, "vision_provider", "modelscope")
+    monkeypatch.setattr(settings, "modelscope_api_key", "test-key")
+    seen: dict = {}
+
+    async def fake_chat(messages, model):
+        seen["messages"] = messages
+        seen["model"] = model
+        return f"```json\n{_FAKE_MENU_JSON}\n```"
+
+    monkeypatch.setattr(ai_engine, "_call_modelscope_chat", fake_chat)
+    monkeypatch.setattr(ai_engine, "_compress_image", lambda b: b)
+    result = await ai_engine.analyze_menu_with_allergens(image_bytes=b"x", allergens="fish", target_lang="zh")
+    assert isinstance(result, ai_engine.MenuReport)
+    assert result.dishes[0].allergens == [ai_engine.Allergen.SOY, ai_engine.Allergen.FISH]
+    assert seen["model"] == settings.modelscope_model
+    assert "image_url" in str(seen["messages"])
+
+
+@pytest.mark.asyncio
+async def test_analyze_menu_modelscope_missing_key_returns_config_error(monkeypatch):
+    """ModelScope 模式缺 Key 时返回友好配置错误字符串，不抛异常。"""
+    import ai_engine
+    from config import settings
+
+    monkeypatch.setattr(settings, "vision_provider", "modelscope")
+    monkeypatch.setattr(settings, "modelscope_api_key", None)
+
+    async def fail_chat(messages, model):  # pragma: no cover
+        raise AssertionError("should not be called without api key")
+
+    monkeypatch.setattr(ai_engine, "_call_modelscope_chat", fail_chat)
+    monkeypatch.setattr(ai_engine, "_compress_image", lambda b: b)
+    result = await ai_engine.analyze_menu_with_allergens(image_bytes=b"x", allergens="", target_lang="zh")
+    assert isinstance(result, str)
+    assert "配置错误" in result
+
+
+@pytest.mark.asyncio
+async def test_analyze_visual_modelscope_provider(monkeypatch):
+    """analyze_visual 在 ModelScope 模式下应返回 VisualReport。"""
+    import ai_engine
+    from config import settings
+
+    monkeypatch.setattr(settings, "vision_provider", "modelscope")
+    monkeypatch.setattr(settings, "modelscope_api_key", "test-key")
+
+    async def fake_chat(messages, model):
+        return '{"image_type":"menu","menu_report":' + _FAKE_MENU_JSON + "}"
+
+    monkeypatch.setattr(ai_engine, "_call_modelscope_chat", fake_chat)
+    monkeypatch.setattr(ai_engine, "_compress_image", lambda b: b)
+    result = await ai_engine.analyze_visual(image_bytes=b"x", allergens="", target_lang="zh")
+    assert isinstance(result, ai_engine.VisualReport)
+    assert result.menu_report is not None
+    assert result.menu_report.dishes[0].original_name == "Pad See Ew"
+
+
 def test_compress_image_respects_max_dim_argument():
     """_compress_image(max_dim=1536) 应把最长边压到 1536（评测对比预处理用）。"""
     from io import BytesIO
