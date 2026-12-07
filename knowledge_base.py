@@ -102,6 +102,15 @@ def _tokenize(name: str) -> set[str]:
     return tokens
 
 
+def _normalize_compact(name: str) -> str:
+    """去空格/连字符的小写串，用于泰文无词间空格的子串匹配（ผัดซีอิ๊วหมู ⊃ ผัดซีอิ๊ว）。"""
+    return "".join(name.lower().replace("-", " ").split())
+
+
+def _has_thai(text: str) -> bool:
+    return any("ก" <= ch <= "๛" for ch in text)
+
+
 def _row_to_dish(row: sqlite3.Row) -> DishInfo:
     return DishInfo(
         id=row["id"],
@@ -149,14 +158,16 @@ def find_matching_dishes(dish_names: list[str], limit_per_query: int = 3) -> lis
     if not all_rows:
         return []
 
-    # 为每道菜预算 token 集
-    indexed: list[tuple[set[str], sqlite3.Row]] = []
+    # 为每道菜预算 token 集 + 紧凑名串（泰文子串匹配用）
+    indexed: list[tuple[set[str], list[str], sqlite3.Row]] = []
     for row in all_rows:
         tokens = _tokenize(row["name_local"])
         tokens |= _tokenize(row["name_en"] or "")
+        names = [row["name_local"], row["name_en"] or ""]
         for alias in json.loads(row["aliases"] or "[]"):
             tokens |= _tokenize(alias)
-        indexed.append((tokens, row))
+            names.append(alias)
+        indexed.append((tokens, [_normalize_compact(n) for n in names if n], row))
 
     matched_ids: set[str] = set()
     results: list[DishInfo] = []
@@ -167,14 +178,19 @@ def find_matching_dishes(dish_names: list[str], limit_per_query: int = 3) -> lis
             continue
 
         scored = []
-        for dish_tokens, row in indexed:
-            if not dish_tokens:
-                continue
+        q_compact = _normalize_compact(query)
+        q_is_thai = _has_thai(query)
+        for dish_tokens, dish_names, row in indexed:
             overlap = len(q_tokens & dish_tokens)
-            if overlap == 0:
+            substring_hit = q_is_thai and len(q_compact) >= 3 and any(c and (c in q_compact or q_compact in c) for c in dish_names)
+            if overlap == 0 and not substring_hit:
                 continue
-            # Jaccard-ish score，偏向更短的候选（降低无关长菜名打高分）
-            score = overlap / len(q_tokens | dish_tokens)
+            if not dish_tokens and not substring_hit:
+                continue
+            # Jaccard-ish score，偏向更短的候选（降低无关长菜名打高分）；泰文子串命中给保底分
+            score = overlap / len(q_tokens | dish_tokens) if (q_tokens | dish_tokens) else 0.0
+            if substring_hit:
+                score = max(score, 0.5)
             scored.append((score, row))
 
         scored.sort(key=lambda x: x[0], reverse=True)
