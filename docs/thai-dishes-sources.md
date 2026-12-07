@@ -3,20 +3,20 @@
 - 核查日期：2026-12-07。方法：逐条 URL 可达性与正文核对（本机抓取）。
 - 尝试记录：泰国旅游局 tourismthailand.org 对抓取返回 403、米其林具体文章 slug 猜测返回 404，故未编造其链接；米其林改用站内搜索结果页（实际抓取到含船面报道的搜索页）与泰国站首页。
 - 口径：`notes` 为自撰短句转述，未整段复制任何指南原文；椰浆按既有 55 条数据的口径不计入 dairy/tree_nut（与既有 mango-sticky-rice 等条目一致），条件性风险写在 `allergens_conditional`。
-- 规模：泰国相关共 101 条（既有 9 + 新增 92）；含条件性过敏原标注 68 条。
+- 规模：泰国相关共 120 条（既有 9 + 新增 111）；含条件性过敏原标注 83 条。
 
 ## 覆盖矩阵（按 region 计数）
 
-- Thailand (Central): 29
-- Thailand: 21
-- Northern Thailand (Lanna): 16
-- Thailand (Southern): 15
-- Thailand (Isan): 14
-- Thailand (Eastern): 2
+- Thailand (Central): 35
+- Thailand: 24
+- Northern Thailand (Lanna): 19
+- Thailand (Southern): 17
+- Thailand (Isan): 16
+- Thailand (Eastern): 4
+- Thailand (Western): 2
 - Thailand/Laos: 1
 - Northern Thailand: 1
 - Northern Thailand/Laos: 1
-- Thailand (Western): 1
 
 类型维度（咖喱、汤、沙拉/凉拌、炒菜、面食、饭食、烤制、街头小吃、甜品饮料）均有条目，隐藏过敏原陷阱（虾酱 kapi、鱼露 nam pla、碎花生、干虾、蚝油、蛋、椰浆版本差异）在相应条目的 `allergens` / `allergens_conditional` / `notes` 中标注，见数据文件。
 
@@ -116,6 +116,25 @@
 | cha-yen | https://en.wikipedia.org/wiki/Thai_cuisine | 地域代表菜 / 甜品 / 饮料章节 |
 | oliang | https://en.wikipedia.org/wiki/Thai_cuisine | 地域代表菜 / 甜品 / 饮料章节 |
 | nam-maprao | https://en.wikipedia.org/wiki/Thai_cuisine | 地域代表菜 / 甜品 / 饮料章节 |
+| khao-phat-american | https://en.wikipedia.org/wiki/List_of_Thai_dishes | Individual/Shared dishes 对应分类（Rice/Noodle/Curries/Soups/Salads/Fried/Grilled/Steamed/Stewed/Dips） |
+| khanom-chin-sao-nam | https://en.wikipedia.org/wiki/List_of_Thai_dishes | Individual/Shared dishes 对应分类（Rice/Noodle/Curries/Soups/Salads/Fried/Grilled/Steamed/Stewed/Dips） |
+| hoy-tod | https://en.wikipedia.org/wiki/List_of_Thai_dishes | Individual/Shared dishes 对应分类（Rice/Noodle/Curries/Soups/Salads/Fried/Grilled/Steamed/Stewed/Dips） |
+| kai-phat-met-mamuang | https://en.wikipedia.org/wiki/List_of_Thai_dishes | Individual/Shared dishes 对应分类（Rice/Noodle/Curries/Soups/Salads/Fried/Grilled/Steamed/Stewed/Dips） |
+| gaeng-thepho | https://en.wikipedia.org/wiki/List_of_Thai_dishes | Individual/Shared dishes 对应分类（Rice/Noodle/Curries/Soups/Salads/Fried/Grilled/Steamed/Stewed/Dips） |
+| tom-khlong | https://en.wikipedia.org/wiki/List_of_Thai_dishes | Individual/Shared dishes 对应分类（Rice/Noodle/Curries/Soups/Salads/Fried/Grilled/Steamed/Stewed/Dips） |
+| khao-soi-mae-sai | https://en.wikipedia.org/wiki/List_of_Thai_dishes | Individual/Shared dishes 对应分类（Rice/Noodle/Curries/Soups/Salads/Fried/Grilled/Steamed/Stewed/Dips） |
+| gaeng-cha-om | https://en.wikipedia.org/wiki/List_of_Thai_dishes | Individual/Shared dishes 对应分类（Rice/Noodle/Curries/Soups/Salads/Fried/Grilled/Steamed/Stewed/Dips） |
+| nam-phrik-pla-chee | https://en.wikipedia.org/wiki/List_of_Thai_dishes | Individual/Shared dishes 对应分类（Rice/Noodle/Curries/Soups/Salads/Fried/Grilled/Steamed/Stewed/Dips） |
+| gaeng-khae-hoi | https://en.wikipedia.org/wiki/List_of_Thai_dishes | Individual/Shared dishes 对应分类（Rice/Noodle/Curries/Soups/Salads/Fried/Grilled/Steamed/Stewed/Dips） |
+| yam-moo-yor | https://en.wikipedia.org/wiki/List_of_Thai_dishes | Individual/Shared dishes 对应分类（Rice/Noodle/Curries/Soups/Salads/Fried/Grilled/Steamed/Stewed/Dips） |
+| sator-phat-goong | https://en.wikipedia.org/wiki/List_of_Thai_dishes | Individual/Shared dishes 对应分类（Rice/Noodle/Curries/Soups/Salads/Fried/Grilled/Steamed/Stewed/Dips） |
+| gaeng-kua-yuak | https://en.wikipedia.org/wiki/List_of_Thai_dishes | Individual/Shared dishes 对应分类（Rice/Noodle/Curries/Soups/Salads/Fried/Grilled/Steamed/Stewed/Dips） |
+| miang-kham | https://en.wikipedia.org/wiki/List_of_Thai_dishes | Individual/Shared dishes 对应分类（Rice/Noodle/Curries/Soups/Salads/Fried/Grilled/Steamed/Stewed/Dips） |
+| pla-insee-thot-khamin | https://en.wikipedia.org/wiki/List_of_Thai_dishes | Individual/Shared dishes 对应分类（Rice/Noodle/Curries/Soups/Salads/Fried/Grilled/Steamed/Stewed/Dips） |
+| luk-tan-loy-kaew | https://en.wikipedia.org/wiki/List_of_Thai_dishes | Individual/Shared dishes 对应分类（Rice/Noodle/Curries/Soups/Salads/Fried/Grilled/Steamed/Stewed/Dips） |
+| thong-yod | https://en.wikipedia.org/wiki/List_of_Thai_dishes | Individual/Shared dishes 对应分类（Rice/Noodle/Curries/Soups/Salads/Fried/Grilled/Steamed/Stewed/Dips） |
+| chor-muang | https://en.wikipedia.org/wiki/List_of_Thai_dishes | Individual/Shared dishes 对应分类（Rice/Noodle/Curries/Soups/Salads/Fried/Grilled/Steamed/Stewed/Dips） |
+| nam-bai-bua-bok | https://en.wikipedia.org/wiki/List_of_Thai_dishes | Individual/Shared dishes 对应分类（Rice/Noodle/Curries/Soups/Salads/Fried/Grilled/Steamed/Stewed/Dips） |
 
 ## 既有泰国条目来源（补登记，不改条目）
 
