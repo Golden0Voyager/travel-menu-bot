@@ -1,5 +1,6 @@
 """移动端 REST API 路由。"""
 
+import json
 import logging
 from typing import Annotated
 
@@ -36,6 +37,7 @@ from models.schemas import (
     FavoriteResponse,
     FavoritesListResponse,
     FcmTokenRequest,
+    GuestLoginRequest,
     LoginRequest,
     MenuDishResponse,
     MenuHistoryResponse,
@@ -58,6 +60,7 @@ from services.mobile_service import (
     bind_phone_to_user,
     create_analysis_task,
     get_analysis_task,
+    login_guest,
     login_with_oauth,
     send_phone_verification,
     update_analysis_task,
@@ -86,6 +89,16 @@ async def auth_login(body: LoginRequest) -> TokenResponse:
     except TimeoutError as exc:
         logger.warning("oauth login timeout: %s", exc)
         raise HTTPException(status_code=status.HTTP_504_GATEWAY_TIMEOUT, detail="请求超时，请稍后重试") from exc
+
+
+@router.post("/auth/guest", response_model=TokenResponse)
+async def auth_guest(body: GuestLoginRequest) -> TokenResponse:
+    """匿名设备登录（H5 验证阶段）。"""
+    try:
+        return await login_guest(body.device_id, body.ui_language)
+    except RuntimeError as exc:
+        logger.warning("guest login config error: %s", exc)
+        raise HTTPException(status_code=status.HTTP_503_SERVICE_UNAVAILABLE, detail="登录服务未配置") from exc
 
 
 @router.post("/auth/refresh", response_model=TokenResponse)
@@ -241,6 +254,13 @@ async def _run_menu_analysis(request: Request, task_id: str, image_bytes: bytes,
             from renderer import render_visual_report
 
             report_text = render_visual_report(result, target_lang)
+            # 结构化报告：客户端（H5 / 小程序）用它原生渲染，避免解析 WhatsApp markdown
+            if hasattr(result, "model_dump"):
+                report_payload = result.model_dump(mode="json")
+            elif isinstance(result, dict):
+                report_payload = result
+            else:
+                report_payload = None
             session_id = None
             # Phase 3：持久化分析结果
             try:
@@ -249,7 +269,7 @@ async def _run_menu_analysis(request: Request, task_id: str, image_bytes: bytes,
                 session_id = persist_analysis_result(user_id, result, report_text)
             except Exception:
                 logger.exception("persist analysis result failed task=%s user_id=%s", task_id, user_id)
-            update_analysis_task(menu_tasks, task_id, "completed", report_text, session_id)
+            update_analysis_task(menu_tasks, task_id, "completed", report_text, session_id, report_payload)
 
             # Phase 6：推送通知（分析完成时提醒用户）
             try:
@@ -349,6 +369,7 @@ async def menu_analyze_status(
         status=task["status"],
         result=task.get("result"),
         session_id=task.get("session_id"),
+        report=task.get("report"),
     )
 
 
@@ -397,12 +418,20 @@ async def menu_session_detail(
         for d in dishes
     ]
 
+    report_payload = None
+    if session.get("report_json"):
+        try:
+            report_payload = json.loads(session["report_json"])
+        except ValueError:
+            logger.warning("corrupt report_json session_id=%s", session_id)
+
     return MenuSessionResponse(
         id=session["id"],
         created_at=session["created_at"],
         image_type=session.get("image_type", ""),
         result_text=session.get("result_text"),
         dishes=dish_items,
+        report=report_payload,
     )
 
 
