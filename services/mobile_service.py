@@ -1,6 +1,7 @@
 """移动端业务逻辑：OAuth 登录、菜单分析任务调度、手机号绑定。"""
 
 import asyncio
+import hashlib
 import logging
 import time
 import uuid
@@ -163,6 +164,32 @@ async def login_with_oauth(provider: str, id_token: str) -> TokenResponse:
     )
 
 
+async def login_guest(device_id: str, ui_language: str = "zh") -> TokenResponse:
+    """H5 验证阶段的匿名登录：device_id → 稳定 user_id。
+
+    仅存 device_id 的 SHA-256，不落库原始指纹。device_id 由客户端用
+    crypto.randomUUID() 生成（不可枚举），相当于一次性的设备口令。
+    """
+    fingerprint = hashlib.sha256(device_id.encode("utf-8")).hexdigest()
+    user = get_user_profile_by_provider("guest", fingerprint)
+    if user:
+        user_id = user["id"]
+    else:
+        user_id = upsert_user_by_provider(
+            auth_provider="guest",
+            provider_user_id=fingerprint,
+            target_language="zh",
+            ui_language=ui_language,
+            home_currency="CNY",
+        )
+
+    return TokenResponse(
+        access_token=create_access_token(user_id),
+        refresh_token=create_refresh_token(user_id),
+        expires_in=settings.jwt_access_token_expire_days * 86400,
+    )
+
+
 def create_analysis_task(menu_tasks: dict[str, Any], user_id: int) -> str:
     """创建菜单分析异步任务，返回 task_id。"""
     task_id = str(uuid.uuid4())
@@ -171,14 +198,21 @@ def create_analysis_task(menu_tasks: dict[str, Any], user_id: int) -> str:
 
 
 def update_analysis_task(
-    menu_tasks: dict[str, Any], task_id: str, status: str, result: str | None = None, session_id: int | None = None
+    menu_tasks: dict[str, Any],
+    task_id: str,
+    status: str,
+    result: str | None = None,
+    session_id: int | None = None,
+    report: dict[str, Any] | None = None,
 ) -> None:
-    """更新任务状态。"""
+    """更新任务状态。report 为结构化报告，供客户端原生渲染。"""
     if task_id in menu_tasks:
         menu_tasks[task_id]["status"] = status
         menu_tasks[task_id]["result"] = result
         if session_id is not None:
             menu_tasks[task_id]["session_id"] = session_id
+        if report is not None:
+            menu_tasks[task_id]["report"] = report
 
 
 def get_analysis_task(menu_tasks: dict[str, Any], task_id: str) -> dict[str, Any] | None:
