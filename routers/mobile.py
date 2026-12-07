@@ -72,6 +72,15 @@ logger = logging.getLogger(__name__)
 
 router = APIRouter(prefix="/api/v1")
 
+# 公网可选的识图模型白名单：只允许本次评测确认可用的 ModelScope 视觉模型，
+# 避免任意 model ID 被请求选中带来费用或不可用风险。
+ALLOWED_VISION_MODELS = frozenset(
+    {
+        "Qwen/Qwen3.5-397B-A17B",
+        "deepseek-ai/DeepSeek-V4.1-Flash-1017",
+    }
+)
+
 
 @router.post("/auth/login", response_model=TokenResponse)
 async def auth_login(body: LoginRequest) -> TokenResponse:
@@ -232,7 +241,12 @@ async def user_profile(user_id: Annotated[int, Depends(get_current_user_id)]) ->
 
 
 async def _run_menu_analysis(
-    request: Request, task_id: str, image_bytes: bytes, user_id: int, vision_provider: str | None = None
+    request: Request,
+    task_id: str,
+    image_bytes: bytes,
+    user_id: int,
+    vision_provider: str | None = None,
+    vision_model: str | None = None,
 ) -> None:
     """后台任务：调用 AI 引擎分析菜单图片。"""
     import ai_engine
@@ -250,6 +264,7 @@ async def _run_menu_analysis(
             allergens=allergens,
             target_lang=target_lang,
             provider=vision_provider,
+            model=vision_model,
         )
         if isinstance(result, str):
             update_analysis_task(menu_tasks, task_id, "completed", result)
@@ -318,10 +333,15 @@ async def menu_analyze(
     user_id: Annotated[int, Depends(get_current_user_id)],
     image: Annotated[UploadFile, File(...)],
     vision_provider: Annotated[str | None, Form()] = None,
+    vision_model: Annotated[str | None, Form()] = None,
 ) -> AnalyzeResponse:
-    """上传菜单图片，启动异步分析任务。vision_provider 仅调试选择，非法值按服务器默认。"""
+    """上传菜单图片，启动异步分析任务。provider/model 仅调试选择，非法值按服务器默认。"""
     if vision_provider not in ("gemini", "modelscope"):
         vision_provider = None
+    if vision_model not in ALLOWED_VISION_MODELS:
+        vision_model = None
+    if vision_model:
+        vision_provider = "modelscope"
     allowed, remaining = await check_and_reserve_usage_by_id_async(user_id, settings.daily_limit)
     if not allowed:
         raise HTTPException(
@@ -353,7 +373,9 @@ async def menu_analyze(
         )
 
     task_id = create_analysis_task(request.app.state.menu_tasks, user_id)
-    background_tasks.add_task(_run_menu_analysis, request, task_id, image_bytes, user_id, vision_provider)
+    background_tasks.add_task(
+        _run_menu_analysis, request, task_id, image_bytes, user_id, vision_provider, vision_model
+    )
 
     return AnalyzeResponse(task_id=task_id, status="queued")
 
