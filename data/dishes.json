@@ -1,5 +1,5 @@
 {
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "印尼及东南亚常见菜知识库种子数据。allergens 使用标准化标签：peanut, shellfish, dairy, gluten, soy, egg, fish, sesame, tree_nut",
   "dishes": [
     {
@@ -7,11 +7,29 @@
       "name_local": "Nasi Goreng",
       "name_en": "Indonesian Fried Rice",
       "name_zh": "印尼炒饭",
-      "aliases": ["nasi goreng ayam", "nasi goreng spesial", "fried rice"],
+      "aliases": [
+        "nasi goreng ayam",
+        "nasi goreng spesial",
+        "fried rice"
+      ],
       "region": "Indonesia",
-      "ingredients": ["rice", "garlic", "shallot", "chili", "sweet soy sauce (kecap manis)", "egg (often)", "chicken or prawn"],
-      "allergens": ["soy", "egg", "gluten"],
-      "allergens_conditional": ["shellfish (if seafood variant)"],
+      "ingredients": [
+        "rice",
+        "garlic",
+        "shallot",
+        "chili",
+        "sweet soy sauce (kecap manis)",
+        "egg (often)",
+        "chicken or prawn"
+      ],
+      "allergens": [
+        "soy",
+        "egg",
+        "gluten"
+      ],
+      "allergens_conditional": [
+        "shellfish (if seafood variant)"
+      ],
       "is_halal": true,
       "spice_level": 2,
       "tourist_friendly": 5,
@@ -22,11 +40,22 @@
       "name_local": "Nasi Padang",
       "name_en": "Padang-style Rice Platter",
       "name_zh": "巴东饭",
-      "aliases": ["padang"],
+      "aliases": [
+        "padang"
+      ],
       "region": "West Sumatra, Indonesia",
-      "ingredients": ["rice", "mixed curries", "coconut milk", "chili", "various meats"],
+      "ingredients": [
+        "rice",
+        "mixed curries",
+        "coconut milk",
+        "chili",
+        "various meats"
+      ],
       "allergens": [],
-      "allergens_conditional": ["peanut (in some sides)", "shellfish (if prawn dish included)"],
+      "allergens_conditional": [
+        "peanut (in some sides)",
+        "shellfish (if prawn dish included)"
+      ],
       "is_halal": true,
       "spice_level": 3,
       "tourist_friendly": 4,
@@ -37,11 +66,25 @@
       "name_local": "Rendang",
       "name_en": "Rendang (slow-cooked beef)",
       "name_zh": "仁当牛肉",
-      "aliases": ["rendang sapi", "rendang daging", "rendang padang"],
+      "aliases": [
+        "rendang sapi",
+        "rendang daging",
+        "rendang padang"
+      ],
       "region": "West Sumatra, Indonesia",
-      "ingredients": ["beef", "coconut milk", "galangal", "lemongrass", "chili", "turmeric", "kaffir lime leaf"],
+      "ingredients": [
+        "beef",
+        "coconut milk",
+        "galangal",
+        "lemongrass",
+        "chili",
+        "turmeric",
+        "kaffir lime leaf"
+      ],
       "allergens": [],
-      "allergens_conditional": ["peanut (some Padang-style variants use ground peanut)"],
+      "allergens_conditional": [
+        "peanut (some Padang-style variants use ground peanut)"
+      ],
       "is_halal": true,
       "spice_level": 3,
       "tourist_friendly": 5,
@@ -52,10 +95,23 @@
       "name_local": "Gado-Gado",
       "name_en": "Indonesian Salad with Peanut Sauce",
       "name_zh": "加多加多沙拉",
-      "aliases": ["gado gado"],
+      "aliases": [
+        "gado gado"
+      ],
       "region": "Indonesia (Jakarta)",
-      "ingredients": ["boiled vegetables", "tofu", "tempeh", "egg", "peanut sauce", "lontong (rice cake)"],
-      "allergens": ["peanut", "soy", "egg"],
+      "ingredients": [
+        "boiled vegetables",
+        "tofu",
+        "tempeh",
+        "egg",
+        "peanut sauce",
+        "lontong (rice cake)"
+      ],
+      "allergens": [
+        "peanut",
+        "soy",
+        "egg"
+      ],
       "allergens_conditional": [],
       "is_halal": true,
       "spice_level": 1,
@@ -67,10 +123,24 @@
       "name_local": "Sate",
       "name_en": "Satay (grilled skewers)",
       "name_zh": "沙爹串",
-      "aliases": ["sate ayam", "sate kambing", "sate padang", "satay"],
+      "aliases": [
+        "sate ayam",
+        "sate kambing",
+        "sate padang",
+        "satay"
+      ],
       "region": "Indonesia/Malaysia",
-      "ingredients": ["skewered meat", "peanut sauce", "kecap manis", "shallot", "lime"],
-      "allergens": ["peanut", "soy"],
+      "ingredients": [
+        "skewered meat",
+        "peanut sauce",
+        "kecap manis",
+        "shallot",
+        "lime"
+      ],
+      "allergens": [
+        "peanut",
+        "soy"
+      ],
       "allergens_conditional": [],
       "is_halal": true,
       "spice_level": 2,
@@ -82,11 +152,25 @@
       "name_local": "Soto Ayam",
       "name_en": "Indonesian Chicken Soup",
       "name_zh": "印尼鸡汤",
-      "aliases": ["soto"],
+      "aliases": [
+        "soto"
+      ],
       "region": "Indonesia",
-      "ingredients": ["chicken", "turmeric broth", "rice noodles or rice", "lime", "fried shallot", "egg"],
-      "allergens": ["egg"],
-      "allergens_conditional": ["gluten (noodles variant)", "shrimp paste (in some regional variants)"],
+      "ingredients": [
+        "chicken",
+        "turmeric broth",
+        "rice noodles or rice",
+        "lime",
+        "fried shallot",
+        "egg"
+      ],
+      "allergens": [
+        "egg"
+      ],
+      "allergens_conditional": [
+        "gluten (noodles variant)",
+        "shrimp paste (in some regional variants)"
+      ],
       "is_halal": true,
       "spice_level": 2,
       "tourist_friendly": 5,
@@ -97,10 +181,21 @@
       "name_local": "Bakso",
       "name_en": "Indonesian Meatball Soup",
       "name_zh": "印尼肉丸汤",
-      "aliases": ["bakso sapi"],
+      "aliases": [
+        "bakso sapi"
+      ],
       "region": "Indonesia",
-      "ingredients": ["beef meatballs", "noodles", "broth", "tofu", "fried shallot"],
-      "allergens": ["gluten", "soy"],
+      "ingredients": [
+        "beef meatballs",
+        "noodles",
+        "broth",
+        "tofu",
+        "fried shallot"
+      ],
+      "allergens": [
+        "gluten",
+        "soy"
+      ],
       "allergens_conditional": [],
       "is_halal": true,
       "spice_level": 1,
@@ -112,11 +207,26 @@
       "name_local": "Mie Goreng",
       "name_en": "Indonesian Fried Noodles",
       "name_zh": "印尼炒面",
-      "aliases": ["mi goreng", "mee goreng"],
+      "aliases": [
+        "mi goreng",
+        "mee goreng"
+      ],
       "region": "Indonesia",
-      "ingredients": ["wheat noodles", "sweet soy sauce", "egg", "chicken or prawn", "vegetables"],
-      "allergens": ["gluten", "soy", "egg"],
-      "allergens_conditional": ["shellfish (if prawn variant)"],
+      "ingredients": [
+        "wheat noodles",
+        "sweet soy sauce",
+        "egg",
+        "chicken or prawn",
+        "vegetables"
+      ],
+      "allergens": [
+        "gluten",
+        "soy",
+        "egg"
+      ],
+      "allergens_conditional": [
+        "shellfish (if prawn variant)"
+      ],
       "is_halal": true,
       "spice_level": 2,
       "tourist_friendly": 5,
@@ -127,11 +237,22 @@
       "name_local": "Ayam Goreng",
       "name_en": "Indonesian Fried Chicken",
       "name_zh": "印尼炸鸡",
-      "aliases": ["ayam penyet", "ayam kremes"],
+      "aliases": [
+        "ayam penyet",
+        "ayam kremes"
+      ],
       "region": "Indonesia",
-      "ingredients": ["chicken", "turmeric", "garlic", "coriander", "flour (sometimes)"],
+      "ingredients": [
+        "chicken",
+        "turmeric",
+        "garlic",
+        "coriander",
+        "flour (sometimes)"
+      ],
       "allergens": [],
-      "allergens_conditional": ["gluten (battered variants)"],
+      "allergens_conditional": [
+        "gluten (battered variants)"
+      ],
       "is_halal": true,
       "spice_level": 2,
       "tourist_friendly": 5,
@@ -144,7 +265,14 @@
       "name_zh": "巴厘烤乳猪",
       "aliases": [],
       "region": "Bali, Indonesia",
-      "ingredients": ["pork", "turmeric", "lemongrass", "garlic", "coriander seed", "chili"],
+      "ingredients": [
+        "pork",
+        "turmeric",
+        "lemongrass",
+        "garlic",
+        "coriander seed",
+        "chili"
+      ],
       "allergens": [],
       "allergens_conditional": [],
       "is_halal": false,
@@ -157,11 +285,21 @@
       "name_local": "Bebek Betutu",
       "name_en": "Balinese Slow-Roasted Duck",
       "name_zh": "巴厘烤鸭",
-      "aliases": ["ayam betutu"],
+      "aliases": [
+        "ayam betutu"
+      ],
       "region": "Bali, Indonesia",
-      "ingredients": ["duck", "basa gede spice paste", "turmeric", "galangal", "banana leaf wrap"],
+      "ingredients": [
+        "duck",
+        "basa gede spice paste",
+        "turmeric",
+        "galangal",
+        "banana leaf wrap"
+      ],
       "allergens": [],
-      "allergens_conditional": ["shrimp paste (in spice paste)"],
+      "allergens_conditional": [
+        "shrimp paste (in spice paste)"
+      ],
       "is_halal": true,
       "spice_level": 4,
       "tourist_friendly": 4,
@@ -172,10 +310,19 @@
       "name_local": "Tempe Goreng",
       "name_en": "Fried Tempeh",
       "name_zh": "炸天贝",
-      "aliases": ["tempe", "tempeh"],
+      "aliases": [
+        "tempe",
+        "tempeh"
+      ],
       "region": "Java, Indonesia",
-      "ingredients": ["fermented soybean", "oil", "salt"],
-      "allergens": ["soy"],
+      "ingredients": [
+        "fermented soybean",
+        "oil",
+        "salt"
+      ],
+      "allergens": [
+        "soy"
+      ],
       "allergens_conditional": [],
       "is_halal": true,
       "spice_level": 0,
@@ -187,11 +334,29 @@
       "name_local": "Martabak Manis",
       "name_en": "Sweet Stuffed Pancake",
       "name_zh": "印尼甜饼",
-      "aliases": ["terang bulan", "martabak"],
+      "aliases": [
+        "terang bulan",
+        "martabak"
+      ],
       "region": "Indonesia",
-      "ingredients": ["flour", "egg", "milk", "butter", "chocolate", "cheese", "peanut"],
-      "allergens": ["gluten", "dairy", "egg", "peanut"],
-      "allergens_conditional": ["tree_nut (almond topping)"],
+      "ingredients": [
+        "flour",
+        "egg",
+        "milk",
+        "butter",
+        "chocolate",
+        "cheese",
+        "peanut"
+      ],
+      "allergens": [
+        "gluten",
+        "dairy",
+        "egg",
+        "peanut"
+      ],
+      "allergens_conditional": [
+        "tree_nut (almond topping)"
+      ],
       "is_halal": true,
       "spice_level": 0,
       "tourist_friendly": 5,
@@ -202,9 +367,17 @@
       "name_local": "Es Cendol",
       "name_en": "Cendol (iced coconut dessert)",
       "name_zh": "珍多冰",
-      "aliases": ["cendol", "es dawet"],
+      "aliases": [
+        "cendol",
+        "es dawet"
+      ],
       "region": "Southeast Asia",
-      "ingredients": ["rice flour jelly (green)", "coconut milk", "palm sugar syrup", "shaved ice"],
+      "ingredients": [
+        "rice flour jelly (green)",
+        "coconut milk",
+        "palm sugar syrup",
+        "shaved ice"
+      ],
       "allergens": [],
       "allergens_conditional": [],
       "is_halal": true,
@@ -217,10 +390,25 @@
       "name_local": "Pad Thai",
       "name_en": "Thai Stir-Fried Noodles",
       "name_zh": "泰式炒河粉",
-      "aliases": ["phat thai"],
+      "aliases": [
+        "phat thai"
+      ],
       "region": "Thailand",
-      "ingredients": ["rice noodles", "prawn or chicken", "egg", "bean sprouts", "peanut", "tamarind", "fish sauce"],
-      "allergens": ["peanut", "egg", "fish", "shellfish"],
+      "ingredients": [
+        "rice noodles",
+        "prawn or chicken",
+        "egg",
+        "bean sprouts",
+        "peanut",
+        "tamarind",
+        "fish sauce"
+      ],
+      "allergens": [
+        "peanut",
+        "egg",
+        "fish",
+        "shellfish"
+      ],
       "allergens_conditional": [],
       "is_halal": false,
       "spice_level": 2,
@@ -232,11 +420,27 @@
       "name_local": "Tom Yum",
       "name_en": "Tom Yum (hot & sour soup)",
       "name_zh": "冬阴功汤",
-      "aliases": ["tom yum goong", "tom yum kung"],
+      "aliases": [
+        "tom yum goong",
+        "tom yum kung"
+      ],
       "region": "Thailand",
-      "ingredients": ["prawn or chicken", "lemongrass", "galangal", "kaffir lime", "chili", "fish sauce", "coconut milk (tom yum nam khon)"],
-      "allergens": ["shellfish", "fish"],
-      "allergens_conditional": ["dairy (creamy version with coconut)"],
+      "ingredients": [
+        "prawn or chicken",
+        "lemongrass",
+        "galangal",
+        "kaffir lime",
+        "chili",
+        "fish sauce",
+        "coconut milk (tom yum nam khon)"
+      ],
+      "allergens": [
+        "shellfish",
+        "fish"
+      ],
+      "allergens_conditional": [
+        "dairy (creamy version with coconut)"
+      ],
       "is_halal": false,
       "spice_level": 4,
       "tourist_friendly": 5,
@@ -247,10 +451,23 @@
       "name_local": "Gaeng Keow Wan",
       "name_en": "Thai Green Curry",
       "name_zh": "泰式绿咖喱",
-      "aliases": ["green curry"],
+      "aliases": [
+        "green curry"
+      ],
       "region": "Thailand",
-      "ingredients": ["green curry paste", "coconut milk", "chicken or beef", "Thai eggplant", "basil", "fish sauce", "shrimp paste"],
-      "allergens": ["fish", "shellfish"],
+      "ingredients": [
+        "green curry paste",
+        "coconut milk",
+        "chicken or beef",
+        "Thai eggplant",
+        "basil",
+        "fish sauce",
+        "shrimp paste"
+      ],
+      "allergens": [
+        "fish",
+        "shellfish"
+      ],
       "allergens_conditional": [],
       "is_halal": false,
       "spice_level": 3,
@@ -262,10 +479,24 @@
       "name_local": "Som Tum",
       "name_en": "Thai Green Papaya Salad",
       "name_zh": "泰式青木瓜沙拉",
-      "aliases": ["papaya salad"],
+      "aliases": [
+        "papaya salad"
+      ],
       "region": "Thailand/Laos",
-      "ingredients": ["green papaya", "tomato", "chili", "lime", "fish sauce", "peanut", "dried shrimp"],
-      "allergens": ["peanut", "fish", "shellfish"],
+      "ingredients": [
+        "green papaya",
+        "tomato",
+        "chili",
+        "lime",
+        "fish sauce",
+        "peanut",
+        "dried shrimp"
+      ],
+      "allergens": [
+        "peanut",
+        "fish",
+        "shellfish"
+      ],
       "allergens_conditional": [],
       "is_halal": false,
       "spice_level": 4,
@@ -277,10 +508,23 @@
       "name_local": "Phở",
       "name_en": "Vietnamese Noodle Soup",
       "name_zh": "越南河粉",
-      "aliases": ["pho bo", "pho ga"],
+      "aliases": [
+        "pho bo",
+        "pho ga"
+      ],
       "region": "Vietnam",
-      "ingredients": ["rice noodles", "beef or chicken broth", "beef or chicken", "basil", "lime", "bean sprouts", "fish sauce"],
-      "allergens": ["fish"],
+      "ingredients": [
+        "rice noodles",
+        "beef or chicken broth",
+        "beef or chicken",
+        "basil",
+        "lime",
+        "bean sprouts",
+        "fish sauce"
+      ],
+      "allergens": [
+        "fish"
+      ],
       "allergens_conditional": [],
       "is_halal": false,
       "spice_level": 1,
@@ -294,9 +538,23 @@
       "name_zh": "越南三明治",
       "aliases": [],
       "region": "Vietnam",
-      "ingredients": ["baguette", "pork or chicken", "pate", "mayonnaise", "pickled daikon/carrot", "cilantro", "chili"],
-      "allergens": ["gluten", "egg", "dairy"],
-      "allergens_conditional": ["soy (soy sauce)"],
+      "ingredients": [
+        "baguette",
+        "pork or chicken",
+        "pate",
+        "mayonnaise",
+        "pickled daikon/carrot",
+        "cilantro",
+        "chili"
+      ],
+      "allergens": [
+        "gluten",
+        "egg",
+        "dairy"
+      ],
+      "allergens_conditional": [
+        "soy (soy sauce)"
+      ],
       "is_halal": false,
       "spice_level": 2,
       "tourist_friendly": 5,
@@ -307,11 +565,29 @@
       "name_local": "Laksa",
       "name_en": "Spicy Coconut Noodle Soup",
       "name_zh": "叻沙",
-      "aliases": ["curry laksa", "asam laksa"],
+      "aliases": [
+        "curry laksa",
+        "asam laksa"
+      ],
       "region": "Malaysia/Singapore",
-      "ingredients": ["noodles", "coconut milk", "prawn", "fish cake", "tofu puff", "bean sprout", "chili", "shrimp paste"],
-      "allergens": ["shellfish", "fish", "soy"],
-      "allergens_conditional": ["gluten (wheat noodles)"],
+      "ingredients": [
+        "noodles",
+        "coconut milk",
+        "prawn",
+        "fish cake",
+        "tofu puff",
+        "bean sprout",
+        "chili",
+        "shrimp paste"
+      ],
+      "allergens": [
+        "shellfish",
+        "fish",
+        "soy"
+      ],
+      "allergens_conditional": [
+        "gluten (wheat noodles)"
+      ],
       "is_halal": false,
       "spice_level": 4,
       "tourist_friendly": 4,
@@ -322,10 +598,20 @@
       "name_local": "Nasi Ayam Hainan",
       "name_en": "Hainanese Chicken Rice",
       "name_zh": "海南鸡饭",
-      "aliases": ["nasi ayam"],
+      "aliases": [
+        "nasi ayam"
+      ],
       "region": "Malaysia/Singapore/Indonesia",
-      "ingredients": ["poached chicken", "rice cooked in chicken fat", "ginger", "soy sauce", "chili sauce"],
-      "allergens": ["soy"],
+      "ingredients": [
+        "poached chicken",
+        "rice cooked in chicken fat",
+        "ginger",
+        "soy sauce",
+        "chili sauce"
+      ],
+      "allergens": [
+        "soy"
+      ],
       "allergens_conditional": [],
       "is_halal": true,
       "spice_level": 1,
@@ -337,11 +623,23 @@
       "name_local": "Roti Canai",
       "name_en": "Flaky Flatbread",
       "name_zh": "印度煎饼",
-      "aliases": ["roti prata"],
+      "aliases": [
+        "roti prata"
+      ],
       "region": "Malaysia/Singapore",
-      "ingredients": ["wheat flour", "ghee or margarine", "condensed milk (in dough)", "curry dipping"],
-      "allergens": ["gluten", "dairy"],
-      "allergens_conditional": ["egg (some variants)"],
+      "ingredients": [
+        "wheat flour",
+        "ghee or margarine",
+        "condensed milk (in dough)",
+        "curry dipping"
+      ],
+      "allergens": [
+        "gluten",
+        "dairy"
+      ],
+      "allergens_conditional": [
+        "egg (some variants)"
+      ],
       "is_halal": true,
       "spice_level": 2,
       "tourist_friendly": 5,
@@ -352,11 +650,22 @@
       "name_local": "Sambal",
       "name_en": "Chili Sauce/Paste",
       "name_zh": "参巴辣酱",
-      "aliases": ["sambal matah", "sambal terasi"],
+      "aliases": [
+        "sambal matah",
+        "sambal terasi"
+      ],
       "region": "Indonesia",
-      "ingredients": ["chili", "shallot", "garlic", "lime"],
+      "ingredients": [
+        "chili",
+        "shallot",
+        "garlic",
+        "lime"
+      ],
       "allergens": [],
-      "allergens_conditional": ["shellfish (sambal terasi has shrimp paste)", "peanut (sambal kacang)"],
+      "allergens_conditional": [
+        "shellfish (sambal terasi has shrimp paste)",
+        "peanut (sambal kacang)"
+      ],
       "is_halal": true,
       "spice_level": 5,
       "tourist_friendly": 3,
@@ -369,9 +678,18 @@
       "name_zh": "炸香蕉",
       "aliases": [],
       "region": "Indonesia",
-      "ingredients": ["banana", "batter (flour, egg, coconut)", "oil"],
-      "allergens": ["gluten"],
-      "allergens_conditional": ["egg (in batter)", "dairy (some recipes)"],
+      "ingredients": [
+        "banana",
+        "batter (flour, egg, coconut)",
+        "oil"
+      ],
+      "allergens": [
+        "gluten"
+      ],
+      "allergens_conditional": [
+        "egg (in batter)",
+        "dairy (some recipes)"
+      ],
       "is_halal": true,
       "spice_level": 0,
       "tourist_friendly": 5,
@@ -382,11 +700,26 @@
       "name_local": "Nasi Uduk",
       "name_en": "Jakarta Coconut Rice",
       "name_zh": "椰浆饭",
-      "aliases": ["nasi lemak (Malaysian version)"],
+      "aliases": [
+        "nasi lemak (Malaysian version)"
+      ],
       "region": "Jakarta, Indonesia",
-      "ingredients": ["rice cooked in coconut milk", "pandan leaf", "lemongrass", "fried chicken", "tempeh", "cucumber", "sambal"],
-      "allergens": ["soy"],
-      "allergens_conditional": ["peanut (sometimes with sambal kacang)", "egg (side)"],
+      "ingredients": [
+        "rice cooked in coconut milk",
+        "pandan leaf",
+        "lemongrass",
+        "fried chicken",
+        "tempeh",
+        "cucumber",
+        "sambal"
+      ],
+      "allergens": [
+        "soy"
+      ],
+      "allergens_conditional": [
+        "peanut (sometimes with sambal kacang)",
+        "egg (side)"
+      ],
       "is_halal": true,
       "spice_level": 2,
       "tourist_friendly": 5,
@@ -399,8 +732,20 @@
       "name_zh": "椰浆饭(马)",
       "aliases": [],
       "region": "Malaysia/Singapore",
-      "ingredients": ["rice cooked in coconut milk", "pandan leaf", "fried anchovies", "peanut", "egg", "sambal", "cucumber"],
-      "allergens": ["peanut", "fish", "egg"],
+      "ingredients": [
+        "rice cooked in coconut milk",
+        "pandan leaf",
+        "fried anchovies",
+        "peanut",
+        "egg",
+        "sambal",
+        "cucumber"
+      ],
+      "allergens": [
+        "peanut",
+        "fish",
+        "egg"
+      ],
       "allergens_conditional": [],
       "is_halal": true,
       "spice_level": 3,
@@ -414,7 +759,13 @@
       "name_zh": "黄姜饭",
       "aliases": [],
       "region": "Indonesia",
-      "ingredients": ["rice", "coconut milk", "turmeric", "lemongrass", "pandan"],
+      "ingredients": [
+        "rice",
+        "coconut milk",
+        "turmeric",
+        "lemongrass",
+        "pandan"
+      ],
       "allergens": [],
       "allergens_conditional": [],
       "is_halal": true,
@@ -429,9 +780,18 @@
       "name_zh": "波罗蜜炖菜",
       "aliases": [],
       "region": "Yogyakarta, Indonesia",
-      "ingredients": ["young jackfruit", "coconut milk", "palm sugar", "teak leaf", "garlic", "shallot"],
+      "ingredients": [
+        "young jackfruit",
+        "coconut milk",
+        "palm sugar",
+        "teak leaf",
+        "garlic",
+        "shallot"
+      ],
       "allergens": [],
-      "allergens_conditional": ["egg (usually served with boiled egg)"],
+      "allergens_conditional": [
+        "egg (usually served with boiled egg)"
+      ],
       "is_halal": true,
       "spice_level": 1,
       "tourist_friendly": 3,
@@ -444,8 +804,18 @@
       "name_zh": "黑汤牛肉",
       "aliases": [],
       "region": "East Java, Indonesia",
-      "ingredients": ["beef", "keluak (black nut)", "lemongrass", "galangal", "kaffir lime leaf", "garlic", "bean sprouts"],
-      "allergens": ["tree_nut"],
+      "ingredients": [
+        "beef",
+        "keluak (black nut)",
+        "lemongrass",
+        "galangal",
+        "kaffir lime leaf",
+        "garlic",
+        "bean sprouts"
+      ],
+      "allergens": [
+        "tree_nut"
+      ],
       "allergens_conditional": [],
       "is_halal": true,
       "spice_level": 2,
@@ -459,9 +829,20 @@
       "name_zh": "鸡肉面",
       "aliases": [],
       "region": "Indonesia",
-      "ingredients": ["wheat noodles", "minced chicken", "soy sauce", "spring onion", "fried shallot"],
-      "allergens": ["gluten", "soy"],
-      "allergens_conditional": ["egg (noodles sometimes made with egg)"],
+      "ingredients": [
+        "wheat noodles",
+        "minced chicken",
+        "soy sauce",
+        "spring onion",
+        "fried shallot"
+      ],
+      "allergens": [
+        "gluten",
+        "soy"
+      ],
+      "allergens_conditional": [
+        "egg (noodles sometimes made with egg)"
+      ],
       "is_halal": true,
       "spice_level": 1,
       "tourist_friendly": 5,
@@ -472,10 +853,22 @@
       "name_local": "Rujak",
       "name_en": "Indonesian Fruit Salad",
       "name_zh": "印尼水果沙拉",
-      "aliases": ["rujak buah"],
+      "aliases": [
+        "rujak buah"
+      ],
       "region": "Indonesia",
-      "ingredients": ["unripe fruits (mango, papaya, jicama)", "palm sugar", "chili", "tamarind", "shrimp paste", "peanut"],
-      "allergens": ["peanut", "shellfish"],
+      "ingredients": [
+        "unripe fruits (mango, papaya, jicama)",
+        "palm sugar",
+        "chili",
+        "tamarind",
+        "shrimp paste",
+        "peanut"
+      ],
+      "allergens": [
+        "peanut",
+        "shellfish"
+      ],
       "allergens_conditional": [],
       "is_halal": true,
       "spice_level": 3,
@@ -489,8 +882,17 @@
       "name_zh": "水果冰",
       "aliases": [],
       "region": "Indonesia",
-      "ingredients": ["avocado", "jackfruit", "coconut flesh", "coconut milk", "condensed milk", "shaved ice"],
-      "allergens": ["dairy"],
+      "ingredients": [
+        "avocado",
+        "jackfruit",
+        "coconut flesh",
+        "coconut milk",
+        "condensed milk",
+        "shaved ice"
+      ],
+      "allergens": [
+        "dairy"
+      ],
       "allergens_conditional": [],
       "is_halal": true,
       "spice_level": 0,
@@ -504,9 +906,23 @@
       "name_zh": "印尼华人炒面",
       "aliases": [],
       "region": "Indonesia",
-      "ingredients": ["egg noodles", "pork or chicken", "cabbage", "soy sauce", "garlic", "oyster sauce"],
-      "allergens": ["gluten", "soy", "egg", "shellfish"],
-      "allergens_conditional": ["pork (non-halal variants)"],
+      "ingredients": [
+        "egg noodles",
+        "pork or chicken",
+        "cabbage",
+        "soy sauce",
+        "garlic",
+        "oyster sauce"
+      ],
+      "allergens": [
+        "gluten",
+        "soy",
+        "egg",
+        "shellfish"
+      ],
+      "allergens_conditional": [
+        "pork (non-halal variants)"
+      ],
       "is_halal": false,
       "spice_level": 1,
       "tourist_friendly": 5,
@@ -517,11 +933,21 @@
       "name_local": "Nasi Campur",
       "name_en": "Mixed Rice Plate",
       "name_zh": "混合饭",
-      "aliases": ["nasi campur bali"],
+      "aliases": [
+        "nasi campur bali"
+      ],
       "region": "Indonesia (esp. Bali)",
-      "ingredients": ["rice", "various side dishes (chicken, sate lilit, sambal, vegetables, fried tempeh)"],
-      "allergens": ["soy"],
-      "allergens_conditional": ["peanut (sate lilit)", "shellfish (shrimp paste in sambal)"],
+      "ingredients": [
+        "rice",
+        "various side dishes (chicken, sate lilit, sambal, vegetables, fried tempeh)"
+      ],
+      "allergens": [
+        "soy"
+      ],
+      "allergens_conditional": [
+        "peanut (sate lilit)",
+        "shellfish (shrimp paste in sambal)"
+      ],
       "is_halal": false,
       "spice_level": 3,
       "tourist_friendly": 4,
@@ -532,11 +958,27 @@
       "name_local": "Gaeng Massaman",
       "name_en": "Thai Massaman Curry",
       "name_zh": "马沙文咖喱",
-      "aliases": ["massaman curry"],
+      "aliases": [
+        "massaman curry"
+      ],
       "region": "Thailand (Southern)",
-      "ingredients": ["beef or chicken", "coconut milk", "potato", "onion", "peanut", "cinnamon", "cardamom", "tamarind"],
-      "allergens": ["peanut", "tree_nut"],
-      "allergens_conditional": ["fish (curry paste sometimes has shrimp paste)"],
+      "ingredients": [
+        "beef or chicken",
+        "coconut milk",
+        "potato",
+        "onion",
+        "peanut",
+        "cinnamon",
+        "cardamom",
+        "tamarind"
+      ],
+      "allergens": [
+        "peanut",
+        "tree_nut"
+      ],
+      "allergens_conditional": [
+        "fish (curry paste sometimes has shrimp paste)"
+      ],
       "is_halal": true,
       "spice_level": 2,
       "tourist_friendly": 5,
@@ -549,9 +991,23 @@
       "name_zh": "泰北咖喱面",
       "aliases": [],
       "region": "Northern Thailand",
-      "ingredients": ["egg noodles", "chicken", "coconut milk", "red curry paste", "pickled mustard green", "shallot", "lime"],
-      "allergens": ["gluten", "egg", "shellfish"],
-      "allergens_conditional": ["fish"],
+      "ingredients": [
+        "egg noodles",
+        "chicken",
+        "coconut milk",
+        "red curry paste",
+        "pickled mustard green",
+        "shallot",
+        "lime"
+      ],
+      "allergens": [
+        "gluten",
+        "egg",
+        "shellfish"
+      ],
+      "allergens_conditional": [
+        "fish"
+      ],
       "is_halal": false,
       "spice_level": 3,
       "tourist_friendly": 5,
@@ -562,10 +1018,22 @@
       "name_local": "Tom Kha Gai",
       "name_en": "Thai Coconut Chicken Soup",
       "name_zh": "椰奶鸡汤",
-      "aliases": ["tom kha"],
+      "aliases": [
+        "tom kha"
+      ],
       "region": "Thailand",
-      "ingredients": ["chicken", "coconut milk", "galangal", "lemongrass", "kaffir lime leaf", "chili", "fish sauce"],
-      "allergens": ["fish"],
+      "ingredients": [
+        "chicken",
+        "coconut milk",
+        "galangal",
+        "lemongrass",
+        "kaffir lime leaf",
+        "chili",
+        "fish sauce"
+      ],
+      "allergens": [
+        "fish"
+      ],
       "allergens_conditional": [],
       "is_halal": false,
       "spice_level": 2,
@@ -577,9 +1045,16 @@
       "name_local": "Khao Niao Mamuang",
       "name_en": "Mango Sticky Rice",
       "name_zh": "芒果糯米饭",
-      "aliases": ["khao niew mamuang"],
+      "aliases": [
+        "khao niew mamuang"
+      ],
       "region": "Thailand",
-      "ingredients": ["sticky rice", "coconut milk", "sugar", "mango"],
+      "ingredients": [
+        "sticky rice",
+        "coconut milk",
+        "sugar",
+        "mango"
+      ],
       "allergens": [],
       "allergens_conditional": [],
       "is_halal": true,
@@ -592,10 +1067,23 @@
       "name_local": "Larb",
       "name_en": "Thai/Lao Meat Salad",
       "name_zh": "老挝肉碎沙拉",
-      "aliases": ["laab", "laap"],
+      "aliases": [
+        "laab",
+        "laap"
+      ],
       "region": "Northern Thailand/Laos",
-      "ingredients": ["minced meat (chicken/pork/duck)", "toasted rice powder", "lime", "fish sauce", "chili", "mint", "shallot"],
-      "allergens": ["fish"],
+      "ingredients": [
+        "minced meat (chicken/pork/duck)",
+        "toasted rice powder",
+        "lime",
+        "fish sauce",
+        "chili",
+        "mint",
+        "shallot"
+      ],
+      "allergens": [
+        "fish"
+      ],
       "allergens_conditional": [],
       "is_halal": false,
       "spice_level": 4,
@@ -607,10 +1095,22 @@
       "name_local": "Phở Bò",
       "name_en": "Vietnamese Beef Noodle Soup",
       "name_zh": "越南牛肉粉",
-      "aliases": ["beef pho"],
+      "aliases": [
+        "beef pho"
+      ],
       "region": "Vietnam",
-      "ingredients": ["rice noodles", "beef", "beef bone broth", "basil", "lime", "bean sprouts", "fish sauce (side)"],
-      "allergens": ["fish"],
+      "ingredients": [
+        "rice noodles",
+        "beef",
+        "beef bone broth",
+        "basil",
+        "lime",
+        "bean sprouts",
+        "fish sauce (side)"
+      ],
+      "allergens": [
+        "fish"
+      ],
       "allergens_conditional": [],
       "is_halal": false,
       "spice_level": 1,
@@ -624,8 +1124,17 @@
       "name_zh": "烤肉米粉",
       "aliases": [],
       "region": "Hanoi, Vietnam",
-      "ingredients": ["rice vermicelli", "grilled pork", "fish sauce broth", "herbs", "pickled vegetables", "garlic"],
-      "allergens": ["fish"],
+      "ingredients": [
+        "rice vermicelli",
+        "grilled pork",
+        "fish sauce broth",
+        "herbs",
+        "pickled vegetables",
+        "garlic"
+      ],
+      "allergens": [
+        "fish"
+      ],
       "allergens_conditional": [],
       "is_halal": false,
       "spice_level": 2,
@@ -637,11 +1146,26 @@
       "name_local": "Gỏi Cuốn",
       "name_en": "Vietnamese Fresh Spring Rolls",
       "name_zh": "越南生春卷",
-      "aliases": ["summer rolls"],
+      "aliases": [
+        "summer rolls"
+      ],
       "region": "Vietnam",
-      "ingredients": ["rice paper", "prawn", "pork", "rice vermicelli", "lettuce", "herbs", "peanut dipping sauce"],
-      "allergens": ["peanut", "shellfish"],
-      "allergens_conditional": ["fish (dipping sauce)"],
+      "ingredients": [
+        "rice paper",
+        "prawn",
+        "pork",
+        "rice vermicelli",
+        "lettuce",
+        "herbs",
+        "peanut dipping sauce"
+      ],
+      "allergens": [
+        "peanut",
+        "shellfish"
+      ],
+      "allergens_conditional": [
+        "fish (dipping sauce)"
+      ],
       "is_halal": false,
       "spice_level": 0,
       "tourist_friendly": 5,
@@ -654,8 +1178,18 @@
       "name_zh": "越南碎米饭",
       "aliases": [],
       "region": "Southern Vietnam",
-      "ingredients": ["broken rice", "grilled pork chop", "fried egg", "pickled vegetables", "fish sauce", "scallion oil"],
-      "allergens": ["fish", "egg"],
+      "ingredients": [
+        "broken rice",
+        "grilled pork chop",
+        "fried egg",
+        "pickled vegetables",
+        "fish sauce",
+        "scallion oil"
+      ],
+      "allergens": [
+        "fish",
+        "egg"
+      ],
       "allergens_conditional": [],
       "is_halal": false,
       "spice_level": 2,
@@ -669,8 +1203,17 @@
       "name_zh": "越南焦糖鱼",
       "aliases": [],
       "region": "Vietnam",
-      "ingredients": ["fish (catfish)", "caramelized sugar", "fish sauce", "coconut water", "chili", "garlic"],
-      "allergens": ["fish"],
+      "ingredients": [
+        "fish (catfish)",
+        "caramelized sugar",
+        "fish sauce",
+        "coconut water",
+        "chili",
+        "garlic"
+      ],
+      "allergens": [
+        "fish"
+      ],
       "allergens_conditional": [],
       "is_halal": false,
       "spice_level": 2,
@@ -682,11 +1225,28 @@
       "name_local": "Char Kway Teow",
       "name_en": "Stir-Fried Flat Noodles",
       "name_zh": "炒河粉",
-      "aliases": ["kuay teow", "kway teow"],
+      "aliases": [
+        "kuay teow",
+        "kway teow"
+      ],
       "region": "Malaysia/Singapore",
-      "ingredients": ["flat rice noodles", "prawn", "cockles", "Chinese sausage", "egg", "bean sprouts", "soy sauce"],
-      "allergens": ["shellfish", "egg", "soy"],
-      "allergens_conditional": ["pork (Chinese sausage)"],
+      "ingredients": [
+        "flat rice noodles",
+        "prawn",
+        "cockles",
+        "Chinese sausage",
+        "egg",
+        "bean sprouts",
+        "soy sauce"
+      ],
+      "allergens": [
+        "shellfish",
+        "egg",
+        "soy"
+      ],
+      "allergens_conditional": [
+        "pork (Chinese sausage)"
+      ],
       "is_halal": false,
       "spice_level": 2,
       "tourist_friendly": 5,
@@ -699,8 +1259,20 @@
       "name_zh": "福建面",
       "aliases": [],
       "region": "Malaysia/Singapore",
-      "ingredients": ["yellow noodles", "rice noodles", "prawn", "pork", "squid", "egg", "bean sprouts"],
-      "allergens": ["gluten", "shellfish", "egg"],
+      "ingredients": [
+        "yellow noodles",
+        "rice noodles",
+        "prawn",
+        "pork",
+        "squid",
+        "egg",
+        "bean sprouts"
+      ],
+      "allergens": [
+        "gluten",
+        "shellfish",
+        "egg"
+      ],
       "allergens_conditional": [],
       "is_halal": false,
       "spice_level": 1,
@@ -712,10 +1284,21 @@
       "name_local": "Bak Kut Teh",
       "name_en": "Pork Rib Tea Soup",
       "name_zh": "肉骨茶",
-      "aliases": ["bkt"],
+      "aliases": [
+        "bkt"
+      ],
       "region": "Malaysia/Singapore",
-      "ingredients": ["pork ribs", "garlic", "star anise", "cinnamon", "dark soy sauce", "pepper"],
-      "allergens": ["soy"],
+      "ingredients": [
+        "pork ribs",
+        "garlic",
+        "star anise",
+        "cinnamon",
+        "dark soy sauce",
+        "pepper"
+      ],
+      "allergens": [
+        "soy"
+      ],
       "allergens_conditional": [],
       "is_halal": false,
       "spice_level": 1,
@@ -727,10 +1310,21 @@
       "name_local": "Hainanese Chicken Rice",
       "name_en": "Hainanese Chicken Rice (Singapore)",
       "name_zh": "海南鸡饭(新)",
-      "aliases": ["chicken rice"],
+      "aliases": [
+        "chicken rice"
+      ],
       "region": "Singapore/Malaysia",
-      "ingredients": ["poached chicken", "rice cooked in chicken fat", "ginger", "soy sauce", "dark soy", "chili sauce"],
-      "allergens": ["soy"],
+      "ingredients": [
+        "poached chicken",
+        "rice cooked in chicken fat",
+        "ginger",
+        "soy sauce",
+        "dark soy",
+        "chili sauce"
+      ],
+      "allergens": [
+        "soy"
+      ],
       "allergens_conditional": [],
       "is_halal": true,
       "spice_level": 1,
@@ -742,10 +1336,22 @@
       "name_local": "Adobo",
       "name_en": "Filipino Adobo",
       "name_zh": "菲律宾阿多波",
-      "aliases": ["chicken adobo", "pork adobo"],
+      "aliases": [
+        "chicken adobo",
+        "pork adobo"
+      ],
       "region": "Philippines",
-      "ingredients": ["chicken or pork", "soy sauce", "vinegar", "garlic", "bay leaf", "black pepper"],
-      "allergens": ["soy"],
+      "ingredients": [
+        "chicken or pork",
+        "soy sauce",
+        "vinegar",
+        "garlic",
+        "bay leaf",
+        "black pepper"
+      ],
+      "allergens": [
+        "soy"
+      ],
       "allergens_conditional": [],
       "is_halal": false,
       "spice_level": 1,
@@ -759,9 +1365,19 @@
       "name_zh": "酸汤",
       "aliases": [],
       "region": "Philippines",
-      "ingredients": ["pork or prawn or fish", "tamarind", "tomato", "kangkong (water spinach)", "radish", "okra"],
+      "ingredients": [
+        "pork or prawn or fish",
+        "tamarind",
+        "tomato",
+        "kangkong (water spinach)",
+        "radish",
+        "okra"
+      ],
       "allergens": [],
-      "allergens_conditional": ["shellfish (sinigang na hipon)", "fish (sinigang na isda)"],
+      "allergens_conditional": [
+        "shellfish (sinigang na hipon)",
+        "fish (sinigang na isda)"
+      ],
       "is_halal": false,
       "spice_level": 1,
       "tourist_friendly": 4,
@@ -774,8 +1390,19 @@
       "name_zh": "哈乐哈乐",
       "aliases": [],
       "region": "Philippines",
-      "ingredients": ["shaved ice", "evaporated milk", "sweet beans", "jackfruit", "coconut", "ube ice cream", "leche flan"],
-      "allergens": ["dairy", "egg"],
+      "ingredients": [
+        "shaved ice",
+        "evaporated milk",
+        "sweet beans",
+        "jackfruit",
+        "coconut",
+        "ube ice cream",
+        "leche flan"
+      ],
+      "allergens": [
+        "dairy",
+        "egg"
+      ],
       "allergens_conditional": [],
       "is_halal": true,
       "spice_level": 0,
@@ -789,7 +1416,13 @@
       "name_zh": "烤乳猪",
       "aliases": [],
       "region": "Philippines",
-      "ingredients": ["whole pig", "lemongrass", "salt", "pepper", "liver sauce"],
+      "ingredients": [
+        "whole pig",
+        "lemongrass",
+        "salt",
+        "pepper",
+        "liver sauce"
+      ],
       "allergens": [],
       "allergens_conditional": [],
       "is_halal": false,
@@ -802,11 +1435,25 @@
       "name_local": "Amok",
       "name_en": "Cambodian Fish Curry",
       "name_zh": "柬埔寨鱼糕",
-      "aliases": ["amok trey", "fish amok"],
+      "aliases": [
+        "amok trey",
+        "fish amok"
+      ],
       "region": "Cambodia",
-      "ingredients": ["fish", "coconut milk", "kroeung (lemongrass-galangal paste)", "egg", "noni leaf"],
-      "allergens": ["fish", "egg"],
-      "allergens_conditional": ["shellfish (paste sometimes has shrimp)"],
+      "ingredients": [
+        "fish",
+        "coconut milk",
+        "kroeung (lemongrass-galangal paste)",
+        "egg",
+        "noni leaf"
+      ],
+      "allergens": [
+        "fish",
+        "egg"
+      ],
+      "allergens_conditional": [
+        "shellfish (paste sometimes has shrimp)"
+      ],
       "is_halal": false,
       "spice_level": 2,
       "tourist_friendly": 5,
@@ -817,15 +1464,2535 @@
       "name_local": "Lok Lak",
       "name_en": "Cambodian Stir-Fried Beef",
       "name_zh": "柬埔寨牛肉",
-      "aliases": ["loc lac"],
+      "aliases": [
+        "loc lac"
+      ],
       "region": "Cambodia",
-      "ingredients": ["beef cubes", "soy sauce", "oyster sauce", "lime", "black pepper", "lettuce", "tomato", "fried egg"],
-      "allergens": ["soy", "shellfish", "egg"],
+      "ingredients": [
+        "beef cubes",
+        "soy sauce",
+        "oyster sauce",
+        "lime",
+        "black pepper",
+        "lettuce",
+        "tomato",
+        "fried egg"
+      ],
+      "allergens": [
+        "soy",
+        "shellfish",
+        "egg"
+      ],
       "allergens_conditional": [],
       "is_halal": false,
       "spice_level": 1,
       "tourist_friendly": 5,
       "notes": "Cambodian stir-fry. Contains oyster sauce (shellfish)."
+    },
+    {
+      "id": "pad-see-ew",
+      "name_local": "ผัดซีอิ๊ว",
+      "name_en": "Pad See Ew (stir-fried noodles in soy)",
+      "name_zh": "泰式炒宽粉",
+      "aliases": [
+        "phat si io",
+        "pad see ew",
+        "phad see ew"
+      ],
+      "region": "Thailand (Central)",
+      "ingredients": [
+        "wide rice noodles",
+        "egg",
+        "Chinese broccoli (kana)",
+        "dark soy sauce",
+        "light soy sauce",
+        "fish sauce"
+      ],
+      "allergens": [
+        "soy",
+        "egg",
+        "fish"
+      ],
+      "allergens_conditional": [
+        "gluten (some soy sauces & noodle dusting)"
+      ],
+      "is_halal": false,
+      "spice_level": 1,
+      "tourist_friendly": 5,
+      "notes": "Wide noodles stir-fried in dark sweet soy with egg and kana. Fish sauce and soy are both in the marinade; soy sauce may carry gluten."
+    },
+    {
+      "id": "rad-na",
+      "name_local": "ราดหน้า",
+      "name_en": "Rad Na (noodles in gravy)",
+      "name_zh": "芡汁宽粉",
+      "aliases": [
+        "rat na",
+        "raad na"
+      ],
+      "region": "Thailand (Central)",
+      "ingredients": [
+        "wide rice noodles",
+        "thick gravy",
+        "pork or seafood",
+        "kana",
+        "egg (in batter/fried noodles)",
+        "soy sauce"
+      ],
+      "allergens": [
+        "soy",
+        "egg"
+      ],
+      "allergens_conditional": [
+        "fish (fish sauce in gravy)",
+        "shellfish (seafood version)"
+      ],
+      "is_halal": false,
+      "spice_level": 0,
+      "tourist_friendly": 4,
+      "notes": "Noodles under a thick gravy; seafood versions add shrimp/squid. Fried-noodle version includes egg."
+    },
+    {
+      "id": "drunken-noodles",
+      "name_local": "ผัดขี้เมา",
+      "name_en": "Drunken Noodles (Phat Khi Mao)",
+      "name_zh": "泰式醉炒宽粉",
+      "aliases": [
+        "phat khi mao",
+        "pad kee mao",
+        "drunken noodles"
+      ],
+      "region": "Thailand (Central)",
+      "ingredients": [
+        "wide rice noodles",
+        "chili",
+        "holy basil",
+        "garlic",
+        "soy sauce",
+        "fish sauce",
+        "meat or shrimp"
+      ],
+      "allergens": [
+        "soy",
+        "fish"
+      ],
+      "allergens_conditional": [
+        "shellfish (shrimp version)",
+        "egg (topped fried egg style)"
+      ],
+      "is_halal": false,
+      "spice_level": 4,
+      "tourist_friendly": 4,
+      "notes": "Spicy basil stir-fried noodles. Seasoning is soy plus fish sauce; shrimp is a common protein choice."
+    },
+    {
+      "id": "boat-noodles",
+      "name_local": "ก๋วยเตี๋ยวเรือ",
+      "name_en": "Boat Noodles",
+      "name_zh": "船面",
+      "aliases": [
+        "kuay tiao ruea",
+        "kuai tiao ruea",
+        "boat noodle soup"
+      ],
+      "region": "Thailand (Central)",
+      "ingredients": [
+        "rice noodles",
+        "dark spiced broth",
+        "pork or beef",
+        "offal",
+        "bean sprouts",
+        "fish sauce",
+        "dark soy sauce"
+      ],
+      "allergens": [
+        "fish",
+        "soy"
+      ],
+      "allergens_conditional": [
+        "shellfish (shrimp paste in some broths)"
+      ],
+      "is_halal": false,
+      "spice_level": 3,
+      "tourist_friendly": 5,
+      "notes": "Dark, cinnamon-laced broth over rice noodles, often with offal and meatballs. Broth seasoning includes fish sauce."
+    },
+    {
+      "id": "kuayjab",
+      "name_local": "ก๋วยจั๊บ",
+      "name_en": "Kuay Jab (rolled noodle peppery soup)",
+      "name_zh": "泰式卷粉胡椒汤",
+      "aliases": [
+        "kuai chap",
+        "kway chap"
+      ],
+      "region": "Thailand (Central)",
+      "ingredients": [
+        "rolled rice noodle sheets",
+        "pork broth",
+        "pork offal",
+        "boiled egg",
+        "white pepper",
+        "fish sauce",
+        "soy sauce"
+      ],
+      "allergens": [
+        "egg",
+        "fish",
+        "soy"
+      ],
+      "allergens_conditional": [
+        "shellfish (shrimp paste in some broths)"
+      ],
+      "is_halal": false,
+      "spice_level": 2,
+      "tourist_friendly": 3,
+      "notes": "Peppery pork broth with rolled rice-noodle tubes, offal and egg. Fish sauce seasons the broth."
+    },
+    {
+      "id": "bami-mu-daeng",
+      "name_local": "บะหมี่หมูแดง",
+      "name_en": "Egg Noodles with Red Roast Pork",
+      "name_zh": "叉烧鸡蛋面",
+      "aliases": [
+        "ba mee moo daeng",
+        "bami moo daeng"
+      ],
+      "region": "Thailand (Central)",
+      "ingredients": [
+        "egg noodles",
+        "red roast pork",
+        "wontons (optional)",
+        "bok choy",
+        "clear broth"
+      ],
+      "allergens": [
+        "gluten",
+        "egg",
+        "soy"
+      ],
+      "allergens_conditional": [
+        "fish (broth seasoning)",
+        "shellfish (shrimp wonton version)"
+      ],
+      "is_halal": false,
+      "spice_level": 0,
+      "tourist_friendly": 5,
+      "notes": "Wheat-and-egg noodles with Chinese-style red pork; wonton versions may be shrimp-filled."
+    },
+    {
+      "id": "khao-moo-daeng",
+      "name_local": "ข้าวหมูแดง",
+      "name_en": "Rice with Red Roast Pork",
+      "name_zh": "叉烧饭",
+      "aliases": [
+        "khao moo daeng",
+        "khao na moo daeng"
+      ],
+      "region": "Thailand (Central)",
+      "ingredients": [
+        "rice",
+        "red roast pork",
+        "thick sweet soy gravy",
+        "cucumber",
+        "boiled egg (often)",
+        "chili-vinegar sauce"
+      ],
+      "allergens": [
+        "soy"
+      ],
+      "allergens_conditional": [
+        "gluten (soy gravy)",
+        "egg (egg served on the plate)"
+      ],
+      "is_halal": false,
+      "spice_level": 1,
+      "tourist_friendly": 5,
+      "notes": "Sliced red pork over rice under a sweet soy-based gravy; a boiled egg usually rides along."
+    },
+    {
+      "id": "khao-moo-krob",
+      "name_local": "ข้าวหมูกรอบ",
+      "name_en": "Rice with Crispy Pork",
+      "name_zh": "脆皮猪饭",
+      "aliases": [
+        "khao moo khrop",
+        "khao moo krop"
+      ],
+      "region": "Thailand (Central)",
+      "ingredients": [
+        "rice",
+        "crispy pork belly",
+        "soy-based gravy",
+        "kana",
+        "boiled or poached egg"
+      ],
+      "allergens": [
+        "soy"
+      ],
+      "allergens_conditional": [
+        "gluten (gravy soy sauce)",
+        "egg"
+      ],
+      "is_halal": false,
+      "spice_level": 0,
+      "tourist_friendly": 4,
+      "notes": "Crackling pork on rice with a soy gravy; oyster-sauce gravies occur in some shops."
+    },
+    {
+      "id": "khao-kha-mu",
+      "name_local": "ข้าวขาหมู",
+      "name_en": "Stewed Pork Leg on Rice",
+      "name_zh": "卤猪脚饭",
+      "aliases": [
+        "khao kha moo",
+        "khao kha mu"
+      ],
+      "region": "Thailand (Central)",
+      "ingredients": [
+        "pork leg simmered in soy and five-spice",
+        "rice",
+        "pickled greens",
+        "boiled egg",
+        "broth"
+      ],
+      "allergens": [
+        "soy"
+      ],
+      "allergens_conditional": [
+        "gluten (soy braising liquid)",
+        "egg (boiled egg is standard)"
+      ],
+      "is_halal": false,
+      "spice_level": 1,
+      "tourist_friendly": 4,
+      "notes": "Pork leg braised dark in soy and spices, served sliced over rice with greens and egg."
+    },
+    {
+      "id": "khao-man-gai",
+      "name_local": "ข้าวมันไก่",
+      "name_en": "Chicken Rice (Thai style)",
+      "name_zh": "泰式鸡油饭",
+      "aliases": [
+        "khao man kai",
+        "khao mun gai"
+      ],
+      "region": "Thailand (Central)",
+      "ingredients": [
+        "rice cooked in chicken fat and stock",
+        "poached chicken",
+        "ginger-chili soy dipping sauce",
+        "clear radish soup"
+      ],
+      "allergens": [
+        "soy"
+      ],
+      "allergens_conditional": [
+        "fish (soup/sauce seasoning in some shops)"
+      ],
+      "is_halal": false,
+      "spice_level": 1,
+      "tourist_friendly": 5,
+      "notes": "Oily fragrant rice with poached chicken; the fiery dipping sauce is soy-based."
+    },
+    {
+      "id": "khao-phat",
+      "name_local": "ข้าวผัด",
+      "name_en": "Thai Fried Rice",
+      "name_zh": "泰式炒饭",
+      "aliases": [
+        "khao pad",
+        "thai fried rice"
+      ],
+      "region": "Thailand (Central)",
+      "ingredients": [
+        "rice",
+        "egg",
+        "meat or shrimp",
+        "soy sauce",
+        "fish sauce",
+        "tomato",
+        "cucumber"
+      ],
+      "allergens": [
+        "egg",
+        "soy",
+        "fish"
+      ],
+      "allergens_conditional": [
+        "shellfish (shrimp version)"
+      ],
+      "is_halal": false,
+      "spice_level": 2,
+      "tourist_friendly": 5,
+      "notes": "Home-style fried rice seasoned with soy and fish sauce; shrimp is a common upgrade."
+    },
+    {
+      "id": "phat-kaphrao",
+      "name_local": "ผัดกะเพรา",
+      "name_en": "Stir-Fried Holy Basil",
+      "name_zh": "泰式罗勒炒肉饭",
+      "aliases": [
+        "pad kaprao",
+        "phat kaphrao",
+        "kaphrao mu rat khao"
+      ],
+      "region": "Thailand (Central)",
+      "ingredients": [
+        "minced pork or chicken",
+        "holy basil",
+        "bird chili",
+        "garlic",
+        "soy sauce",
+        "fish sauce",
+        "oyster sauce",
+        "fried egg (on rice)"
+      ],
+      "allergens": [
+        "soy",
+        "fish"
+      ],
+      "allergens_conditional": [
+        "shellfish (oyster sauce)",
+        "egg (fried egg on top)"
+      ],
+      "is_halal": false,
+      "spice_level": 4,
+      "tourist_friendly": 5,
+      "notes": "Basil-chili stir-fry over rice. Oyster sauce is a frequent seasoning, so shellfish can hide here."
+    },
+    {
+      "id": "khao-khluk-kapi",
+      "name_local": "ข้าวคลุกกะปิ",
+      "name_en": "Shrimp-Paste Fried Rice",
+      "name_zh": "虾酱炒饭",
+      "aliases": [
+        "khao khluk kapi"
+      ],
+      "region": "Thailand (Central)",
+      "ingredients": [
+        "shrimp-paste fried rice",
+        "sweet pork",
+        "sour mango",
+        "fried shrimp",
+        "egg strips",
+        "shallot",
+        "chili"
+      ],
+      "allergens": [
+        "shellfish",
+        "egg"
+      ],
+      "allergens_conditional": [
+        "fish (shrimp paste blends / fish sauce)"
+      ],
+      "is_halal": false,
+      "spice_level": 2,
+      "tourist_friendly": 4,
+      "notes": "Rice tinted and flavored with shrimp paste, ringed with sweet pork, mango and egg."
+    },
+    {
+      "id": "khao-chae",
+      "name_local": "ข้าวแช่",
+      "name_en": "Khao Chae (royal cold rice)",
+      "name_zh": "宫廷冷泡饭",
+      "aliases": [
+        "khao chae"
+      ],
+      "region": "Thailand (Central)",
+      "ingredients": [
+        "rice in jasmine iced water",
+        "shrimp-paste stuffed peppers (phrik yuak sot sai)",
+        "sweet pork",
+        "fish cakes",
+        "shallot balls"
+      ],
+      "allergens": [
+        "shellfish",
+        "fish"
+      ],
+      "allergens_conditional": [
+        "egg (some accompaniment sets)"
+      ],
+      "is_halal": false,
+      "spice_level": 0,
+      "tourist_friendly": 3,
+      "notes": "Palace-style chilled rice with a suite of small savory accompaniments, several shrimp-paste based."
+    },
+    {
+      "id": "ho-mok-pla",
+      "name_local": "ห่อหมกปลา",
+      "name_en": "Steamed Fish Curry in Banana Leaf",
+      "name_zh": "香蕉叶蒸鱼咖喱",
+      "aliases": [
+        "hor mok pla",
+        "ho mok pla"
+      ],
+      "region": "Thailand (Central)",
+      "ingredients": [
+        "fish",
+        "red curry paste",
+        "coconut milk",
+        "egg",
+        "banana leaf",
+        "coconut cream topping"
+      ],
+      "allergens": [
+        "fish",
+        "egg"
+      ],
+      "allergens_conditional": [
+        "shellfish (shrimp paste in curry paste)"
+      ],
+      "is_halal": false,
+      "spice_level": 2,
+      "tourist_friendly": 4,
+      "notes": "Fish folded into curry paste and egg, steamed like a souffle in a banana-leaf cup."
+    },
+    {
+      "id": "pla-nueng-manao",
+      "name_local": "ปลานึ่งมะนาว",
+      "name_en": "Steamed Fish with Lime",
+      "name_zh": "柠檬蒸鱼",
+      "aliases": [
+        "pla nung manao",
+        "steamed fish lime dressing"
+      ],
+      "region": "Thailand (Central)",
+      "ingredients": [
+        "whole steamed fish",
+        "lime juice",
+        "garlic",
+        "bird chili",
+        "stock",
+        "fish sauce"
+      ],
+      "allergens": [
+        "fish"
+      ],
+      "allergens_conditional": [],
+      "is_halal": false,
+      "spice_level": 3,
+      "tourist_friendly": 4,
+      "notes": "Whole steamed fish drowned in a sharp garlic-lime-chili dressing seasoned with fish sauce."
+    },
+    {
+      "id": "pla-sam-rot",
+      "name_local": "ปลาสามรส",
+      "name_en": "Three-Flavor Fish",
+      "name_zh": "三味鱼",
+      "aliases": [
+        "pla sam rot"
+      ],
+      "region": "Thailand (Central)",
+      "ingredients": [
+        "fried fish",
+        "tamarind sauce",
+        "chili",
+        "palm sugar",
+        "tomato",
+        "pineapple"
+      ],
+      "allergens": [
+        "fish"
+      ],
+      "allergens_conditional": [
+        "soy (sauce seasoning in some recipes)"
+      ],
+      "is_halal": false,
+      "spice_level": 2,
+      "tourist_friendly": 4,
+      "notes": "Crisp fried fish coated in a sweet-sour-spicy tamarind glaze."
+    },
+    {
+      "id": "chuchi-pla-kaphong",
+      "name_local": "ฉู่ฉี่ปลากะพง",
+      "name_en": "Chuchi Curry with Snapper",
+      "name_zh": "楚楚咖喱鲈鱼",
+      "aliases": [
+        "chuchi pla kaphong",
+        "chhu chi pla"
+      ],
+      "region": "Thailand (Central)",
+      "ingredients": [
+        "snapper fillet",
+        "chuchi curry paste",
+        "coconut milk",
+        "kaffir lime leaf",
+        "chili"
+      ],
+      "allergens": [
+        "fish"
+      ],
+      "allergens_conditional": [
+        "shellfish (shrimp paste in curry paste)"
+      ],
+      "is_halal": false,
+      "spice_level": 3,
+      "tourist_friendly": 3,
+      "notes": "Semi-dry red curry over fried snapper; the paste is built on shrimp paste."
+    },
+    {
+      "id": "gaeng-phet",
+      "name_local": "แกงเผ็ด",
+      "name_en": "Red Curry",
+      "name_zh": "泰式红咖喱",
+      "aliases": [
+        "kaeng phet",
+        "red curry"
+      ],
+      "region": "Thailand (Central)",
+      "ingredients": [
+        "red curry paste",
+        "coconut milk",
+        "meat or seafood",
+        "Thai eggplant",
+        "basil",
+        "fish sauce"
+      ],
+      "allergens": [
+        "fish"
+      ],
+      "allergens_conditional": [
+        "shellfish (shrimp paste in paste)"
+      ],
+      "is_halal": false,
+      "spice_level": 3,
+      "tourist_friendly": 5,
+      "notes": "Coconut red curry; its paste almost always contains shrimp paste and fish sauce."
+    },
+    {
+      "id": "gaeng-phanaeng",
+      "name_local": "แกงพะแนง",
+      "name_en": "Phanaeng Curry",
+      "name_zh": "帕能咖喱",
+      "aliases": [
+        "kaeng phanaeng",
+        "panang curry"
+      ],
+      "region": "Thailand (Central)",
+      "ingredients": [
+        "phanaeng paste",
+        "coconut milk",
+        "beef or chicken",
+        "roasted spices",
+        "kaffir lime"
+      ],
+      "allergens": [
+        "fish",
+        "shellfish"
+      ],
+      "allergens_conditional": [
+        "peanut (some recipes pound peanut into the paste)"
+      ],
+      "is_halal": false,
+      "spice_level": 1,
+      "tourist_friendly": 5,
+      "notes": "Mild, creamy, semi-dry curry with roasted spices; paste typically carries shrimp paste."
+    },
+    {
+      "id": "tom-jued-wun-sen",
+      "name_local": "ต้มจืดวุ้นเส้น",
+      "name_en": "Clear Soup with Glass Noodles",
+      "name_zh": "冬阴功以外的清汤粉丝",
+      "aliases": [
+        "kaeng jued wunsen",
+        "tom jued woon sen"
+      ],
+      "region": "Thailand (Central)",
+      "ingredients": [
+        "glass noodles",
+        "minced pork",
+        "tofu",
+        "mushroom",
+        "celery",
+        "clear broth"
+      ],
+      "allergens": [],
+      "allergens_conditional": [
+        "fish (fish sauce seasoning)",
+        "egg (egg-drop style)"
+      ],
+      "is_halal": false,
+      "spice_level": 0,
+      "tourist_friendly": 4,
+      "notes": "Mild clear soup; shops often season the broth with fish sauce despite the clean look."
+    },
+    {
+      "id": "gaeng-liang",
+      "name_local": "แกงเลียง",
+      "name_en": "Gaeng Liang (herb vegetable soup)",
+      "name_zh": "泰式草本蔬菜汤",
+      "aliases": [
+        "kaeng liang"
+      ],
+      "region": "Thailand (Central)",
+      "ingredients": [
+        "mixed vegetables and herbs",
+        "shrimp paste",
+        "dried shrimp",
+        "pork",
+        "broth"
+      ],
+      "allergens": [
+        "shellfish"
+      ],
+      "allergens_conditional": [
+        "fish (fish sauce)"
+      ],
+      "is_halal": false,
+      "spice_level": 2,
+      "tourist_friendly": 3,
+      "notes": "Peppery herb soup whose body comes from shrimp paste and dried shrimp."
+    },
+    {
+      "id": "yum-woon-sen",
+      "name_local": "ยำวุ้นเส้น",
+      "name_en": "Glass Noodle Salad",
+      "name_zh": "泰式粉丝沙拉",
+      "aliases": [
+        "yam wun sen",
+        "yum woon sen"
+      ],
+      "region": "Thailand (Central)",
+      "ingredients": [
+        "glass noodles",
+        "minced pork or seafood",
+        "prawns",
+        "dried shrimp",
+        "peanut",
+        "fish sauce",
+        "lime",
+        "chili"
+      ],
+      "allergens": [
+        "shellfish",
+        "fish",
+        "peanut"
+      ],
+      "allergens_conditional": [],
+      "is_halal": false,
+      "spice_level": 3,
+      "tourist_friendly": 4,
+      "notes": "Spicy glass-noodle salad; dried shrimp, fish sauce and crushed peanut are all standard."
+    },
+    {
+      "id": "yum-thale",
+      "name_local": "ยำทะเล",
+      "name_en": "Mixed Seafood Salad",
+      "name_zh": "泰式海鲜沙拉",
+      "aliases": [
+        "yam thale",
+        "yum talay"
+      ],
+      "region": "Thailand (Central)",
+      "ingredients": [
+        "shrimp",
+        "squid",
+        "mussels",
+        "fish sauce",
+        "lime",
+        "chili",
+        "lemongrass",
+        "shallot"
+      ],
+      "allergens": [
+        "shellfish",
+        "fish"
+      ],
+      "allergens_conditional": [],
+      "is_halal": false,
+      "spice_level": 3,
+      "tourist_friendly": 3,
+      "notes": "Seafood tossed in a lime-fish-sauce dressing; shellfish is present by definition."
+    },
+    {
+      "id": "phat-wun-sen",
+      "name_local": "ผัดวุ้นเส้น",
+      "name_en": "Stir-Fried Glass Noodles",
+      "name_zh": "泰式炒粉丝",
+      "aliases": [
+        "pad woon sen",
+        "phat wunsen"
+      ],
+      "region": "Thailand (Central)",
+      "ingredients": [
+        "glass noodles",
+        "egg",
+        "meat or seafood",
+        "tomato",
+        "spring onion",
+        "soy sauce",
+        "fish sauce"
+      ],
+      "allergens": [
+        "egg",
+        "soy",
+        "fish"
+      ],
+      "allergens_conditional": [
+        "shellfish (seafood version / oyster sauce)"
+      ],
+      "is_halal": false,
+      "spice_level": 1,
+      "tourist_friendly": 4,
+      "notes": "Sukiyaki-style stir-fried glass noodles with egg and soy seasoning."
+    },
+    {
+      "id": "nam-phrik-kapi",
+      "name_local": "น้ำพริกกะปิ",
+      "name_en": "Shrimp Paste Chili Dip",
+      "name_zh": "虾酱辣椒蘸酱",
+      "aliases": [
+        "nam prik kapi"
+      ],
+      "region": "Thailand (Central)",
+      "ingredients": [
+        "shrimp paste",
+        "dried shrimp",
+        "bird chili",
+        "garlic",
+        "lime",
+        "palm sugar",
+        "pea eggplant"
+      ],
+      "allergens": [
+        "shellfish"
+      ],
+      "allergens_conditional": [
+        "fish (some recipes add fish sauce)"
+      ],
+      "is_halal": false,
+      "spice_level": 4,
+      "tourist_friendly": 3,
+      "notes": "Pungent shrimp-paste dip eaten with fried fish, omelette and blanched vegetables."
+    },
+    {
+      "id": "khanom-chin-nam-ngiao",
+      "name_local": "ขนมจีนน้ำเงี้ยว",
+      "name_en": "Khanom Chin Nam Ngiao",
+      "name_zh": "泰北米线红汤",
+      "aliases": [
+        "khanom jeen nam ngiao",
+        "nam ngiao"
+      ],
+      "region": "Northern Thailand (Lanna)",
+      "ingredients": [
+        "fermented rice noodles",
+        "pork broth",
+        "tomato",
+        "pork blood tofu",
+        "fermented soy bean",
+        "dried kapok flower"
+      ],
+      "allergens": [
+        "soy"
+      ],
+      "allergens_conditional": [
+        "shellfish (shrimp paste)",
+        "fish (fish sauce)"
+      ],
+      "is_halal": false,
+      "spice_level": 3,
+      "tourist_friendly": 4,
+      "notes": "Northern noodle soup colored by tomato and fermented soy, with pork-blood tofu."
+    },
+    {
+      "id": "gaeng-hanglay",
+      "name_local": "แกงฮังเล",
+      "name_en": "Gaeng Hanglay (pork ginger curry)",
+      "name_zh": "泰北姜香猪肉咖喱",
+      "aliases": [
+        "kaeng hang le",
+        "hanglay curry"
+      ],
+      "region": "Northern Thailand (Lanna)",
+      "ingredients": [
+        "pork belly",
+        "ginger",
+        "tamarind",
+        "peanut",
+        "dried chili curry paste",
+        "no coconut milk"
+      ],
+      "allergens": [
+        "peanut"
+      ],
+      "allergens_conditional": [
+        "soy (fermented soy bean in some versions)"
+      ],
+      "is_halal": false,
+      "spice_level": 2,
+      "tourist_friendly": 3,
+      "notes": "Burmese-influenced stewed pork curry with peanut, tamarind and fresh ginger; no coconut milk."
+    },
+    {
+      "id": "gaeng-khae",
+      "name_local": "แกงแค",
+      "name_en": "Gaeng Khae (herb curry)",
+      "name_zh": "泰北草本咖喱",
+      "aliases": [
+        "kaeng khae"
+      ],
+      "region": "Northern Thailand (Lanna)",
+      "ingredients": [
+        "herbs and vegetables",
+        "cha-om leaves",
+        "chicken or pork",
+        "curry paste",
+        "no coconut milk"
+      ],
+      "allergens": [],
+      "allergens_conditional": [
+        "fish (fish sauce / fermented fish)",
+        "shellfish (shrimp paste)"
+      ],
+      "is_halal": false,
+      "spice_level": 4,
+      "tourist_friendly": 2,
+      "notes": "Wild herb curry of the north; broth seasoning is fish-based even without coconut."
+    },
+    {
+      "id": "gaeng-khanun",
+      "name_local": "แกงขนุน",
+      "name_en": "Jackfruit Curry (Northern)",
+      "name_zh": "泰北菠萝蜜咖喱",
+      "aliases": [
+        "kaeng khanoon"
+      ],
+      "region": "Northern Thailand (Lanna)",
+      "ingredients": [
+        "young jackfruit",
+        "pork",
+        "tomato",
+        "pepper vine leaves",
+        "curry paste"
+      ],
+      "allergens": [],
+      "allergens_conditional": [
+        "fish (fish sauce)",
+        "shellfish (shrimp paste in paste)"
+      ],
+      "is_halal": false,
+      "spice_level": 2,
+      "tourist_friendly": 2,
+      "notes": "Northern curry of boiled young jackfruit with pork; paste carries the usual seafood base."
+    },
+    {
+      "id": "gaeng-pa-north",
+      "name_local": "แกงป่า",
+      "name_en": "Jungle Curry",
+      "name_zh": "泰式丛林咖喱",
+      "aliases": [
+        "kaeng pa"
+      ],
+      "region": "Northern Thailand (Lanna)",
+      "ingredients": [
+        "chicken or pork",
+        "herbs and forest vegetables",
+        "curry paste",
+        "no coconut milk",
+        "black pepper"
+      ],
+      "allergens": [],
+      "allergens_conditional": [
+        "fish (fish sauce)",
+        "shellfish (shrimp paste)"
+      ],
+      "is_halal": false,
+      "spice_level": 4,
+      "tourist_friendly": 3,
+      "notes": "Fiery, coconut-free curry of meat and bitter herbs; fish sauce seasons the broth."
+    },
+    {
+      "id": "sai-ua",
+      "name_local": "ไส้อั่ว",
+      "name_en": "Sai Ua (Chiang Mai sausage)",
+      "name_zh": "清迈香肠",
+      "aliases": [
+        "sai ua",
+        "chiang mai sausage"
+      ],
+      "region": "Northern Thailand (Lanna)",
+      "ingredients": [
+        "ground pork",
+        "curry paste",
+        "herbs",
+        "lemongrass",
+        "banana leaf wrap"
+      ],
+      "allergens": [],
+      "allergens_conditional": [
+        "fish (fish sauce in marinade)",
+        "soy (some mixed seasonings)"
+      ],
+      "is_halal": false,
+      "spice_level": 2,
+      "tourist_friendly": 4,
+      "notes": "Herb-packed grilled pork sausage from Chiang Mai, sold warm at markets."
+    },
+    {
+      "id": "khaep-mu",
+      "name_local": "แคบหมู",
+      "name_en": "Crispy Pork Rinds",
+      "name_zh": "泰北脆猪皮",
+      "aliases": [
+        "kaep mu",
+        "pork rinds"
+      ],
+      "region": "Northern Thailand (Lanna)",
+      "ingredients": [
+        "fried pork skin",
+        "salt"
+      ],
+      "allergens": [],
+      "allergens_conditional": [
+        "fish (usually eaten with fish-sauce chili dips)"
+      ],
+      "is_halal": false,
+      "spice_level": 1,
+      "tourist_friendly": 4,
+      "notes": "Crackling pork rinds, the classic companion to northern chili dips."
+    },
+    {
+      "id": "nam-phrik-ong",
+      "name_local": "น้ำพริกอ่อง",
+      "name_en": "Nam Phrik Ong (tomato pork dip)",
+      "name_zh": "泰北番茄肉酱蘸酱",
+      "aliases": [
+        "nam prik ong"
+      ],
+      "region": "Northern Thailand (Lanna)",
+      "ingredients": [
+        "minced pork",
+        "tomato",
+        "dried chili",
+        "fermented soy bean",
+        "garlic",
+        "shallot"
+      ],
+      "allergens": [
+        "soy"
+      ],
+      "allergens_conditional": [
+        "shellfish (shrimp paste variants)",
+        "fish (fish sauce)"
+      ],
+      "is_halal": false,
+      "spice_level": 3,
+      "tourist_friendly": 3,
+      "notes": "Thick tomato-pork dip with fermented soy, scooped up with vegetables and sticky rice."
+    },
+    {
+      "id": "nam-phrik-num",
+      "name_local": "น้ำพริกหนุ่ม",
+      "name_en": "Nam Phrik Num (roasted green chili dip)",
+      "name_zh": "泰北烤青辣椒蘸酱",
+      "aliases": [
+        "nam prik num"
+      ],
+      "region": "Northern Thailand (Lanna)",
+      "ingredients": [
+        "large green chilies",
+        "shallot",
+        "garlic",
+        "coriander",
+        "lime",
+        "fish sauce"
+      ],
+      "allergens": [
+        "fish"
+      ],
+      "allergens_conditional": [],
+      "is_halal": false,
+      "spice_level": 3,
+      "tourist_friendly": 3,
+      "notes": "Smoky pounded green-chili dip; fish sauce is part of the standard seasoning."
+    },
+    {
+      "id": "nam-phrik-kha",
+      "name_local": "น้ำพริกข่า",
+      "name_en": "Nam Phrik Kha (galangal dip)",
+      "name_zh": "泰北高良姜蘸酱",
+      "aliases": [
+        "nam prik kha"
+      ],
+      "region": "Northern Thailand (Lanna)",
+      "ingredients": [
+        "roasted chili",
+        "galangal",
+        "garlic",
+        "salt"
+      ],
+      "allergens": [],
+      "allergens_conditional": [],
+      "is_halal": false,
+      "spice_level": 3,
+      "tourist_friendly": 2,
+      "notes": "Rustic northern dip built on roasted galangal, served with mushrooms and vegetables."
+    },
+    {
+      "id": "lap-nuea",
+      "name_local": "ลาบเหนือ",
+      "name_en": "Northern Larb (Lap Nuea)",
+      "name_zh": "泰北肉碎沙拉",
+      "aliases": [
+        "lap nuea",
+        "lab nuea"
+      ],
+      "region": "Northern Thailand (Lanna)",
+      "ingredients": [
+        "minced beef or pork",
+        "phrik lap dry spice mix",
+        "herbs",
+        "sometimes blood"
+      ],
+      "allergens": [],
+      "allergens_conditional": [],
+      "is_halal": false,
+      "spice_level": 5,
+      "tourist_friendly": 2,
+      "notes": "Dry-spiced northern larb with an elaborate spice blend and no lime or fish sauce."
+    },
+    {
+      "id": "sa-nuea",
+      "name_local": "ส้าเนื้อ",
+      "name_en": "Sa Nuea (sliced beef salad)",
+      "name_zh": "泰北牛肉沙拉",
+      "aliases": [
+        "sa nuea"
+      ],
+      "region": "Northern Thailand (Lanna)",
+      "ingredients": [
+        "medium-rare sliced beef",
+        "phrik lap spices",
+        "onion",
+        "broth",
+        "fresh herbs"
+      ],
+      "allergens": [],
+      "allergens_conditional": [
+        "fish (broth/fish sauce in shop versions)"
+      ],
+      "is_halal": false,
+      "spice_level": 4,
+      "tourist_friendly": 2,
+      "notes": "Northern sliced-beef salad dressed with the Lanna phrik lap spice mix."
+    },
+    {
+      "id": "tam-khanun",
+      "name_local": "ตำขนุน",
+      "name_en": "Tam Khanun (jackfruit salad)",
+      "name_zh": "泰北菠萝蜜沙拉",
+      "aliases": [
+        "tam khanoon"
+      ],
+      "region": "Northern Thailand (Lanna)",
+      "ingredients": [
+        "boiled young jackfruit",
+        "minced pork",
+        "chili paste",
+        "pork crackling"
+      ],
+      "allergens": [],
+      "allergens_conditional": [
+        "fish (fish sauce)"
+      ],
+      "is_halal": false,
+      "spice_level": 3,
+      "tourist_friendly": 2,
+      "notes": "Pounded young-jackfruit salad with pork, eaten with sticky rice in the north."
+    },
+    {
+      "id": "aep-pla-noi",
+      "name_local": "แอ็บปลาน้อย",
+      "name_en": "Aep Pla (grilled fish in leaf)",
+      "name_zh": "泰北蕉叶烤小鱼",
+      "aliases": [
+        "aep pla noi"
+      ],
+      "region": "Northern Thailand (Lanna)",
+      "ingredients": [
+        "small freshwater fish",
+        "curry paste",
+        "egg",
+        "banana leaf"
+      ],
+      "allergens": [
+        "fish",
+        "egg"
+      ],
+      "allergens_conditional": [
+        "shellfish (brine shrimp / shrimp paste)"
+      ],
+      "is_halal": false,
+      "spice_level": 2,
+      "tourist_friendly": 2,
+      "notes": "Small fish mixed with curry paste and egg, grilled inside banana-leaf packets."
+    },
+    {
+      "id": "gaeng-ho",
+      "name_local": "แกงโฮะ",
+      "name_en": "Gaeng Ho (mixed leftover curry)",
+      "name_zh": "泰北混合咖喱",
+      "aliases": [
+        "kaeng ho"
+      ],
+      "region": "Northern Thailand (Lanna)",
+      "ingredients": [
+        "leftover curries",
+        "glass noodles",
+        "bamboo shoot",
+        "lemongrass",
+        "kaffir lime leaf"
+      ],
+      "allergens": [],
+      "allergens_conditional": [
+        "fish (base curries)",
+        "shellfish (base curry pastes)",
+        "peanut (hanglay base)"
+      ],
+      "is_halal": false,
+      "spice_level": 3,
+      "tourist_friendly": 2,
+      "notes": "Second-day curry refried with glass noodles; allergens inherit from the base curries."
+    },
+    {
+      "id": "khao-kan-chin",
+      "name_local": "ข้าวกั๊นจิ๊น",
+      "name_en": "Khao Kan Chin (rice with pork blood)",
+      "name_zh": "泰北猪血米糕",
+      "aliases": [
+        "khao gan jin",
+        "khao kan jin"
+      ],
+      "region": "Northern Thailand (Lanna)",
+      "ingredients": [
+        "rice mixed with pork blood",
+        "steamed in banana leaf",
+        "cucumber",
+        "onion",
+        "fried chili"
+      ],
+      "allergens": [],
+      "allergens_conditional": [
+        "shellfish (shrimp-paste dips served alongside)"
+      ],
+      "is_halal": false,
+      "spice_level": 2,
+      "tourist_friendly": 2,
+      "notes": "Shan-Tai steamed rice tinted with pork blood, wrapped in banana leaf."
+    },
+    {
+      "id": "gai-yang",
+      "name_local": "ไก่ย่าง",
+      "name_en": "Gai Yang (grilled chicken)",
+      "name_zh": "伊桑烤鸡",
+      "aliases": [
+        "kai yang",
+        "gai yang"
+      ],
+      "region": "Thailand (Isan)",
+      "ingredients": [
+        "chicken",
+        "turmeric marinade",
+        "fish sauce",
+        "soy sauce",
+        "garlic",
+        "jaew dip"
+      ],
+      "allergens": [
+        "fish",
+        "soy"
+      ],
+      "allergens_conditional": [],
+      "is_halal": false,
+      "spice_level": 2,
+      "tourist_friendly": 5,
+      "notes": "Isan-style marinated grilled chicken eaten with papaya salad and sticky rice."
+    },
+    {
+      "id": "moo-yang",
+      "name_local": "หมูย่าง",
+      "name_en": "Moo Yang (grilled pork)",
+      "name_zh": "伊桑烤猪肉",
+      "aliases": [
+        "mu yang",
+        "moo yang"
+      ],
+      "region": "Thailand (Isan)",
+      "ingredients": [
+        "pork belly or loin",
+        "marinade",
+        "jaew dipping sauce",
+        "fish sauce"
+      ],
+      "allergens": [
+        "fish"
+      ],
+      "allergens_conditional": [
+        "soy (marinade seasonings)"
+      ],
+      "is_halal": false,
+      "spice_level": 2,
+      "tourist_friendly": 5,
+      "notes": "Marinated grilled pork with a fish-sauce chili dip; a som tam partner dish."
+    },
+    {
+      "id": "nam-tok-mu",
+      "name_local": "น้ำตกหมู",
+      "name_en": "Nam Tok Mu (grilled pork salad)",
+      "name_zh": "伊桑烤猪肉沙拉",
+      "aliases": [
+        "mu nam tok",
+        "nam tok pork"
+      ],
+      "region": "Thailand (Isan)",
+      "ingredients": [
+        "sliced grilled pork",
+        "lime",
+        "fish sauce",
+        "roasted rice powder",
+        "mint",
+        "shallot",
+        "chili"
+      ],
+      "allergens": [
+        "fish"
+      ],
+      "allergens_conditional": [],
+      "is_halal": false,
+      "spice_level": 4,
+      "tourist_friendly": 4,
+      "notes": "Waterfall-style grilled pork salad with toasted rice powder and fish sauce."
+    },
+    {
+      "id": "tom-saep",
+      "name_local": "ต้มแซ่บ",
+      "name_en": "Tom Saep (spicy Isan soup)",
+      "name_zh": "伊桑酸辣汤",
+      "aliases": [
+        "tom saeb",
+        "tom sep"
+      ],
+      "region": "Thailand (Isan)",
+      "ingredients": [
+        "pork or beef",
+        "roasted herbs and spices",
+        "roasted rice",
+        "lime",
+        "fish sauce",
+        "fresh herbs"
+      ],
+      "allergens": [
+        "fish"
+      ],
+      "allergens_conditional": [],
+      "is_halal": false,
+      "spice_level": 4,
+      "tourist_friendly": 3,
+      "notes": "Hot-and-sour Isan stew with roasted rice powder; fish sauce carries the salt."
+    },
+    {
+      "id": "gaeng-om",
+      "name_local": "แกงอ่อม",
+      "name_en": "Gaeng Om (Isan herb curry)",
+      "name_zh": "伊桑草本咖喱",
+      "aliases": [
+        "kaeng om"
+      ],
+      "region": "Thailand (Isan)",
+      "ingredients": [
+        "meat",
+        "Isan herbs",
+        "fermented fish (pla ra)",
+        "roasted rice",
+        "chili"
+      ],
+      "allergens": [
+        "fish"
+      ],
+      "allergens_conditional": [],
+      "is_halal": false,
+      "spice_level": 3,
+      "tourist_friendly": 3,
+      "notes": "Aromatic Isan curry where fermented fish sauce is the seasoning backbone."
+    },
+    {
+      "id": "tam-mak-hoong",
+      "name_local": "ตำหมากหุ่ง",
+      "name_en": "Tam Mak Hoong (Isan papaya salad)",
+      "name_zh": "伊桑青木瓜沙拉",
+      "aliases": [
+        "tam maak hoong",
+        "som tam pla ra"
+      ],
+      "region": "Thailand (Isan)",
+      "ingredients": [
+        "green papaya",
+        "pla ra fermented fish sauce",
+        "crab (pickled paddy crab)",
+        "chili",
+        "lime",
+        "long bean"
+      ],
+      "allergens": [
+        "fish"
+      ],
+      "allergens_conditional": [
+        "shellfish (pickled paddy crab)",
+        "peanut (shop versions differ from tradition)"
+      ],
+      "is_halal": false,
+      "spice_level": 4,
+      "tourist_friendly": 4,
+      "notes": "Saltier, fermented-fish version of papaya salad from Isan; traditionally peanut-free."
+    },
+    {
+      "id": "sai-krok-isaan",
+      "name_local": "ไส้กรอกอีสาน",
+      "name_en": "Isan Fermented Sausage",
+      "name_zh": "伊桑发酵香肠",
+      "aliases": [
+        "sai krok isan",
+        "isan sausage"
+      ],
+      "region": "Thailand (Isan)",
+      "ingredients": [
+        "fermented pork",
+        "sticky rice or glass noodles",
+        "garlic",
+        "fresh ginger",
+        "cabbage"
+      ],
+      "allergens": [],
+      "allergens_conditional": [
+        "fish (marinade)"
+      ],
+      "is_halal": false,
+      "spice_level": 1,
+      "tourist_friendly": 4,
+      "notes": "Tangy grilled sausage stuffed with rice or glass noodles, a market snack."
+    },
+    {
+      "id": "suea-rong-hai",
+      "name_local": "เสือร้องไห้",
+      "name_en": "Suea Rong Hai (weeping tiger beef)",
+      "name_zh": "伊桑烤牛肉",
+      "aliases": [
+        "suea rong hai",
+        "weeping tiger"
+      ],
+      "region": "Thailand (Isan)",
+      "ingredients": [
+        "grilled marinated beef",
+        "jaew dip",
+        "fish sauce",
+        "lime",
+        "chili"
+      ],
+      "allergens": [
+        "fish"
+      ],
+      "allergens_conditional": [
+        "soy (marinade)"
+      ],
+      "is_halal": false,
+      "spice_level": 3,
+      "tourist_friendly": 3,
+      "notes": "Char-grilled beef slices served with a fiery fish-sauce dip and herbs."
+    },
+    {
+      "id": "yum-khai-dao",
+      "name_local": "ยำไข่ดาว",
+      "name_en": "Yam Khai Dao (fried egg salad)",
+      "name_zh": "泰式煎蛋沙拉",
+      "aliases": [
+        "yam khai dao"
+      ],
+      "region": "Thailand (Isan)",
+      "ingredients": [
+        "crisp fried egg",
+        "shallot",
+        "tomato",
+        "celery",
+        "fish sauce",
+        "lime",
+        "chili"
+      ],
+      "allergens": [
+        "egg",
+        "fish"
+      ],
+      "allergens_conditional": [],
+      "is_halal": false,
+      "spice_level": 2,
+      "tourist_friendly": 4,
+      "notes": "Crisp-edged fried egg chopped into a lime fish-sauce salad."
+    },
+    {
+      "id": "phat-mi-khorat",
+      "name_local": "ผัดหมี่โคราช",
+      "name_en": "Phat Mi Khorat (Korat noodles)",
+      "name_zh": "呵叻炒粉",
+      "aliases": [
+        "pad mee korat",
+        "phat mi korat"
+      ],
+      "region": "Thailand (Isan)",
+      "ingredients": [
+        "colored rice noodles",
+        "pork",
+        "egg",
+        "bean sprout",
+        "tamarind",
+        "fish sauce",
+        "soy sauce"
+      ],
+      "allergens": [
+        "egg",
+        "fish",
+        "soy"
+      ],
+      "allergens_conditional": [],
+      "is_halal": false,
+      "spice_level": 2,
+      "tourist_friendly": 3,
+      "notes": "Sweet-sour stir-fried Korat rice noodles, a som tam companion."
+    },
+    {
+      "id": "naem-khluk",
+      "name_local": "แหนมคลุก",
+      "name_en": "Naem Khluk (fermented pork rice salad)",
+      "name_zh": "伊桑发酵猪肉米沙拉",
+      "aliases": [
+        "naem khluk",
+        "yam naem khao thot"
+      ],
+      "region": "Thailand (Isan)",
+      "ingredients": [
+        "crumbled crispy rice balls",
+        "fermented pork sausage",
+        "shallot",
+        "lime",
+        "fish sauce",
+        "chili"
+      ],
+      "allergens": [
+        "fish"
+      ],
+      "allergens_conditional": [
+        "peanut (common garnish)"
+      ],
+      "is_halal": false,
+      "spice_level": 3,
+      "tourist_friendly": 3,
+      "notes": "Crumbled fried rice-and-curry croquettes tossed with sour sausage and herbs."
+    },
+    {
+      "id": "koi-pla",
+      "name_local": "ก้อยปลา",
+      "name_en": "Koi Pla (raw fish salad)",
+      "name_zh": "伊桑生鱼沙拉",
+      "aliases": [
+        "koi pla"
+      ],
+      "region": "Thailand (Isan)",
+      "ingredients": [
+        "minced raw fish",
+        "lime",
+        "chili",
+        "herbs",
+        "shallot"
+      ],
+      "allergens": [
+        "fish"
+      ],
+      "allergens_conditional": [],
+      "is_halal": false,
+      "spice_level": 5,
+      "tourist_friendly": 1,
+      "notes": "Raw minced fish salad of Isan; a known liver-fluke risk dish, flagged for travelers."
+    },
+    {
+      "id": "kung-ten",
+      "name_local": "กุ้งเต้น",
+      "name_en": "Kung Ten (dancing shrimp)",
+      "name_zh": "伊桑跳跳虾",
+      "aliases": [
+        "kung ten",
+        "dancing shrimp salad"
+      ],
+      "region": "Thailand (Isan)",
+      "ingredients": [
+        "live freshwater shrimp",
+        "lime",
+        "chili",
+        "herbs",
+        "fish sauce"
+      ],
+      "allergens": [
+        "shellfish",
+        "fish"
+      ],
+      "allergens_conditional": [],
+      "is_halal": false,
+      "spice_level": 4,
+      "tourist_friendly": 2,
+      "notes": "Raw shrimp salad tossed in aggressive lime-chili dressing; shellfish by definition."
+    },
+    {
+      "id": "yam-hoi-kraeng",
+      "name_local": "ยำหอยแครง",
+      "name_en": "Yam Hoi Kraeng (blood cockle salad)",
+      "name_zh": "泰式血蚶沙拉",
+      "aliases": [
+        "yam hoi khraeng"
+      ],
+      "region": "Thailand (Isan)",
+      "ingredients": [
+        "blood cockles",
+        "chili",
+        "garlic",
+        "lime",
+        "herbs",
+        "fish sauce"
+      ],
+      "allergens": [
+        "shellfish",
+        "fish"
+      ],
+      "allergens_conditional": [],
+      "is_halal": false,
+      "spice_level": 3,
+      "tourist_friendly": 3,
+      "notes": "Spicy cockle salad; shellfish and fish sauce both present."
+    },
+    {
+      "id": "gaeng-tai-pla",
+      "name_local": "แกงไตปลา",
+      "name_en": "Gaeng Tai Pla (fish-innards curry)",
+      "name_zh": "泰南鱼杂咖喱",
+      "aliases": [
+        "kaeng tai pla"
+      ],
+      "region": "Thailand (Southern)",
+      "ingredients": [
+        "fish innard sauce (tai pla)",
+        "shrimp paste",
+        "turmeric",
+        "roasted fish",
+        "bamboo shoot",
+        "eggplant"
+      ],
+      "allergens": [
+        "fish",
+        "shellfish"
+      ],
+      "allergens_conditional": [],
+      "is_halal": false,
+      "spice_level": 4,
+      "tourist_friendly": 3,
+      "notes": "Intensely funky southern vegetable curry built on tai pla and shrimp paste."
+    },
+    {
+      "id": "khao-yam",
+      "name_local": "ข้าวยำ",
+      "name_en": "Khao Yam (southern rice salad)",
+      "name_zh": "泰南拌饭沙拉",
+      "aliases": [
+        "khao yam"
+      ],
+      "region": "Thailand (Southern)",
+      "ingredients": [
+        "rice",
+        "budu fermented fish sauce",
+        "herbs",
+        "pomelo",
+        "bean sprout",
+        "toasted coconut",
+        "dried shrimp flakes"
+      ],
+      "allergens": [
+        "fish"
+      ],
+      "allergens_conditional": [
+        "shellfish (dried shrimp flakes)"
+      ],
+      "is_halal": false,
+      "spice_level": 2,
+      "tourist_friendly": 3,
+      "notes": "Colorful southern rice salad dressed with budu; dried shrimp flakes are common."
+    },
+    {
+      "id": "khao-mok-gai",
+      "name_local": "ข้าวหมกไก่",
+      "name_en": "Khao Mok Gai (chicken biryani)",
+      "name_zh": "泰南鸡肉手抓饭",
+      "aliases": [
+        "khao mok kai"
+      ],
+      "region": "Thailand (Southern)",
+      "ingredients": [
+        "chicken",
+        "spiced rice cooked together",
+        "side soup",
+        "cucumber relish"
+      ],
+      "allergens": [],
+      "allergens_conditional": [
+        "dairy (yogurt-style side in some servings)"
+      ],
+      "is_halal": true,
+      "spice_level": 2,
+      "tourist_friendly": 4,
+      "notes": "Thai-Muslim biryani where rice and curried chicken cook in one pot."
+    },
+    {
+      "id": "khua-kling",
+      "name_local": "คั่วกลิ้ง",
+      "name_en": "Khua Kling (dry southern curry)",
+      "name_zh": "泰南干炒咖喱肉",
+      "aliases": [
+        "khua kling"
+      ],
+      "region": "Thailand (Southern)",
+      "ingredients": [
+        "minced meat",
+        "southern curry paste",
+        "kaffir lime leaf threads",
+        "bird chili"
+      ],
+      "allergens": [
+        "shellfish"
+      ],
+      "allergens_conditional": [
+        "fish (fish sauce / fermented fish in paste)"
+      ],
+      "is_halal": false,
+      "spice_level": 5,
+      "tourist_friendly": 3,
+      "notes": "Bone-dry, fiery curry of chopped meat fried in paste with lime-leaf shreds."
+    },
+    {
+      "id": "gaeng-lueang",
+      "name_local": "แกงเหลือง",
+      "name_en": "Gaeng Lueang (southern sour curry)",
+      "name_zh": "泰南黄酸咖喱",
+      "aliases": [
+        "kaeng som pak tai",
+        "gaeng lueang"
+      ],
+      "region": "Thailand (Southern)",
+      "ingredients": [
+        "fish",
+        "turmeric",
+        "tamarind",
+        "bamboo shoot or vegetables",
+        "shrimp paste"
+      ],
+      "allergens": [
+        "fish",
+        "shellfish"
+      ],
+      "allergens_conditional": [],
+      "is_halal": false,
+      "spice_level": 3,
+      "tourist_friendly": 3,
+      "notes": "Yellow-turmeric sour curry of the far south, sharpened with tamarind."
+    },
+    {
+      "id": "gaeng-kari",
+      "name_local": "แกงกะหรี่",
+      "name_en": "Yellow Curry (Thai-Muslim)",
+      "name_zh": "泰南黄咖喱",
+      "aliases": [
+        "kaeng karee",
+        "thai yellow curry"
+      ],
+      "region": "Thailand (Southern)",
+      "ingredients": [
+        "curry powder paste",
+        "coconut milk",
+        "chicken",
+        "potato",
+        "onion"
+      ],
+      "allergens": [],
+      "allergens_conditional": [
+        "fish (fish sauce)",
+        "shellfish (shrimp paste in paste)"
+      ],
+      "is_halal": false,
+      "spice_level": 1,
+      "tourist_friendly": 4,
+      "notes": "Indian-spiced Muslim-style curry with potato; paste may still hold shrimp paste."
+    },
+    {
+      "id": "khanom-chin-namya",
+      "name_local": "ขนมจีนน้ำยา",
+      "name_en": "Khanom Chin Namya (fish curry noodles)",
+      "name_zh": "泰式鱼咖喱米粉",
+      "aliases": [
+        "khanom jeen nam yaa"
+      ],
+      "region": "Thailand (Southern)",
+      "ingredients": [
+        "rice vermicelli noodles",
+        "fish curry sauce",
+        "herbs",
+        "boiled egg (side)"
+      ],
+      "allergens": [
+        "fish"
+      ],
+      "allergens_conditional": [
+        "shellfish (shrimp paste in sauce)",
+        "egg (egg served alongside)"
+      ],
+      "is_halal": false,
+      "spice_level": 2,
+      "tourist_friendly": 4,
+      "notes": "Fresh rice noodles under a fish-based sauce, eaten with piles of raw herbs."
+    },
+    {
+      "id": "pla-thot-khamin",
+      "name_local": "ปลาทอดขมิ้น",
+      "name_en": "Turmeric Fried Fish",
+      "name_zh": "泰南姜黄炸鱼",
+      "aliases": [
+        "pla thot khamin"
+      ],
+      "region": "Thailand (Southern)",
+      "ingredients": [
+        "fish marinated in turmeric spice mix",
+        "fried garlic-turmeric topping"
+      ],
+      "allergens": [
+        "fish"
+      ],
+      "allergens_conditional": [],
+      "is_halal": false,
+      "spice_level": 1,
+      "tourist_friendly": 3,
+      "notes": "Southern fish stained yellow by turmeric, served with raw vegetables and dip."
+    },
+    {
+      "id": "bai-liang-phat-khai",
+      "name_local": "ใบเหลียงผัดไข่",
+      "name_en": "Stir-Fried Bai Liang with Egg",
+      "name_zh": "泰南螺叶炒蛋",
+      "aliases": [
+        "bai liang phat khai"
+      ],
+      "region": "Thailand (Southern)",
+      "ingredients": [
+        "bai liang leaves",
+        "egg",
+        "garlic",
+        "chili"
+      ],
+      "allergens": [
+        "egg"
+      ],
+      "allergens_conditional": [],
+      "is_halal": false,
+      "spice_level": 1,
+      "tourist_friendly": 2,
+      "notes": "Sweet southern green stir-fried with egg, a homestyle staple."
+    },
+    {
+      "id": "moo-hong",
+      "name_local": "หมูฮ้อง",
+      "name_en": "Moo Hong (southern pork stew)",
+      "name_zh": "泰南卤猪肉",
+      "aliases": [
+        "mu hong"
+      ],
+      "region": "Thailand (Southern)",
+      "ingredients": [
+        "pork belly",
+        "soy sauce",
+        "five-spice",
+        "sugar",
+        "garlic"
+      ],
+      "allergens": [
+        "soy"
+      ],
+      "allergens_conditional": [
+        "shellfish (oyster sauce in some recipes)",
+        "gluten (soy sauce)"
+      ],
+      "is_halal": false,
+      "spice_level": 1,
+      "tourist_friendly": 3,
+      "notes": "Dark sweet braised pork belly of Phuket-style southern cooking."
+    },
+    {
+      "id": "roti-thai",
+      "name_local": "โรตี",
+      "name_en": "Roti (Thai street flatbread)",
+      "name_zh": "泰南手抓饼",
+      "aliases": [
+        "roti",
+        "roti sai"
+      ],
+      "region": "Thailand (Southern)",
+      "ingredients": [
+        "wheat dough flatbread",
+        "condensed milk or curry dips"
+      ],
+      "allergens": [
+        "gluten"
+      ],
+      "allergens_conditional": [
+        "dairy (condensed milk topping)",
+        "egg (some doughs)"
+      ],
+      "is_halal": false,
+      "spice_level": 0,
+      "tourist_friendly": 4,
+      "notes": "Flaky wheat flatbread eaten with curries or sweetened condensed milk."
+    },
+    {
+      "id": "sate-mu",
+      "name_local": "หมูสะเต๊ะ",
+      "name_en": "Pork Satay",
+      "name_zh": "泰式沙爹猪肉串",
+      "aliases": [
+        "mu sate",
+        "satay moo"
+      ],
+      "region": "Thailand (Southern)",
+      "ingredients": [
+        "grilled pork skewers",
+        "turmeric marinade",
+        "peanut sauce",
+        "cucumber relish"
+      ],
+      "allergens": [
+        "peanut"
+      ],
+      "allergens_conditional": [
+        "soy (marinade)",
+        "fish (some marinades)"
+      ],
+      "is_halal": false,
+      "spice_level": 1,
+      "tourist_friendly": 5,
+      "notes": "Turmeric-marinated skewers drowned in peanut sauce; peanut is unavoidable."
+    },
+    {
+      "id": "gaeng-kua-sappard",
+      "name_local": "แกงคั่วสับปะรด",
+      "name_en": "Pineapple Curry",
+      "name_zh": "泰式菠萝咖喱",
+      "aliases": [
+        "kaeng khua sappard"
+      ],
+      "region": "Thailand (Southern)",
+      "ingredients": [
+        "pineapple",
+        "shrimp or pork",
+        "curry paste",
+        "coconut milk"
+      ],
+      "allergens": [
+        "shellfish"
+      ],
+      "allergens_conditional": [
+        "fish (fish sauce / paste)"
+      ],
+      "is_halal": false,
+      "spice_level": 2,
+      "tourist_friendly": 3,
+      "notes": "Sweet-sour pineapple curry most often made with shrimp."
+    },
+    {
+      "id": "yam-som-o",
+      "name_local": "ยำส้มโอ",
+      "name_en": "Pomelo Salad",
+      "name_zh": "泰式柚子沙拉",
+      "aliases": [
+        "yam som-o"
+      ],
+      "region": "Thailand (Southern)",
+      "ingredients": [
+        "pomelo",
+        "roasted peanut",
+        "dried anchovy",
+        "fish sauce",
+        "tamarind",
+        "coconut"
+      ],
+      "allergens": [
+        "peanut",
+        "fish"
+      ],
+      "allergens_conditional": [
+        "shellfish (dried shrimp topping in shops)"
+      ],
+      "is_halal": false,
+      "spice_level": 2,
+      "tourist_friendly": 3,
+      "notes": "Pomelo salad with peanut, dried fish and tamarind dressing."
+    },
+    {
+      "id": "moo-chamuang",
+      "name_local": "หมูชะมวง",
+      "name_en": "Moo Chamuang (pork with chamuang leaf)",
+      "name_zh": "东部酸叶猪肉咖喱",
+      "aliases": [
+        "mu chamuang"
+      ],
+      "region": "Thailand (Central)",
+      "ingredients": [
+        "pork",
+        "chamuang leaves",
+        "curry paste",
+        "tamarind-like sourness"
+      ],
+      "allergens": [],
+      "allergens_conditional": [
+        "fish (fish sauce)",
+        "shellfish (shrimp paste)"
+      ],
+      "is_halal": false,
+      "spice_level": 2,
+      "tourist_friendly": 2,
+      "notes": "Sour chamuang-leaf pork curry; the leaf is an eastern flavour, widely cooked in central kitchens."
+    },
+    {
+      "id": "pla-rad-prik",
+      "name_local": "ปลาราดพริก",
+      "name_en": "Fish in Chili Sauce",
+      "name_zh": "东部辣椒酱炸鱼",
+      "aliases": [
+        "pla rat prik"
+      ],
+      "region": "Thailand (Eastern)",
+      "ingredients": [
+        "fried fish",
+        "chili-garlic sauce",
+        "tamarind",
+        "sugar"
+      ],
+      "allergens": [
+        "fish"
+      ],
+      "allergens_conditional": [
+        "soy (sauce seasoning)"
+      ],
+      "is_halal": false,
+      "spice_level": 3,
+      "tourist_friendly": 3,
+      "notes": "Whole fried fish under a glossy sweet-hot chili glaze."
+    },
+    {
+      "id": "khanom-tan",
+      "name_local": "ขนมตาล",
+      "name_en": "Khanom Tan (palmyra palm cake)",
+      "name_zh": "西部棕榈糕",
+      "aliases": [
+        "khanom taal"
+      ],
+      "region": "Thailand (Western)",
+      "ingredients": [
+        "palmyra palm fruit",
+        "rice flour",
+        "coconut",
+        "sugar",
+        "steamed"
+      ],
+      "allergens": [],
+      "allergens_conditional": [
+        "gluten (some mixed-flour recipes)"
+      ],
+      "is_halal": false,
+      "spice_level": 0,
+      "tourist_friendly": 3,
+      "notes": "Phetchaburi palm cake steamed in leaf cups; some recipes blend wheat flour."
+    },
+    {
+      "id": "tod-man-pla",
+      "name_local": "ทอดมันปลา",
+      "name_en": "Fish Cakes",
+      "name_zh": "泰式鱼饼",
+      "aliases": [
+        "thot man pla"
+      ],
+      "region": "Thailand (Central)",
+      "ingredients": [
+        "fish paste",
+        "red curry paste",
+        "long bean",
+        "fried",
+        "sweet chili dip"
+      ],
+      "allergens": [
+        "fish",
+        "egg"
+      ],
+      "allergens_conditional": [
+        "shellfish (shrimp paste in paste)",
+        "soy (dip seasoning)"
+      ],
+      "is_halal": false,
+      "spice_level": 2,
+      "tourist_friendly": 4,
+      "notes": "Bouncy deep-fried fish cakes flecked with beans, dipped in sweet chili sauce."
+    },
+    {
+      "id": "tod-man-goong",
+      "name_local": "ทอดมันกุ้ง",
+      "name_en": "Shrimp Cakes",
+      "name_zh": "泰式虾饼",
+      "aliases": [
+        "thot man kung"
+      ],
+      "region": "Thailand (Eastern)",
+      "ingredients": [
+        "shrimp paste",
+        "pork fat",
+        "egg",
+        "flour coating",
+        "fried"
+      ],
+      "allergens": [
+        "shellfish",
+        "egg",
+        "gluten"
+      ],
+      "allergens_conditional": [],
+      "is_halal": false,
+      "spice_level": 1,
+      "tourist_friendly": 4,
+      "notes": "Golden shrimp cakes bound with egg and a light flour coat."
+    },
+    {
+      "id": "goong-ob-wun-sen",
+      "name_local": "กุ้งอบวุ้นเส้น",
+      "name_en": "Clay-Pot Shrimp with Glass Noodles",
+      "name_zh": "陶锅虾粉丝",
+      "aliases": [
+        "kung op woon sen",
+        "shrimp clay pot"
+      ],
+      "region": "Thailand (Central)",
+      "ingredients": [
+        "shrimp",
+        "glass noodles",
+        "ginger",
+        "garlic",
+        "soy sauce",
+        "oyster sauce",
+        "bacon fat (traditional)"
+      ],
+      "allergens": [
+        "shellfish",
+        "soy"
+      ],
+      "allergens_conditional": [],
+      "is_halal": false,
+      "spice_level": 1,
+      "tourist_friendly": 4,
+      "notes": "Shrimp steamed over glass noodles in a clay pot with soy and oyster sauce."
+    },
+    {
+      "id": "moo-ping",
+      "name_local": "หมูปิ้ง",
+      "name_en": "Moo Ping (grilled pork skewers)",
+      "name_zh": "泰式烤猪肉串",
+      "aliases": [
+        "mu ping"
+      ],
+      "region": "Thailand",
+      "ingredients": [
+        "pork skewers",
+        "soy marinade",
+        "coconut milk in marinade",
+        "sticky rice"
+      ],
+      "allergens": [
+        "soy"
+      ],
+      "allergens_conditional": [
+        "fish (fish sauce in marinade)",
+        "gluten (soy sauce)"
+      ],
+      "is_halal": false,
+      "spice_level": 1,
+      "tourist_friendly": 5,
+      "notes": "Charcoal pork skewers with a soy marinade, the breakfast staple with sticky rice."
+    },
+    {
+      "id": "luk-chin-ping",
+      "name_local": "ลูกชิ้นปิ้ง",
+      "name_en": "Grilled Meatballs (skewers)",
+      "name_zh": "泰式烤肉丸串",
+      "aliases": [
+        "luk chin ping"
+      ],
+      "region": "Thailand",
+      "ingredients": [
+        "fish balls or pork balls",
+        "grilled and basted",
+        "sweet chili dip"
+      ],
+      "allergens": [
+        "fish"
+      ],
+      "allergens_conditional": [
+        "gluten (ball binders)",
+        "shellfish (shrimp-based balls)"
+      ],
+      "is_halal": false,
+      "spice_level": 1,
+      "tourist_friendly": 4,
+      "notes": "Market skewers of bouncy balls; fish-ball versions obviously carry fish."
+    },
+    {
+      "id": "pathongko",
+      "name_local": "ปาท่องโก๋",
+      "name_en": "Pathongko (fried dough sticks)",
+      "name_zh": "泰式油条",
+      "aliases": [
+        "pa thong ko"
+      ],
+      "region": "Thailand",
+      "ingredients": [
+        "fried wheat dough sticks",
+        "condensed milk dip / sangkhaya"
+      ],
+      "allergens": [
+        "gluten"
+      ],
+      "allergens_conditional": [
+        "dairy (condensed milk dip)",
+        "egg (some batters)"
+      ],
+      "is_halal": false,
+      "spice_level": 0,
+      "tourist_friendly": 4,
+      "notes": "Crisp Chinese-style dough sticks for congee or sweet dips."
+    },
+    {
+      "id": "khanom-bueang",
+      "name_local": "ขนมเบื้อง",
+      "name_en": "Khanom Bueang (crispy crepes)",
+      "name_zh": "泰式脆饼",
+      "aliases": [
+        "khanom buang"
+      ],
+      "region": "Thailand",
+      "ingredients": [
+        "thin crispy crepe",
+        "egg threads or savory shrimp filling",
+        "coconut",
+        "sugar"
+      ],
+      "allergens": [
+        "egg"
+      ],
+      "allergens_conditional": [
+        "peanut (savory versions)",
+        "shellfish (savory shrimp filling)",
+        "gluten (some batters)"
+      ],
+      "is_halal": false,
+      "spice_level": 0,
+      "tourist_friendly": 4,
+      "notes": "Lacy market crepes, sweet with egg-coconut or savory with shrimp."
+    },
+    {
+      "id": "bua-loi",
+      "name_local": "บัวลอย",
+      "name_en": "Bua Loi (rice balls in coconut milk)",
+      "name_zh": "椰汁汤圆",
+      "aliases": [
+        "bua loi"
+      ],
+      "region": "Thailand",
+      "ingredients": [
+        "rice flour balls with taro/pumpkin",
+        "coconut milk",
+        "palm sugar"
+      ],
+      "allergens": [],
+      "allergens_conditional": [
+        "egg (egg-enriched coconut base in some shops)"
+      ],
+      "is_halal": false,
+      "spice_level": 0,
+      "tourist_friendly": 4,
+      "notes": "Warm coconut milk with chewy colored rice balls."
+    },
+    {
+      "id": "khanom-krok",
+      "name_local": "ขนมครก",
+      "name_en": "Khanom Krok (coconut pancakes)",
+      "name_zh": "泰式椰香小煎饼",
+      "aliases": [
+        "khanom krok"
+      ],
+      "region": "Thailand",
+      "ingredients": [
+        "coconut rice batter pancakes",
+        "egg",
+        "coconut cream",
+        "spring onion or corn topping"
+      ],
+      "allergens": [
+        "egg"
+      ],
+      "allergens_conditional": [
+        "gluten (some batters use wheat flour)"
+      ],
+      "is_halal": false,
+      "spice_level": 0,
+      "tourist_friendly": 4,
+      "notes": "Bite-size coconut pancakes griddled in a dimpled iron, crisp-edged."
+    },
+    {
+      "id": "khanom-mo-kaeng",
+      "name_local": "ขนมหม้อแกง",
+      "name_en": "Khanom Mo Kaeng (baked coconut custard)",
+      "name_zh": "泰式椰蛋布丁",
+      "aliases": [
+        "khanom moh gaeng"
+      ],
+      "region": "Thailand",
+      "ingredients": [
+        "coconut milk",
+        "egg",
+        "palm sugar",
+        "flour",
+        "fried shallot topping"
+      ],
+      "allergens": [
+        "egg"
+      ],
+      "allergens_conditional": [
+        "gluten (flour in the custard)"
+      ],
+      "is_halal": false,
+      "spice_level": 0,
+      "tourist_friendly": 3,
+      "notes": "Set baked custard of coconut, egg and palm sugar under crunchy onions."
+    },
+    {
+      "id": "sangkhaya",
+      "name_local": "สังขยา",
+      "name_en": "Sangkhaya (coconut custard)",
+      "name_zh": "泰式椰子蛋奶冻",
+      "aliases": [
+        "sangkhaya"
+      ],
+      "region": "Thailand",
+      "ingredients": [
+        "coconut milk custard",
+        "egg",
+        "palm sugar",
+        "pandan"
+      ],
+      "allergens": [
+        "egg"
+      ],
+      "allergens_conditional": [
+        "gluten (served with bread/roti)",
+        "dairy (milk variants)"
+      ],
+      "is_halal": false,
+      "spice_level": 0,
+      "tourist_friendly": 4,
+      "notes": "Silky coconut-egg custard made for dipping fried breads."
+    },
+    {
+      "id": "thong-yip",
+      "name_local": "ทองหยิบ",
+      "name_en": "Thong Yip (pinched gold)",
+      "name_zh": "黄金蛋黄丝（捏金）",
+      "aliases": [
+        "thong yip"
+      ],
+      "region": "Thailand",
+      "ingredients": [
+        "egg yolk threads pinched into petals",
+        "jasmine sugar syrup",
+        "flour"
+      ],
+      "allergens": [
+        "egg"
+      ],
+      "allergens_conditional": [
+        "gluten (batter flour)"
+      ],
+      "is_halal": false,
+      "spice_level": 0,
+      "tourist_friendly": 3,
+      "notes": "Portuguese-derived auspicious sweet of pinched egg-yolk gold."
+    },
+    {
+      "id": "foi-thong",
+      "name_local": "ฝอยทอง",
+      "name_en": "Foi Thong (golden threads)",
+      "name_zh": "黄金蛋丝",
+      "aliases": [
+        "foi thong"
+      ],
+      "region": "Thailand",
+      "ingredients": [
+        "egg yolk threads",
+        "jasmine sugar syrup"
+      ],
+      "allergens": [
+        "egg"
+      ],
+      "allergens_conditional": [],
+      "is_halal": false,
+      "spice_level": 0,
+      "tourist_friendly": 3,
+      "notes": "Fine golden egg threads in fragrant syrup, a royal-dessert legacy."
+    },
+    {
+      "id": "lod-chong",
+      "name_local": "ลอดช่อง",
+      "name_en": "Lod Chong (pandan noodles in coconut milk)",
+      "name_zh": "椰汁班兰粉丝",
+      "aliases": [
+        "lot chong",
+        "lod chong singapore"
+      ],
+      "region": "Thailand",
+      "ingredients": [
+        "pandan rice-flour noodles",
+        "coconut milk",
+        "palm sugar",
+        "ice"
+      ],
+      "allergens": [],
+      "allergens_conditional": [],
+      "is_halal": false,
+      "spice_level": 0,
+      "tourist_friendly": 4,
+      "notes": "Cool green pandan noodles in sweet coconut milk over ice."
+    },
+    {
+      "id": "kluai-buat-chi",
+      "name_local": "กล้วยบวชชี",
+      "name_en": "Banana in Coconut Milk",
+      "name_zh": "椰汁香蕉",
+      "aliases": [
+        "kluai buat chi"
+      ],
+      "region": "Thailand",
+      "ingredients": [
+        "banana",
+        "coconut milk",
+        "palm sugar",
+        "salt"
+      ],
+      "allergens": [],
+      "allergens_conditional": [],
+      "is_halal": false,
+      "spice_level": 0,
+      "tourist_friendly": 4,
+      "notes": "Poached banana in lightly sweetened coconut milk."
+    },
+    {
+      "id": "tub-tim-grop",
+      "name_local": "ทับทิมกรอบ",
+      "name_en": "Tub Tim Grop (red ruby dessert)",
+      "name_zh": "红宝石马蹄椰汁",
+      "aliases": [
+        "thapthim krop"
+      ],
+      "region": "Thailand",
+      "ingredients": [
+        "water chestnut in red tapioca coat",
+        "coconut milk",
+        "syrup",
+        "ice",
+        "jackfruit (optional)"
+      ],
+      "allergens": [],
+      "allergens_conditional": [],
+      "is_halal": false,
+      "spice_level": 0,
+      "tourist_friendly": 4,
+      "notes": "Crunchy ruby-coated water chestnuts in iced coconut milk."
+    },
+    {
+      "id": "cha-yen",
+      "name_local": "ชาเย็น",
+      "name_en": "Thai Iced Tea",
+      "name_zh": "泰式奶茶",
+      "aliases": [
+        "cha yen",
+        "thai tea"
+      ],
+      "region": "Thailand",
+      "ingredients": [
+        "black tea",
+        "spices",
+        "condensed milk",
+        "evaporated milk",
+        "ice"
+      ],
+      "allergens": [
+        "dairy"
+      ],
+      "allergens_conditional": [],
+      "is_halal": false,
+      "spice_level": 0,
+      "tourist_friendly": 5,
+      "notes": "Orange-hued spiced tea over ice; condensed and evaporated milk are core ingredients."
+    },
+    {
+      "id": "oliang",
+      "name_local": "โอเลี้ยง",
+      "name_en": "Oliang (Thai iced coffee)",
+      "name_zh": "泰式冰咖啡",
+      "aliases": [
+        "o liang"
+      ],
+      "region": "Thailand",
+      "ingredients": [
+        "coffee",
+        "tamarind-seed/ngua supplement in traditional blends",
+        "sugar",
+        "ice"
+      ],
+      "allergens": [],
+      "allergens_conditional": [
+        "dairy (milk versions sold alongside)"
+      ],
+      "is_halal": false,
+      "spice_level": 0,
+      "tourist_friendly": 3,
+      "notes": "Old-school Thai black iced coffee; milk versions also circulate under similar names."
+    },
+    {
+      "id": "nam-maprao",
+      "name_local": "น้ำมะพร้าว",
+      "name_en": "Young Coconut Juice",
+      "name_zh": "青椰汁",
+      "aliases": [
+        "nam maphrao"
+      ],
+      "region": "Thailand",
+      "ingredients": [
+        "young coconut juice",
+        "coconut flesh",
+        "ice"
+      ],
+      "allergens": [],
+      "allergens_conditional": [],
+      "is_halal": false,
+      "spice_level": 0,
+      "tourist_friendly": 4,
+      "notes": "Fresh young coconut juice served in the shell."
     }
   ]
 }
