@@ -10,7 +10,7 @@
 
 - [x] TH 泰国（现有 12 + 新增 18 → 30；来源：Wikipedia List of Thai dishes 泰文原名表 + agent-reach web 检索糯米饭习俗）
 - [x] ID 印尼（现有 10 + 新增 20 → 30；来源：agent-reach web 检索 Wikivoyage Indonesian cuisine 等）
-- [ ] VN 越南（新建 30）
+- [x] VN 越南（新建 30；来源：agent-reach web 检索 Vietnam Tourism 21 must-try dishes）
 - [ ] JP 日本（新建 30）
 - [ ] KR 韩国（新建 30）
 - [ ] MY 马来西亚（新建 30）
@@ -31,6 +31,7 @@
 
 - 2026-12-09：建分支 `feat/asia-trivia-expansion`；TH 完成（+18 → 30，含泰文原名与กรุงเทพฯ 等别名），Node harness 全绿。
 - 2026-12-09：ID 完成（+20 → 30，含巴厘岛/日惹/爪哇等别名），Node harness 全绿。
+- 2026-12-09：VN 完成（新建 30，含河内/西贡河粉差异、会安高楼面等），Node harness 全绿。
 
 ## 已定规则（沿用已合并设计）
 
