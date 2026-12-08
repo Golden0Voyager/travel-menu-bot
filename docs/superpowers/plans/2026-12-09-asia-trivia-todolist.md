@@ -12,7 +12,7 @@
 - [x] ID 印尼（现有 10 + 新增 20 → 30；来源：agent-reach web 检索 Wikivoyage Indonesian cuisine 等）
 - [x] VN 越南（新建 30；来源：agent-reach web 检索 Vietnam Tourism 21 must-try dishes）
 - [x] JP 日本（新建 30；来源：agent-reach web 检索核对天妇罗起源、大阪烧做法差异）
-- [ ] KR 韩国（新建 30）
+- [x] KR 韩国（新建 30；来源：agent-reach web 检索核对 LA 排骨来历与腌泡菜习俗）
 - [ ] MY 马来西亚（新建 30）
 - [ ] SG 新加坡（新建 30）
 - [ ] PH 菲律宾（新建 30）
@@ -33,6 +33,7 @@
 - 2026-12-09：ID 完成（+20 → 30，含巴厘岛/日惹/爪哇等别名），Node harness 全绿。
 - 2026-12-09：VN 完成（新建 30，含河内/西贡河粉差异、会安高楼面等），Node harness 全绿。
 - 2026-12-09：JP 完成（新建 30，含拉面流派、跨年荞麦面、大阪烧南北差异等）；「识别不了」示例改用巴西。
+- 2026-12-09：KR 完成（新建 30，含腌泡菜仪式、LA 排骨、泡菜冰箱等），Node harness 全绿。
 
 ## 已定规则（沿用已合并设计）
 
