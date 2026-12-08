@@ -1698,6 +1698,7 @@ def test_h5_allergen_picker_progressive_disclosure(mobile_client):
 def test_h5_loading_trivia_structure(mobile_client):
     """等待页冷知识：纯逻辑脚本块、三个池与 3 秒节奏都要存在。"""
     html = mobile_client.get("/app").text
+    assert 'id="loading-trivia"' in html
     assert "var FOOD_TRIVIA" in html
     assert "var TRIVIA_INTERVAL = 3000" in html
     for key in ("TH:", "ID:", "WORLD:"):
