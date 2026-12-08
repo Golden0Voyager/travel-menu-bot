@@ -75,6 +75,9 @@ main{flex:1;padding:0 18px 96px}
 @keyframes spin{to{transform:rotate(360deg)}}
 .loading-title{font-size:16px;font-weight:600}
 .loading-steps{font-size:12.5px;color:var(--muted);text-align:center;padding:0 30px}
+.loading-trivia{margin-top:4px;padding:0 28px;max-width:340px;font-size:13px;line-height:1.55;color:var(--muted);text-align:center;opacity:1;transition:opacity .3s;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.loading-trivia.fade{opacity:0}
+@media (prefers-reduced-motion: reduce){.loading-trivia{transition:none}}
 .tabbar{position:fixed;bottom:0;left:0;right:0;max-width:640px;margin:0 auto;display:flex;background:var(--surface);border-top:1px solid var(--line-soft);padding:8px 8px calc(8px + env(safe-area-inset-bottom,0px))}
 .tab{flex:1;border:0;background:none;font-size:12.5px;color:var(--muted);padding:8px 0;font-weight:600;min-height:48px}
 .tab.active{color:var(--brand)}
@@ -191,10 +194,128 @@ select{width:100%;border:1px solid var(--line);border-radius:12px;padding:12px;f
   <div class="spinner" aria-hidden="true"></div>
   <div class="loading-title" id="loading-title">正在解析菜单…</div>
   <div class="loading-steps" id="loading-steps" aria-live="off">上传图片</div>
+  <p class="loading-trivia" id="loading-trivia" aria-live="off"></p>
 </div>
 <div id="toast" class="toast" role="status" aria-live="polite"></div>
 <input type="file" id="file-camera" class="file-input" accept="image/*" aria-label="拍摄菜单照片">
 <input type="file" id="file-album" class="file-input" accept="image/*" aria-label="从相册选择菜单照片">
+<script>
+(function () {
+  "use strict";
+
+  var TRIVIA_INTERVAL = 3000;
+  var HEAD_COUNT = 3;
+  var REGIONS = {
+    TH: ["thailand", "th", "泰国", "曼谷", "bangkok", "清迈", "chiang mai", "普吉", "phuket"],
+    ID: ["indonesia", "id", "印度尼西亚", "印尼", "巴厘", "bali", "雅加达", "jakarta"]
+  };
+  var FOOD_TRIVIA = {
+    TH: [
+      "冬阴功的「功」是虾：Tom yum goong 就是酸辣虾汤，纯鸡汤版本叫 Tom yum gai。",
+      "泰国菜讲究「酸、甜、咸、辣」四味平衡，靠罗望子、棕榈糖、鱼露和辣椒调出来。",
+      "青咖喱的绿色来自青辣椒，不是青柠，所以颜色越深通常越辣。",
+      "泰式奶茶的橙色来自茶粉本身，不是奶的颜色。",
+      "芒果糯米饭用椰浆而不是牛奶，甜中带咸是泰国甜点的常见做法。",
+      "青木瓜沙拉（som tam）源自老挝，被泰国东北部发扬光大，辣度可以点到「三颗辣椒」。",
+      "泰北咖喱面（khao soi）沿滇缅商路传入，汤底含椰浆，上面常配酸菜和红葱。",
+      "泰国南部的马沙曼咖喱受波斯与印度影响，是泰国菜里少见的偏甜咖喱。",
+      "船面最早是运河边船家卖的，一碗只有一两口，老饕会一次点好几碗。",
+      "泰语「mai pet」是不要辣，但厨房常理解成「少辣」。",
+      "泰国人吃饭常用叉子和勺子，叉子只负责把食物推上勺子，不直接入口。",
+      "泰式炒河粉（pad thai）是泰国近代推广本国饮食的代表菜，酸甜咸香全靠罗望子、鱼露和棕榈糖。"
+    ],
+    ID: [
+      "仁当（rendang）源自西苏门答腊的米南加保人，椰浆要慢煮到收干，常作为节庆菜。",
+      "印尼炒饭（nasi goreng）字面意思就是「炒饭」，常配煎蛋和虾片。",
+      "沙爹（satay）的酱汁多用花生和椰浆，各地甜度不同，马都拉的沙爹偏甜。",
+      "加多加多（gado-gado）是印尼的蔬菜沙拉，用花生酱汁拌匀，口感浓郁。",
+      "天贝（tempeh）是源自爪哇的发酵大豆制品，家庭作坊至今仍用香蕉叶包裹发酵。",
+      "索多汤（soto）各地配方差别很大，爪哇的偏清汤，巴厘岛的常加椰浆。",
+      "肉丸汤（bakso）是印尼国民小吃，街头摊贩敲碗的声音就是招牌。",
+      "虾片（kerupuk）是印尼餐桌的背景音，咬起来咔嚓作响，几乎每顿都有。",
+      "印尼甜酱油（kecap manis）浓稠带焦糖香，是炒饭和沙爹的灵魂。",
+      "参巴酱（sambal）种类极多，几乎每家餐厅都有自己的配方。"
+    ],
+    WORLD: [
+      "意大利人直到近代才普遍把番茄当食物，早期欧洲人觉得它有毒性。",
+      "「咖喱」这个词来自泰米尔语 kari，英国人把它带回欧洲后成了泛称。",
+      "辣椒原产美洲，明朝才传入中国，四川人吃辣的历史比想象中短。",
+      "日本寿司原本是发酵保存鱼的方式，醋饭版本是后来的快捷做法。",
+      "法国可颂源自奥地利的 kipferl，不是土生土长的法国面包。",
+      "越南法棍（bánh mì）是法国殖民时期面包与本地食材的结合。",
+      "土耳其冰淇淋用兰茎粉增加韧性，所以能拉得很长。",
+      "印度香料奶茶（masala chai）里的 chai 就是「茶」的意思。",
+      "英文 chocolate 来自纳瓦特尔语的 xocolātl。",
+      "韩国泡菜的辣红版本要到辣椒传入东亚之后才出现。",
+      "埃塞俄比亚的 injera 用苔麸发酵，本身带酸味。",
+      "西班牙海鲜饭的藏红花是世界上最贵的香料之一。",
+      "德国酸菜并非德国独有，东欧和中国东北都有类似做法。",
+      "味噌、酱油、鱼露都是发酵调味料，发酵程度决定鲜味。",
+      "世界上最早的面条证据在中国青海，距今约四千年。",
+      "咖啡最早在也门被大规模种植，后来才传到欧洲。",
+      "秘鲁的 ceviche 靠柑橘汁「腌熟」鱼肉，不是加热。",
+      "印度薄饼（naan）传统上多在馕坑（tandoor）里贴烤。",
+      "摩洛哥的塔吉锅盖子能回收蒸汽，适合缺水地区慢炖。",
+      "泰国、越南、老挝都有鱼露，但发酵时间和咸度不同，风味各有性格。",
+      "印度人说的 masala 是「香料组合」，每家每户的配方都不一样。",
+      "墨西哥玉米饼用碱水处理玉米（nixtamalización），更香也更好消化。",
+      "日本人吃拉面时发出吸溜声，被视为对厨师的赞赏。",
+      "越南咖啡用滴漏壶加炼乳，这套喝法来自殖民时期的物资条件。",
+      "摩洛哥人待客会连倒三杯薄荷茶，说法是「第一杯苦如人生，第二杯浓如爱情，第三杯淡如死亡」。",
+      "意大利人说的 al dente 指面条咬起来还有一点硬芯，煮过头会被视为失礼。"
+    ]
+  };
+
+  function pool(country) {
+    var value = String(country === null || country === undefined ? "" : country).trim().toLowerCase();
+    if (!value) return null;
+    for (var key in REGIONS) {
+      if (REGIONS[key].indexOf(value) >= 0) return key;
+    }
+    return null;
+  }
+
+  function shuffle(list) {
+    var copy = list.slice();
+    for (var i = copy.length - 1; i > 0; i--) {
+      var j = Math.floor(Math.random() * (i + 1));
+      var tmp = copy[i];
+      copy[i] = copy[j];
+      copy[j] = tmp;
+    }
+    return copy;
+  }
+
+  function createRotation(country) {
+    var key = pool(country);
+    var head = shuffle(key ? FOOD_TRIVIA[key] : FOOD_TRIVIA.WORLD).slice(0, HEAD_COUNT);
+    var tail = shuffle(FOOD_TRIVIA.WORLD.filter(function (text) { return head.indexOf(text) < 0; }));
+    var queue = head.concat(tail);
+    var index = 0;
+    var last = "";
+    return {
+      next: function () {
+        if (index >= queue.length) {
+          queue = shuffle(FOOD_TRIVIA.WORLD);
+          if (queue[0] === last) queue.push(queue.shift());
+          index = 0;
+        }
+        last = queue[index];
+        index += 1;
+        return last;
+      }
+    };
+  }
+
+  window.TMB_TRIVIA = {
+    interval: TRIVIA_INTERVAL,
+    data: FOOD_TRIVIA,
+    regions: REGIONS,
+    pool: pool,
+    createRotation: createRotation
+  };
+})();
+</script>
 <script>
 (function () {
   "use strict";
@@ -236,6 +357,9 @@ select{width:100%;border:1px solid var(--line);border-radius:12px;padding:12px;f
   var lastTab = "home";
   var loadingTimer = null;
   var toastTimer = null;
+  var triviaTimer = null;
+  var triviaFadeTimer = null;
+  var triviaRotation = null;
 
   function esc(v) {
     if (v === null || v === undefined) return "";
@@ -557,6 +681,57 @@ select{width:100%;border:1px solid var(--line);border-radius:12px;padding:12px;f
     window.scrollTo(0, 0);
   }
 
+  function triviaAnimate() {
+    try {
+      return !(window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches);
+    } catch (e) {
+      return true;
+    }
+  }
+
+  function setTriviaText(text, animate) {
+    var el = $("#loading-trivia");
+    if (!el) return;
+    if (triviaFadeTimer) {
+      clearTimeout(triviaFadeTimer);
+      triviaFadeTimer = null;
+    }
+    if (animate) {
+      el.classList.add("fade");
+      triviaFadeTimer = setTimeout(function () {
+        el.textContent = text;
+        el.classList.remove("fade");
+        triviaFadeTimer = null;
+      }, 150);
+    } else {
+      el.classList.remove("fade");
+      el.textContent = text;
+    }
+  }
+
+  function startTrivia(country) {
+    stopTrivia();
+    var T = window.TMB_TRIVIA;
+    if (!T) return;
+    triviaRotation = T.createRotation(country);
+    var animate = triviaAnimate();
+    setTriviaText(triviaRotation.next(), false);
+    triviaTimer = setInterval(function () {
+      setTriviaText(triviaRotation.next(), animate);
+    }, T.interval);
+  }
+
+  function stopTrivia() {
+    if (triviaTimer) {
+      clearInterval(triviaTimer);
+      triviaTimer = null;
+    }
+    if (triviaFadeTimer) {
+      clearTimeout(triviaFadeTimer);
+      triviaFadeTimer = null;
+    }
+  }
+
   function showLoading() {
     $("#loading").classList.remove("hidden");
     $("#loading-title").textContent = "正在解析菜单…";
@@ -567,11 +742,13 @@ select{width:100%;border:1px solid var(--line);border-radius:12px;padding:12px;f
       i = (i + 1) % STEPS.length;
       $("#loading-steps").textContent = STEPS[i];
     }, 2200);
+    startTrivia(profile && profile.destination_country);
   }
 
   function hideLoading() {
     $("#loading").classList.add("hidden");
     clearInterval(loadingTimer);
+    stopTrivia();
   }
 
   function sleep(ms) {
