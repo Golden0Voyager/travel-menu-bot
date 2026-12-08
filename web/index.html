@@ -80,6 +80,14 @@ main{flex:1;padding:0 18px 96px}
 .tab.active{color:var(--brand)}
 .section-title{display:block;font-size:13px;color:var(--muted);font-weight:600;margin:18px 2px 8px;letter-spacing:.3px}
 .alg-grid{display:grid;grid-template-columns:repeat(2,1fr);gap:8px}
+[hidden]{display:none !important}
+.allergen-selected{display:flex;flex-wrap:wrap;gap:6px;margin:4px 2px 12px}
+.allergen-selected .tag{display:inline-flex;align-items:center;gap:6px;background:var(--brand-soft);color:var(--brand);border:1px solid var(--brand);border-radius:999px;padding:6px 10px;font-size:12.5px;font-weight:600}
+.allergen-selected .tag button{border:0;background:none;color:inherit;font-size:15px;line-height:1;padding:2px 4px;min-height:24px;min-width:24px}
+.allergen-selected .tag-empty{font-size:12.5px;color:var(--muted)}
+.custom-row{display:flex;gap:8px}
+.custom-row input{flex:1;min-width:0;border:1px solid var(--line);border-radius:12px;padding:12px;font-size:15px;background:var(--surface);color:var(--ink);min-height:48px}
+.custom-row .primary{width:auto;flex:0 0 auto;margin-top:0;padding:0 20px}
 .alg{border:1px solid var(--line);background:var(--surface);border-radius:12px;padding:12px;font-size:13.5px;color:var(--muted);text-align:left;min-height:48px}
 .alg.on{border-color:var(--brand);background:var(--brand-soft);color:var(--brand);font-weight:600}
 .primary{width:100%;border:0;background:#0f6b60;color:#fff;border-radius:14px;padding:14px;font-size:15px;font-weight:600;margin-top:16px;min-height:48px}
@@ -138,7 +146,17 @@ select{width:100%;border:1px solid var(--line);border-radius:12px;padding:12px;f
     </section>
     <section id="view-me" class="view" aria-label="我的设置">
       <h2 class="section-title">我的过敏原</h2>
-      <div class="alg-grid" id="alg-grid"></div>
+      <p class="hint" id="allergen-dirty" role="status" style="text-align:left" hidden>有未保存的修改</p>
+      <div class="allergen-selected" id="allergen-selected" aria-label="已选过敏原"></div>
+      <div class="alg-grid" id="allergen-common"></div>
+      <button class="ghost-btn" type="button" id="allergen-more" aria-expanded="false" aria-controls="allergen-more-grid" style="width:100%;margin-top:8px">更多过敏原（8）</button>
+      <div class="alg-grid" id="allergen-more-grid" hidden style="margin-top:8px"></div>
+      <label class="section-title" for="allergen-custom" style="margin-top:14px">自定义过敏原</label>
+      <div class="custom-row">
+        <input id="allergen-custom" type="text" maxlength="180" placeholder="例如：芒果、味精、乳糖" autocomplete="off" />
+        <button class="primary" type="button" id="allergen-custom-add">添加</button>
+      </div>
+      <p class="hint" id="allergen-custom-error" role="alert" style="text-align:left" hidden></p>
       <label class="section-title" for="lang-select">翻译成</label>
       <select id="lang-select">
         <option value="zh">中文</option>
@@ -189,6 +207,10 @@ select{width:100%;border:1px solid var(--line);border-radius:12px;padding:12px;f
     ["Mollusk", "贝类"], ["Sesame", "芝麻"], ["Sulfite", "亚硫酸盐"], ["Mustard", "芥末"],
     ["Celery", "芹菜"], ["Lupin", "羽扇豆"]
   ];
+  var ALLERGEN_COMMON = ["Peanut", "Shellfish", "Fish", "Egg", "Milk", "Tree Nut"];
+  var ALLERGEN_MORE = ["Soy", "Wheat", "Mollusk", "Sesame", "Sulfite", "Mustard", "Celery", "Lupin"];
+  var MAX_ALLERGEN_TAGS = 20;
+  var MAX_ALLERGEN_CHARS = 180;
   var ATTR = { Vegan: "纯素", Vegetarian: "素食", Halal: "清真", Kosher: "洁食", GF: "无麸质", DF: "无乳", NF: "无坚果" };
   var TYPE_LABEL = { menu: "菜单", dish: "菜品", bill: "账单", unknown: "其他" };
   var TYPE_ICON = { menu: "🍽", dish: "🥢", bill: "🧾", unknown: "🖼" };
@@ -343,18 +365,42 @@ select{width:100%;border:1px solid var(--line);border-radius:12px;padding:12px;f
 
   function paintAllergens(list) {
     selected = list.slice();
-    var grid = $("#alg-grid");
+    renderAllergenPicker();
+  }
+
+  function renderAllergenPicker() {
+    renderAllergenGrid($("#allergen-common"), ALLERGEN_COMMON);
+    renderAllergenGrid($("#allergen-more-grid"), ALLERGEN_MORE);
+  }
+
+  function renderAllergenGrid(grid, keys) {
+    if (!grid) return;
     grid.innerHTML = "";
-    ALLERGENS.forEach(function (pair) {
+    keys.forEach(function (key) {
       var b = document.createElement("button");
       b.type = "button";
-      var isOn = selected.indexOf(pair[0]) >= 0;
+      var isOn = selected.indexOf(key) >= 0;
       b.className = "alg" + (isOn ? " on" : "");
-      b.dataset.key = pair[0];
+      b.dataset.key = key;
       b.setAttribute("aria-pressed", isOn ? "true" : "false");
-      b.textContent = pair[1];
+      b.textContent = allergenLabel(key);
       grid.appendChild(b);
     });
+  }
+
+  function toggleAllergen(key) {
+    var idx = selected.indexOf(key);
+    if (idx >= 0) selected.splice(idx, 1); else selected.push(key);
+    renderAllergenPicker();
+  }
+
+  function toggleAllergenMore() {
+    var btn = $("#allergen-more");
+    var grid = $("#allergen-more-grid");
+    if (!btn || !grid) return;
+    var open = grid.hidden;
+    grid.hidden = !open;
+    btn.setAttribute("aria-expanded", open ? "true" : "false");
   }
 
   function switchTab(name) {
@@ -694,14 +740,10 @@ select{width:100%;border:1px solid var(--line);border-radius:12px;padding:12px;f
     })(tabs[t]);
   }
 
-  $("#alg-grid").addEventListener("click", function (e) {
+  $("#view-me").addEventListener("click", function (e) {
     var b = e.target.closest(".alg");
-    if (!b) return;
-    var key = b.dataset.key;
-    var idx = selected.indexOf(key);
-    if (idx >= 0) selected.splice(idx, 1); else selected.push(key);
-    b.classList.toggle("on");
-    b.setAttribute("aria-pressed", idx >= 0 ? "false" : "true");
+    if (b) { toggleAllergen(b.dataset.key); return; }
+    if (e.target.closest("#allergen-more")) toggleAllergenMore();
   });
 
   $("#history-list").addEventListener("click", function (e) {
