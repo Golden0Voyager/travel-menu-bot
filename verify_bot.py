@@ -1668,6 +1668,29 @@ def test_h5_provider_debug_option_is_served(mobile_client):
     assert "deepseek-ai/DeepSeek-V4.1-Flash-1017" in resp.text
 
 
+def test_h5_allergen_picker_progressive_disclosure(mobile_client):
+    """设置页应只默认展示 6 个常见项，其余收起，并支持自定义输入。"""
+    html = mobile_client.get("/app").text
+    for element_id in (
+        "allergen-selected",
+        "allergen-common",
+        "allergen-more",
+        "allergen-more-grid",
+        "allergen-custom",
+        "allergen-custom-add",
+        "allergen-custom-error",
+        "allergen-dirty",
+    ):
+        assert f'id="{element_id}"' in html
+    assert 'var ALLERGEN_COMMON = ["Peanut", "Shellfish", "Fish", "Egg", "Milk", "Tree Nut"]' in html
+    assert (
+        'var ALLERGEN_MORE = ["Soy", "Wheat", "Mollusk", "Sesame", "Sulfite", "Mustard", "Celery", "Lupin"]'
+        in html
+    )
+    assert "var MAX_ALLERGEN_TAGS = 20" in html
+    assert "var MAX_ALLERGEN_CHARS = 180" in html
+
+
 def test_compress_image_respects_max_dim_argument():
     """_compress_image(max_dim=1536) 应把最长边压到 1536（评测对比预处理用）。"""
     from io import BytesIO
