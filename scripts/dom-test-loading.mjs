@@ -379,7 +379,7 @@ scenario("覆盖层打开时立即显示泰国冷知识，前 3 条不重复，�
 });
 
 scenario("目的地识别不了时第一条就是世界池内容", async () => {
-  const p = makePage({ country: "Japan" });
+  const p = makePage({ country: "Brazil" });
   await p.flush();
   p.fireFile();
   assert(T.data.WORLD.includes(p.trivia()), `第一条应进世界池: ${p.trivia()}`);
