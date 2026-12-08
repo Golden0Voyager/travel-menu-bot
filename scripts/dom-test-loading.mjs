@@ -47,6 +47,19 @@ scenario("目的地归一化：印尼写法都落到印尼池", () => {
   }
 });
 
+scenario("目的地归一化：越南写法都落到越南池", () => {
+  for (const country of ["Vietnam", "VN", "越南", "河内", "hanoi", "胡志明市", "西贡", "saigon", "会安", "hoi an", "việt nam"]) {
+    eq(T.pool(country), "VN", `pool(${JSON.stringify(country)})`);
+  }
+});
+
+scenario("越南：前 3 条来自越南池且不重复", () => {
+  const rotation = T.createRotation("Vietnam");
+  const head = [rotation.next(), rotation.next(), rotation.next()];
+  for (const text of head) assert(T.data.VN && T.data.VN.includes(text), `不在越南池: ${text}`);
+  eq(new Set(head).size, 3, "前 3 条应互不相同");
+});
+
 scenario("目的地为空或识别不了时返回 null", () => {
   for (const country of ["", "   ", null, undefined, "Japan", "法国"]) {
     eq(T.pool(country), null, `pool(${JSON.stringify(country)})`);
@@ -56,6 +69,7 @@ scenario("目的地为空或识别不了时返回 null", () => {
 scenario("三个池的数量与节奏符合 spec", () => {
   eq(T.data.TH.length, 30, "泰国池数量");
   eq(T.data.ID.length, 30, "印尼池数量");
+  eq((T.data.VN || []).length, 30, "越南池数量");
   eq(T.data.WORLD.length, 26, "世界池数量");
   eq(T.interval, 3000, "轮播间隔");
 });
