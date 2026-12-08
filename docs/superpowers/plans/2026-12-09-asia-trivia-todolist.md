@@ -23,9 +23,10 @@
 
 ## 收尾
 
-- [ ] WORLD 池复核：亚洲相关条目与新国家池去重（同文案不跨池重复）
-- [ ] 跑全量测试 + ruff，截图更新（`docs/assets/`）
-- [ ] 更新 HANDOFF.md / TASKS.md，开 PR
+- [x] WORLD 池复核：全库审计无池内/跨池同文案重复（386 条、≤60 字、无过敏措辞）
+- [x] 跑全量测试 + ruff，截图更新（`docs/assets/2026-12-09-asia-trivia.png`）
+- [x] 更新 HANDOFF.md / TASKS.md
+- [ ] 开 PR（待用户拍板；本地分支未推送）
 
 ## 进度记录
 
