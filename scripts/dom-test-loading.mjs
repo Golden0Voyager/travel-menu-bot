@@ -101,9 +101,288 @@ scenario("每条冷知识最多两行能放下（不超过 60 个字符）", () 
   }
 });
 
+// ---------------------------------------------------------------- DOM 场景
+// 复用 allergen 测试的 DOM stub 思路，把主脚本和 TMB_TRIVIA 一起求值，
+// 并注入假定时器来手动推进冷知识轮播。
+
+class El {
+  constructor(tag = "div", id = "") {
+    this.tagName = String(tag).toUpperCase();
+    this.id = id;
+    this.children = [];
+    this.parentNode = null;
+    this.className = "";
+    this.dataset = {};
+    this.attrs = {};
+    this.hidden = false;
+    this.value = "";
+    this.listeners = {};
+    this._text = "";
+    this.classList = {
+      add: (c) => {
+        const parts = new Set(this.className.split(/\s+/).filter(Boolean));
+        parts.add(c);
+        this.className = [...parts].join(" ");
+      },
+      remove: (c) => {
+        this.className = this.className.split(/\s+/).filter((x) => x && x !== c).join(" ");
+      },
+      contains: (c) => this.className.split(/\s+/).includes(c),
+      toggle: (c, force) => {
+        const on = force === undefined ? !this.classList.contains(c) : !!force;
+        if (on) this.classList.add(c);
+        else this.classList.remove(c);
+        return on;
+      },
+    };
+  }
+  get innerHTML() {
+    return this._html || "";
+  }
+  set innerHTML(v) {
+    this._html = String(v);
+    if (v === "") this.children = [];
+  }
+  get textContent() {
+    return this._text + this.children.map((c) => c.textContent).join("");
+  }
+  set textContent(v) {
+    this._text = String(v);
+    this.children = [];
+  }
+  appendChild(child) {
+    child.parentNode = this;
+    this.children.push(child);
+    return child;
+  }
+  setAttribute(k, v) {
+    this.attrs[k] = String(v);
+  }
+  getAttribute(k) {
+    return this.attrs[k];
+  }
+  removeAttribute(k) {
+    delete this.attrs[k];
+  }
+  addEventListener(type, fn) {
+    (this.listeners[type] ||= []).push(fn);
+  }
+  matches(sel) {
+    if (sel.startsWith("#")) return this.id === sel.slice(1);
+    if (sel.startsWith(".")) return this.classList.contains(sel.slice(1));
+    return this.tagName === sel.toUpperCase();
+  }
+  closest(sel) {
+    let node = this;
+    while (node) {
+      if (node.matches && node.matches(sel)) return node;
+      node = node.parentNode;
+    }
+    return null;
+  }
+}
+
+const mainSrc = [...html.matchAll(/<script>([\s\S]*?)<\/script>/g)]
+  .map((m) => m[1])
+  .find((src) => src.includes("var STEPS"));
+assert(mainSrc, "no main <script> block containing var STEPS");
+
+function makePage({ country = "Thailand", reduced = false, failUpload = false } = {}) {
+  const timers = new Map();
+  let nextId = 1;
+  const fakeSetTimeout = (fn, ms) => {
+    const id = nextId++;
+    timers.set(id, { fn, ms, type: "timeout" });
+    return id;
+  };
+  const fakeSetInterval = (fn, ms) => {
+    const id = nextId++;
+    timers.set(id, { fn, ms, type: "interval" });
+    return id;
+  };
+  const fakeClear = (id) => {
+    timers.delete(id);
+  };
+  const runTimeouts = () => {
+    for (const [id, t] of [...timers]) {
+      if (t.type === "timeout") {
+        timers.delete(id);
+        t.fn();
+      }
+    }
+  };
+  const triviaTimers = () =>
+    [...timers.values()].filter((t) => t.type === "interval" && t.ms === T.interval);
+
+  const registry = new Map();
+  const get = (sel) => {
+    if (!registry.has(sel)) {
+      const el = new El("div", sel.startsWith("#") ? sel.slice(1) : "");
+      if (sel.startsWith(".")) el.className = sel.slice(1);
+      registry.set(sel, el);
+    }
+    return registry.get(sel);
+  };
+
+  const document = {
+    querySelector: (sel) => get(sel),
+    getElementById: (id) => get("#" + id),
+    querySelectorAll: () => [],
+    createElement: (tag) => {
+      const el = new El(tag);
+      if (tag === "canvas") {
+        el.width = 0;
+        el.height = 0;
+        el.getContext = () => ({ drawImage() {} });
+        el.toBlob = (cb) => cb({});
+      }
+      return el;
+    },
+  };
+
+  const profile = {
+    destination_country: country,
+    allergen_list: "",
+    target_language: "zh",
+    daily_usage_count: 0,
+  };
+  const store = new Map([["tmb.access", "t"]]);
+  const localStorage = {
+    getItem: (k) => (store.has(k) ? store.get(k) : null),
+    setItem: (k, v) => store.set(k, String(v)),
+    removeItem: (k) => store.delete(k),
+  };
+  const jsonResp = (data) =>
+    Promise.resolve({
+      status: 200,
+      ok: true,
+      text: () => Promise.resolve(JSON.stringify(data)),
+    });
+  const fetchStub = (url) => {
+    const u = String(url);
+    if (u.includes("/api/v1/user/profile")) return jsonResp(profile);
+    if (u.includes("/api/v1/auth/guest")) return jsonResp({ access_token: "t", refresh_token: "r" });
+    if (u.includes("/api/v1/menu/analyze")) {
+      if (failUpload) {
+        return Promise.resolve({
+          status: 500,
+          ok: false,
+          text: () => Promise.resolve(JSON.stringify({ detail: "boom" })),
+        });
+      }
+      return new Promise(() => {}); // 上传一直挂起，覆盖层保持打开
+    }
+    return jsonResp({});
+  };
+
+  const window = {
+    scrollTo() {},
+    confirm: () => true,
+    matchMedia: (q) => ({ matches: reduced, media: q }),
+    createImageBitmap: () => Promise.resolve({ width: 10, height: 10 }),
+  };
+
+  for (const m of html.matchAll(/<[^>]*\sid="([^"]+)"[^>]*>/g)) {
+    const tag = m[0];
+    const el = get("#" + m[1]);
+    if (/\shidden(\s|>)/.test(tag)) el.hidden = true;
+    for (const a of tag.matchAll(/([\w-]+)="([^"]*)"/g)) {
+      if (a[1] === "class") el.className = a[2];
+      else if (a[1] !== "id") el.setAttribute(a[1], a[2]);
+    }
+  }
+
+  new Function("window", block)(window);
+  new Function(
+    "document", "window", "localStorage", "fetch", "createImageBitmap",
+    "setTimeout", "clearTimeout", "setInterval", "clearInterval",
+    mainSrc,
+  )(
+    document, window, localStorage, fetchStub,
+    () => Promise.resolve({ width: 10, height: 10 }),
+    fakeSetTimeout, fakeClear, fakeSetInterval, fakeClear,
+  );
+
+  const page = {
+    get,
+    flush: async () => {
+      for (let i = 0; i < 5; i++) await new Promise((r) => setTimeout(r, 0));
+    },
+    fireFile: () => {
+      const input = get("#file-album");
+      const ev = {
+        target: { files: [{}], value: "x" },
+        preventDefault() {},
+      };
+      for (const fn of input.listeners.change || []) fn(ev);
+    },
+    trivia: () => get("#loading-trivia").textContent,
+    loadingHidden: () => get("#loading").classList.contains("hidden"),
+    hasTriviaTimer: () => triviaTimers().length > 0,
+    fireTrivia: (times = 1) => {
+      for (let i = 0; i < times; i++) {
+        const hits = triviaTimers();
+        assert(hits.length >= 1, "冷知识 3000ms 定时器不存在");
+        hits[0].fn();
+        runTimeouts(); // 推进淡入淡出用的 150ms 定时器
+      }
+    },
+  };
+  return page;
+}
+
+scenario("覆盖层打开时立即显示泰国冷知识，前 3 条不重复，第 4 条进世界池", async () => {
+  const p = makePage({ country: "Thailand" });
+  await p.flush();
+  p.fireFile();
+  eq(p.loadingHidden(), false, "覆盖层应可见");
+  const seq = [p.trivia()];
+  assert(T.data.TH.includes(seq[0]), `第一条不在泰国池: ${seq[0]}`);
+  p.fireTrivia(1);
+  seq.push(p.trivia());
+  p.fireTrivia(1);
+  seq.push(p.trivia());
+  for (const text of seq) assert(T.data.TH.includes(text), `前 3 条应都在泰国池: ${text}`);
+  eq(new Set(seq).size, 3, "前 3 条应互不相同");
+  p.fireTrivia(1);
+  const fourth = p.trivia();
+  assert(T.data.WORLD.includes(fourth), `第 4 条应进世界池: ${fourth}`);
+  assert(fourth !== seq[2], "第 4 条不应与第 3 条重复");
+});
+
+scenario("目的地识别不了时第一条就是世界池内容", async () => {
+  const p = makePage({ country: "Japan" });
+  await p.flush();
+  p.fireFile();
+  assert(T.data.WORLD.includes(p.trivia()), `第一条应进世界池: ${p.trivia()}`);
+});
+
+scenario("prefers-reduced-motion 时不加淡入类，文字仍然切换", async () => {
+  const p = makePage({ country: "Thailand", reduced: true });
+  await p.flush();
+  p.fireFile();
+  const first = p.trivia();
+  assert(T.data.TH.includes(first), `第一条应在泰国池: ${first}`);
+  assert(!p.get("#loading-trivia").className.includes("fade"), "减少动效时不应出现 fade 类");
+  p.fireTrivia(1);
+  const second = p.trivia();
+  assert(second !== first, "减少动效时文字仍应切换");
+  assert(!p.get("#loading-trivia").className.includes("fade"), "切换后仍不应出现 fade 类");
+});
+
+scenario("解析失败关闭覆盖层后，冷知识定时器被清除", async () => {
+  const p = makePage({ country: "Thailand", failUpload: true });
+  await p.flush();
+  p.fireFile();
+  assert(p.hasTriviaTimer(), "覆盖层打开时应有冷知识定时器在跑");
+  await p.flush();
+  eq(p.loadingHidden(), true, "失败后覆盖层应隐藏");
+  eq(p.hasTriviaTimer(), false, "失败后冷知识定时器应已清除");
+});
+
 for (const { name, fn } of scenarios) {
   try {
-    fn();
+    await fn();
     results.push(`PASS ${name}`);
   } catch (e) {
     failures++;
