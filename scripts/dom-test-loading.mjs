@@ -42,7 +42,7 @@ scenario("目的地归一化：常见写法都落到泰国池", () => {
 });
 
 scenario("目的地归一化：印尼写法都落到印尼池", () => {
-  for (const country of ["Indonesia", "ID", "印度尼西亚", "印尼", "巴厘", "Bali", "jakarta"]) {
+  for (const country of ["Indonesia", "ID", "印度尼西亚", "印尼", "巴厘", "巴厘岛", "Bali", "jakarta", "yogyakarta", "爪哇"]) {
     eq(T.pool(country), "ID", `pool(${JSON.stringify(country)})`);
   }
 });
@@ -55,7 +55,7 @@ scenario("目的地为空或识别不了时返回 null", () => {
 
 scenario("三个池的数量与节奏符合 spec", () => {
   eq(T.data.TH.length, 30, "泰国池数量");
-  eq(T.data.ID.length, 10, "印尼池数量");
+  eq(T.data.ID.length, 30, "印尼池数量");
   eq(T.data.WORLD.length, 26, "世界池数量");
   eq(T.interval, 3000, "轮播间隔");
 });
