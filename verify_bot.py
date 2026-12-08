@@ -1701,7 +1701,7 @@ def test_h5_loading_trivia_structure(mobile_client):
     assert 'id="loading-trivia"' in html
     assert "var FOOD_TRIVIA" in html
     assert "var TRIVIA_INTERVAL = 3000" in html
-    for key in ("TH:", "ID:", "VN:", "JP:", "KR:", "MY:", "WORLD:"):
+    for key in ("TH:", "ID:", "VN:", "JP:", "KR:", "MY:", "SG:", "WORLD:"):
         assert key in html
     assert "window.TMB_TRIVIA" in html
 
