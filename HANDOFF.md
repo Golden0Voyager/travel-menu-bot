@@ -9,7 +9,7 @@
   + WORLD 26 = 386 entries in `window.TMB_TRIVIA`. Each item keeps local-language dish names (Thai script,
   kana, hangul, Latin/Vietnamese names, Chinese); destination aliases cover Chinese/English/city/local forms.
   Per-country sources collected via agent-reach web search + Wikipedia, recorded in the todolist.
-  Audit: no intra/cross-pool duplicate text, all ≤60 chars, no allergen-warning wording. Backend unchanged.
+  Audit: no intra/cross-pool duplicate text, all ≤60 chars, no allergen-warning wording. Backend unchanged. Openers: the first 3 rotation items draw from a curated per-pool featured subset of 8 (`FEATURED_INDEX` in the trivia block); the full 30 serve repeat sessions.
   Todolist `docs/superpowers/plans/2026-12-09-asia-trivia-todolist.md`.
 - Gates: pytest 1246 passed (includes Node trivia + allergen harnesses), ruff clean,
   screenshot `docs/assets/2026-12-09-asia-trivia.png`
