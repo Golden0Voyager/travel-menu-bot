@@ -9,7 +9,9 @@
   always-visible 已选 row, unsaved-changes hint. Backend contract unchanged (`allergen_list`, 200 chars).
   Design `docs/superpowers/specs/2026-12-08-allergen-picker-design.md`,
   plan `docs/superpowers/plans/2026-12-08-allergen-picker.md`.
-- Gates: pytest 1243 passed, Node DOM-stub harness 8/8 (uncommitted, in plan workspace),
+- Review fixes: read-path normalization/dedupe, cap enforcement on chip toggle, focus-preserving chip updates,
+  committed Node behaviour harness (`scripts/dom-test-allergen.mjs`, 11 scenarios), Chinese network-error toast
+- Gates: pytest 1244 passed (includes the Node harness run),
   screenshots `docs/assets/2026-12-08-allergen-picker-{collapsed,expanded}.png`
 
 ## ModelScope Debug Backend
