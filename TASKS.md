@@ -1,7 +1,7 @@
 # TASKS — travel_menu_bot
 
 ## Active
-- [ ] PR for `feat/allergen-picker` (6 common + 更多展开 + 自定义标签) awaiting CI/review/merge
+- [ ] PR for `feat/loading-trivia` (等待页美食冷知识轮播) awaiting CI/review/merge
 
 ## Waiting
 - [ ] Real-menu-photo retest: `Qwen/Qwen3.5-397B-A17B` vs Gemini on same images (boat noodles / curry / som tum hidden allergens) — then decide if ModelScope stays debug-only
@@ -12,3 +12,4 @@
 
 ## Done
 - [x] PR #21 (feat/thai-menu-optimization) merged 2026-12-07; Thai dishes 9→120 (total 166)
+- [x] PR #22 (feat/allergen-picker) merged; H5 allergen picker + Node DOM harness
