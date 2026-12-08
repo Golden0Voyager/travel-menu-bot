@@ -36,26 +36,197 @@ function scenario(name, fn) {
 }
 
 scenario("目的地归一化：常见写法都落到泰国池", () => {
-  for (const country of ["Thailand", "TH", "泰国", " 曼谷 ", "bangkok", "Chiang Mai", "phuket"]) {
+  for (const country of ["Thailand", "TH", "泰国", " 曼谷 ", "bangkok", "Chiang Mai", "phuket", "ประเทศไทย", "กรุงเทพฯ"]) {
     eq(T.pool(country), "TH", `pool(${JSON.stringify(country)})`);
   }
 });
 
 scenario("目的地归一化：印尼写法都落到印尼池", () => {
-  for (const country of ["Indonesia", "ID", "印度尼西亚", "印尼", "巴厘", "Bali", "jakarta"]) {
+  for (const country of ["Indonesia", "ID", "印度尼西亚", "印尼", "巴厘", "巴厘岛", "Bali", "jakarta", "yogyakarta", "爪哇"]) {
     eq(T.pool(country), "ID", `pool(${JSON.stringify(country)})`);
   }
 });
 
+scenario("目的地归一化：越南写法都落到越南池", () => {
+  for (const country of ["Vietnam", "VN", "越南", "河内", "hanoi", "胡志明市", "西贡", "saigon", "会安", "hoi an", "việt nam"]) {
+    eq(T.pool(country), "VN", `pool(${JSON.stringify(country)})`);
+  }
+});
+
+scenario("越南：前 3 条来自越南池且不重复", () => {
+  const rotation = T.createRotation("Vietnam");
+  const head = [rotation.next(), rotation.next(), rotation.next()];
+  for (const text of head) assert(T.data.VN && T.data.VN.includes(text), `不在越南池: ${text}`);
+  eq(new Set(head).size, 3, "前 3 条应互不相同");
+});
+
+scenario("目的地归一化：日本写法都落到日本池", () => {
+  for (const country of ["Japan", "JP", "日本", "东京", "tokyo", "大阪", "osaka", "京都", "kyoto", "北海道", "hokkaido"]) {
+    eq(T.pool(country), "JP", `pool(${JSON.stringify(country)})`);
+  }
+});
+
+scenario("日本：前 3 条来自日本池且不重复", () => {
+  const rotation = T.createRotation("Japan");
+  const head = [rotation.next(), rotation.next(), rotation.next()];
+  for (const text of head) assert(T.data.JP && T.data.JP.includes(text), `不在日本池: ${text}`);
+  eq(new Set(head).size, 3, "前 3 条应互不相同");
+});
+
+scenario("目的地归一化：韩国写法都落到韩国池", () => {
+  for (const country of ["South Korea", "Korea", "KR", "韩国", "首尔", "seoul", "釜山", "busan", "济州", "jeju"]) {
+    eq(T.pool(country), "KR", `pool(${JSON.stringify(country)})`);
+  }
+});
+
+scenario("韩国：前 3 条来自韩国池且不重复", () => {
+  const rotation = T.createRotation("South Korea");
+  const head = [rotation.next(), rotation.next(), rotation.next()];
+  for (const text of head) assert(T.data.KR && T.data.KR.includes(text), `不在韩国池: ${text}`);
+  eq(new Set(head).size, 3, "前 3 条应互不相同");
+});
+
+scenario("目的地归一化：马来西亚写法都落到马来西亚池", () => {
+  for (const country of ["Malaysia", "MY", "马来西亚", "吉隆坡", "kuala lumpur", "槟城", "penang", "兰卡威", "langkawi"]) {
+    eq(T.pool(country), "MY", `pool(${JSON.stringify(country)})`);
+  }
+});
+
+scenario("马来西亚：前 3 条来自马来西亚池且不重复", () => {
+  const rotation = T.createRotation("Malaysia");
+  const head = [rotation.next(), rotation.next(), rotation.next()];
+  for (const text of head) assert(T.data.MY && T.data.MY.includes(text), `不在马来西亚池: ${text}`);
+  eq(new Set(head).size, 3, "前 3 条应互不相同");
+});
+
+scenario("目的地归一化：新加坡写法都落到新加坡池", () => {
+  for (const country of ["Singapore", "SG", "新加坡", "狮城", "singapura"]) {
+    eq(T.pool(country), "SG", `pool(${JSON.stringify(country)})`);
+  }
+});
+
+scenario("新加坡：前 3 条来自新加坡池且不重复", () => {
+  const rotation = T.createRotation("Singapore");
+  const head = [rotation.next(), rotation.next(), rotation.next()];
+  for (const text of head) assert(T.data.SG && T.data.SG.includes(text), `不在新加坡池: ${text}`);
+  eq(new Set(head).size, 3, "前 3 条应互不相同");
+});
+
+scenario("目的地归一化：菲律宾写法都落到菲律宾池", () => {
+  for (const country of ["Philippines", "PH", "菲律宾", "马尼拉", "manila", "宿务", "cebu", "长滩", "boracay"]) {
+    eq(T.pool(country), "PH", `pool(${JSON.stringify(country)})`);
+  }
+});
+
+scenario("菲律宾：前 3 条来自菲律宾池且不重复", () => {
+  const rotation = T.createRotation("Philippines");
+  const head = [rotation.next(), rotation.next(), rotation.next()];
+  for (const text of head) assert(T.data.PH && T.data.PH.includes(text), `不在菲律宾池: ${text}`);
+  eq(new Set(head).size, 3, "前 3 条应互不相同");
+});
+
+scenario("目的地归一化：中国写法都落到中国池", () => {
+  for (const country of ["China", "CN", "中国", "北京", "beijing", "上海", "shanghai", "成都", "chengdu", "西安", "xian", "广州", "guangzhou", "重庆", "chongqing"]) {
+    eq(T.pool(country), "CN", `pool(${JSON.stringify(country)})`);
+  }
+});
+
+scenario("中国：前 3 条来自中国池且不重复", () => {
+  const rotation = T.createRotation("China");
+  const head = [rotation.next(), rotation.next(), rotation.next()];
+  for (const text of head) assert(T.data.CN && T.data.CN.includes(text), `不在中国池: ${text}`);
+  eq(new Set(head).size, 3, "前 3 条应互不相同");
+});
+
+scenario("目的地归一化：台湾写法都落到台湾池", () => {
+  for (const country of ["Taiwan", "TW", "台湾", "臺灣", "台北", "taipei", "台南", "tainan", "高雄", "kaohsiung"]) {
+    eq(T.pool(country), "TW", `pool(${JSON.stringify(country)})`);
+  }
+});
+
+scenario("台湾：前 3 条来自台湾池且不重复", () => {
+  const rotation = T.createRotation("Taiwan");
+  const head = [rotation.next(), rotation.next(), rotation.next()];
+  for (const text of head) assert(T.data.TW && T.data.TW.includes(text), `不在台湾池: ${text}`);
+  eq(new Set(head).size, 3, "前 3 条应互不相同");
+});
+
+scenario("目的地归一化：香港写法都落到香港池", () => {
+  for (const country of ["Hong Kong", "HK", "香港", "hongkong"]) {
+    eq(T.pool(country), "HK", `pool(${JSON.stringify(country)})`);
+  }
+});
+
+scenario("香港：前 3 条来自香港池且不重复", () => {
+  const rotation = T.createRotation("Hong Kong");
+  const head = [rotation.next(), rotation.next(), rotation.next()];
+  for (const text of head) assert(T.data.HK && T.data.HK.includes(text), `不在香港池: ${text}`);
+  eq(new Set(head).size, 3, "前 3 条应互不相同");
+});
+
+scenario("目的地归一化：印度写法都落到印度池", () => {
+  for (const country of ["India", "IN", "印度", "新德里", "delhi", "new delhi", "孟买", "mumbai", "果阿", "goa", "加尔各答", "kolkata"]) {
+    eq(T.pool(country), "IN", `pool(${JSON.stringify(country)})`);
+  }
+});
+
+scenario("印度：前 3 条来自印度池且不重复", () => {
+  const rotation = T.createRotation("India");
+  const head = [rotation.next(), rotation.next(), rotation.next()];
+  for (const text of head) assert(T.data.IN && T.data.IN.includes(text), `不在印度池: ${text}`);
+  eq(new Set(head).size, 3, "前 3 条应互不相同");
+});
+
+scenario("开屏精选：每池 8 条精选且都在池内", () => {
+  assert(typeof T.featured === "function", "TMB_TRIVIA.featured 不是函数");
+  for (const key of Object.keys(T.data)) {
+    eq(T.featured(key).length, 8, key + " 精选数量");
+    eq(new Set(T.featured(key)).size, 8, key + " 精选不重复");
+    for (const text of T.featured(key)) assert(T.data[key].includes(text), key + " 精选不在池内: " + text);
+  }
+});
+
+scenario("开屏精选：连续 15 轮前三条都只来自精选", () => {
+  const featuredTH = new Set(T.featured("TH"));
+  for (let r = 0; r < 15; r++) {
+    const rotation = T.createRotation("Thailand");
+    for (let i = 0; i < 3; i++) {
+      const text = rotation.next();
+      assert(featuredTH.has(text), "第 " + (r + 1) + " 轮前三条出现非精选: " + text);
+    }
+  }
+});
+
+scenario("开屏精选：未知目的地前三条来自世界精选", () => {
+  const featuredWorld = new Set(T.featured("WORLD"));
+  for (let r = 0; r < 12; r++) {
+    const rotation = T.createRotation("Brazil");
+    for (let i = 0; i < 3; i++) {
+      const text = rotation.next();
+      assert(featuredWorld.has(text), "第 " + (r + 1) + " 轮世界开屏出现非精选: " + text);
+    }
+  }
+});
+
 scenario("目的地为空或识别不了时返回 null", () => {
-  for (const country of ["", "   ", null, undefined, "Japan", "法国"]) {
+  for (const country of ["", "   ", null, undefined, "Brazil", "巴西"]) {
     eq(T.pool(country), null, `pool(${JSON.stringify(country)})`);
   }
 });
 
 scenario("三个池的数量与节奏符合 spec", () => {
-  eq(T.data.TH.length, 12, "泰国池数量");
-  eq(T.data.ID.length, 10, "印尼池数量");
+  eq(T.data.TH.length, 30, "泰国池数量");
+  eq(T.data.ID.length, 30, "印尼池数量");
+  eq((T.data.VN || []).length, 30, "越南池数量");
+  eq((T.data.JP || []).length, 30, "日本池数量");
+  eq((T.data.KR || []).length, 30, "韩国池数量");
+  eq((T.data.MY || []).length, 30, "马来西亚池数量");
+  eq((T.data.SG || []).length, 30, "新加坡池数量");
+  eq((T.data.PH || []).length, 30, "菲律宾池数量");
+  eq((T.data.CN || []).length, 30, "中国池数量");
+  eq((T.data.TW || []).length, 30, "台湾池数量");
+  eq((T.data.HK || []).length, 30, "香港池数量");
+  eq((T.data.IN || []).length, 30, "印度池数量");
   eq(T.data.WORLD.length, 26, "世界池数量");
   eq(T.interval, 3000, "轮播间隔");
 });
@@ -77,7 +248,7 @@ scenario("印尼：前 3 条来自印尼池且不重复", () => {
 });
 
 scenario("目的地识别不了时第一条就是世界池内容", () => {
-  const rotation = T.createRotation("Japan");
+  const rotation = T.createRotation("Brazil");
   const first = rotation.next();
   assert(T.data.WORLD.includes(first), `第一条不在世界池: ${first}`);
 });
@@ -351,7 +522,7 @@ scenario("覆盖层打开时立即显示泰国冷知识，前 3 条不重复，�
 });
 
 scenario("目的地识别不了时第一条就是世界池内容", async () => {
-  const p = makePage({ country: "Japan" });
+  const p = makePage({ country: "Brazil" });
   await p.flush();
   p.fireFile();
   assert(T.data.WORLD.includes(p.trivia()), `第一条应进世界池: ${p.trivia()}`);
