@@ -1,14 +1,16 @@
 # HANDOFF — travel_menu_bot
 
 ## Current State
-- Date/tool: 2026-12-07, OpenCode (DeepSeek V4.1 Flash Free)
-- Branch/worktree: `feat/thai-menu-optimization` at `.worktrees/feat-thai-menu-optimization`
-- Open PR: #21 feat/thai-menu-optimization → main (pushed, CI green as of last run)
-- Delivered on branch: Thai dishes 9→120 (total 166); vision eval harness; H5 whole-package polish
-  (a11y/contrast/dark-mode) + native camera fix; optional ModelScope vision backend
-  (`VISION_PROVIDER=modelscope`, default still Gemini); H5 debug provider selector;
-  5-model ModelScope comparison (`docs/model-comparison-2026-12-07.md`)
-- Gates: pytest 1239 passed, ruff clean, mypy Success (38 files)
+- Date/tool: 2026-12-08, OpenCode (DeepSeek V4.1 Flash Free)
+- Branch/worktree: `feat/allergen-picker` at `.worktrees/feat-allergen-picker` (from `main` @ 74dff23)
+- Merged: PR #21 (Thai 120 dishes, vision eval harness, H5 polish, optional ModelScope backend)
+- On this branch: H5 allergen picker redesign — 6 common allergens by default, 「更多过敏原」inline
+  expansion for the other 8, custom allergen input (comma/顿号 separated, dedupe, removable tags),
+  always-visible 已选 row, unsaved-changes hint. Backend contract unchanged (`allergen_list`, 200 chars).
+  Design `docs/superpowers/specs/2026-12-08-allergen-picker-design.md`,
+  plan `docs/superpowers/plans/2026-12-08-allergen-picker.md`.
+- Gates: pytest 1243 passed, Node DOM-stub harness 8/8 (uncommitted, in plan workspace),
+  screenshots `docs/assets/2026-12-08-allergen-picker-{collapsed,expanded}.png`
 
 ## ModelScope Debug Backend
 - Config: `VISION_PROVIDER` (gemini|modelscope), `MODELSCOPE_API_KEY`, `MODELSCOPE_BASE_URL`,
@@ -40,8 +42,10 @@
   `DeepSeek-V4.1-Flash-1017` (plain `-V4.1-Flash` has no provider).
 
 ## Exact Next Step
-1. User uploads real Thai menu photos; run 397B vs Gemini (when network allows) on the same images.
-2. Update `docs/model-comparison-2026-12-07.md` + `docs/vision-eval-2026-12-07.md` with real-photo
+1. Open PR `feat/allergen-picker` → main on the user's word; CI green, then merge.
+2. User uploads real Thai menu photos; run 397B vs Gemini (when network allows) on the same images.
+3. Update `docs/model-comparison-2026-12-07.md` + `docs/vision-eval-2026-12-07.md` with real-photo
    results, then decide whether ModelScope stays debug-only.
-3. Wait for PR #21 CI/review, merge, pull main, remove worktree/branch.
 4. After merge: whole-package server redeploy dispatch; delete `.smoke/` stub.
+5. Candidate next H5 task: expose `dislike` / `like` in H5 and pass them through the mobile upload
+   path (backend already stores them; `routers/mobile.py` does not forward them to the prompt yet).
