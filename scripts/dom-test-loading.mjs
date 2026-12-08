@@ -177,6 +177,37 @@ scenario("印度：前 3 条来自印度池且不重复", () => {
   eq(new Set(head).size, 3, "前 3 条应互不相同");
 });
 
+scenario("开屏精选：每池 8 条精选且都在池内", () => {
+  assert(typeof T.featured === "function", "TMB_TRIVIA.featured 不是函数");
+  for (const key of Object.keys(T.data)) {
+    eq(T.featured(key).length, 8, key + " 精选数量");
+    eq(new Set(T.featured(key)).size, 8, key + " 精选不重复");
+    for (const text of T.featured(key)) assert(T.data[key].includes(text), key + " 精选不在池内: " + text);
+  }
+});
+
+scenario("开屏精选：连续 15 轮前三条都只来自精选", () => {
+  const featuredTH = new Set(T.featured("TH"));
+  for (let r = 0; r < 15; r++) {
+    const rotation = T.createRotation("Thailand");
+    for (let i = 0; i < 3; i++) {
+      const text = rotation.next();
+      assert(featuredTH.has(text), "第 " + (r + 1) + " 轮前三条出现非精选: " + text);
+    }
+  }
+});
+
+scenario("开屏精选：未知目的地前三条来自世界精选", () => {
+  const featuredWorld = new Set(T.featured("WORLD"));
+  for (let r = 0; r < 12; r++) {
+    const rotation = T.createRotation("Brazil");
+    for (let i = 0; i < 3; i++) {
+      const text = rotation.next();
+      assert(featuredWorld.has(text), "第 " + (r + 1) + " 轮世界开屏出现非精选: " + text);
+    }
+  }
+});
+
 scenario("目的地为空或识别不了时返回 null", () => {
   for (const country of ["", "   ", null, undefined, "Brazil", "巴西"]) {
     eq(T.pool(country), null, `pool(${JSON.stringify(country)})`);
