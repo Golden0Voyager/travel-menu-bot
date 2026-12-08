@@ -7,7 +7,10 @@ import { fileURLToPath } from "node:url";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const html = fs.readFileSync(path.join(here, "..", "web", "index.html"), "utf8");
-const src = html.match(/<script>([\s\S]*?)<\/script>/)[1];
+const src = [...html.matchAll(/<script>([\s\S]*?)<\/script>/g)]
+  .map((m) => m[1])
+  .find((s) => s.includes("var ALLERGENS"));
+if (!src) throw new Error("no main <script> block containing var ALLERGENS");
 
 let failures = 0;
 const results = [];
