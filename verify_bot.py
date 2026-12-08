@@ -1695,6 +1695,30 @@ def test_h5_allergen_picker_progressive_disclosure(mobile_client):
     assert 'aria-live="polite"' in html
 
 
+def test_h5_loading_trivia_structure(mobile_client):
+    """等待页冷知识：纯逻辑脚本块、三个池与 3 秒节奏都要存在。"""
+    html = mobile_client.get("/app").text
+    assert "var FOOD_TRIVIA" in html
+    assert "var TRIVIA_INTERVAL = 3000" in html
+    for key in ("TH:", "ID:", "WORLD:"):
+        assert key in html
+    assert "window.TMB_TRIVIA" in html
+
+
+def test_h5_loading_trivia_behaviour():
+    """Node 直接求值 TMB_TRIVIA 脚本块，验证选池与轮播顺序。"""
+    import shutil
+    import subprocess
+    from pathlib import Path
+
+    node = shutil.which("node")
+    if not node:
+        pytest.skip("node not installed")
+    script = Path(__file__).resolve().parent / "scripts" / "dom-test-loading.mjs"
+    proc = subprocess.run([node, str(script)], capture_output=True, text=True, timeout=120, check=False)
+    assert proc.returncode == 0, proc.stdout + proc.stderr
+
+
 def test_h5_allergen_picker_behaviour():
     """用 Node + DOM stub 跑真实内联脚本，覆盖读路径正规化、上限与网络错误文案。"""
     import shutil
