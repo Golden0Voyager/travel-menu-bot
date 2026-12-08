@@ -1668,6 +1668,47 @@ def test_h5_provider_debug_option_is_served(mobile_client):
     assert "deepseek-ai/DeepSeek-V4.1-Flash-1017" in resp.text
 
 
+def test_h5_allergen_picker_progressive_disclosure(mobile_client):
+    """设置页应只默认展示 6 个常见项，其余收起，并支持自定义输入。"""
+    html = mobile_client.get("/app").text
+    for element_id in (
+        "allergen-selected",
+        "allergen-common",
+        "allergen-more",
+        "allergen-more-grid",
+        "allergen-custom",
+        "allergen-custom-add",
+        "allergen-custom-error",
+        "allergen-dirty",
+    ):
+        assert f'id="{element_id}"' in html
+    assert 'var ALLERGEN_COMMON = ["Peanut", "Shellfish", "Fish", "Egg", "Milk", "Tree Nut"]' in html
+    assert (
+        'var ALLERGEN_MORE = ["Soy", "Wheat", "Mollusk", "Sesame", "Sulfite", "Mustard", "Celery", "Lupin"]'
+        in html
+    )
+    assert "var MAX_ALLERGEN_TAGS = 20" in html
+    assert "var MAX_ALLERGEN_CHARS = 180" in html
+    assert 'id="allergen-more-grid" hidden' in html
+    assert 'aria-expanded="false"' in html
+    assert 'aria-controls="allergen-more-grid"' in html
+    assert 'aria-live="polite"' in html
+
+
+def test_h5_allergen_picker_behaviour():
+    """用 Node + DOM stub 跑真实内联脚本，覆盖读路径正规化、上限与网络错误文案。"""
+    import shutil
+    import subprocess
+    from pathlib import Path
+
+    node = shutil.which("node")
+    if not node:
+        pytest.skip("node not installed")
+    script = Path(__file__).resolve().parent / "scripts" / "dom-test-allergen.mjs"
+    proc = subprocess.run([node, str(script)], capture_output=True, text=True, timeout=120, check=False)
+    assert proc.returncode == 0, proc.stdout + proc.stderr
+
+
 def test_compress_image_respects_max_dim_argument():
     """_compress_image(max_dim=1536) 应把最长边压到 1536（评测对比预处理用）。"""
     from io import BytesIO
@@ -4608,6 +4649,20 @@ def test_update_profile_partial(mobile_client, jwt_secret):
     assert data["target_language"] == "ja"
     assert data["destination_country"] == "Japan"
     assert data["ui_language"] == "en"  # 未变更
+
+
+def test_update_profile_accepts_custom_allergen_terms(mobile_client, jwt_secret):
+    """自定义过敏原应原样保存并读回，不被后端过滤。"""
+    import database as db
+
+    uid = db.upsert_user_by_provider("apple", "custom_alg_test", target_language="zh", ui_language="en")
+    resp = mobile_client.put(
+        "/api/v1/user/profile",
+        json={"allergen_list": "Peanut, 芒果, 味精, 乳糖"},
+        headers=_mobile_auth_header(uid),
+    )
+    assert resp.status_code == 200
+    assert resp.json()["allergen_list"] == "Peanut, 芒果, 味精, 乳糖"
 
 
 def test_update_profile_empty_body(mobile_client, jwt_secret):

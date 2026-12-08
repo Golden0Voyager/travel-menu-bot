@@ -80,6 +80,14 @@ main{flex:1;padding:0 18px 96px}
 .tab.active{color:var(--brand)}
 .section-title{display:block;font-size:13px;color:var(--muted);font-weight:600;margin:18px 2px 8px;letter-spacing:.3px}
 .alg-grid{display:grid;grid-template-columns:repeat(2,1fr);gap:8px}
+[hidden]{display:none !important}
+.allergen-selected{display:flex;flex-wrap:wrap;gap:6px;margin:4px 2px 12px}
+.allergen-selected .tag{display:inline-flex;align-items:center;gap:6px;background:var(--brand-soft);color:var(--brand);border:1px solid var(--brand);border-radius:999px;padding:6px 10px;font-size:12.5px;font-weight:600}
+.allergen-selected .tag button{border:0;background:none;color:inherit;font-size:15px;line-height:1;padding:2px 4px;min-height:24px;min-width:24px}
+.allergen-selected .tag-empty{font-size:12.5px;color:var(--muted)}
+.custom-row{display:flex;gap:8px}
+.custom-row input{flex:1;min-width:0;border:1px solid var(--line);border-radius:12px;padding:12px;font-size:15px;background:var(--surface);color:var(--ink);min-height:48px}
+.custom-row .primary{width:auto;flex:0 0 auto;margin-top:0;padding:0 20px}
 .alg{border:1px solid var(--line);background:var(--surface);border-radius:12px;padding:12px;font-size:13.5px;color:var(--muted);text-align:left;min-height:48px}
 .alg.on{border-color:var(--brand);background:var(--brand-soft);color:var(--brand);font-weight:600}
 .primary{width:100%;border:0;background:#0f6b60;color:#fff;border-radius:14px;padding:14px;font-size:15px;font-weight:600;margin-top:16px;min-height:48px}
@@ -138,7 +146,17 @@ select{width:100%;border:1px solid var(--line);border-radius:12px;padding:12px;f
     </section>
     <section id="view-me" class="view" aria-label="我的设置">
       <h2 class="section-title">我的过敏原</h2>
-      <div class="alg-grid" id="alg-grid"></div>
+      <p class="hint" id="allergen-dirty" role="status" style="text-align:left" hidden>有未保存的修改</p>
+      <div class="allergen-selected" id="allergen-selected" aria-label="已选过敏原" aria-live="polite"></div>
+      <div class="alg-grid" id="allergen-common"></div>
+      <button class="ghost-btn" type="button" id="allergen-more" aria-expanded="false" aria-controls="allergen-more-grid" style="width:100%;margin-top:8px">更多过敏原（8）</button>
+      <div class="alg-grid" id="allergen-more-grid" hidden style="margin-top:8px"></div>
+      <label class="section-title" for="allergen-custom" style="margin-top:14px">自定义过敏原</label>
+      <div class="custom-row">
+        <input id="allergen-custom" type="text" maxlength="180" placeholder="例如：芒果、味精、乳糖" autocomplete="off" />
+        <button class="primary" type="button" id="allergen-custom-add">添加</button>
+      </div>
+      <p class="hint" id="allergen-custom-error" role="alert" style="text-align:left" hidden></p>
       <label class="section-title" for="lang-select">翻译成</label>
       <select id="lang-select">
         <option value="zh">中文</option>
@@ -189,6 +207,18 @@ select{width:100%;border:1px solid var(--line);border-radius:12px;padding:12px;f
     ["Mollusk", "贝类"], ["Sesame", "芝麻"], ["Sulfite", "亚硫酸盐"], ["Mustard", "芥末"],
     ["Celery", "芹菜"], ["Lupin", "羽扇豆"]
   ];
+  var ALLERGEN_COMMON = ["Peanut", "Shellfish", "Fish", "Egg", "Milk", "Tree Nut"];
+  var ALLERGEN_MORE = ["Soy", "Wheat", "Mollusk", "Sesame", "Sulfite", "Mustard", "Celery", "Lupin"];
+  var MAX_ALLERGEN_TAGS = 20;
+  var MAX_ALLERGEN_CHARS = 180;
+  var ALLERGEN_INDEX = (function () {
+    var map = {};
+    ALLERGENS.forEach(function (pair) {
+      map[pair[0].toLowerCase()] = pair[0];
+      map[pair[1].toLowerCase()] = pair[0];
+    });
+    return map;
+  })();
   var ATTR = { Vegan: "纯素", Vegetarian: "素食", Halal: "清真", Kosher: "洁食", GF: "无麸质", DF: "无乳", NF: "无坚果" };
   var TYPE_LABEL = { menu: "菜单", dish: "菜品", bill: "账单", unknown: "其他" };
   var TYPE_ICON = { menu: "🍽", dish: "🥢", bill: "🧾", unknown: "🖼" };
@@ -342,19 +372,172 @@ select{width:100%;border:1px solid var(--line);border-radius:12px;padding:12px;f
   }
 
   function paintAllergens(list) {
-    selected = list.slice();
-    var grid = $("#alg-grid");
+    var seen = {};
+    selected = [];
+    (list || []).forEach(function (raw) {
+      var key = allergenCanonical(raw);
+      if (!key) return;
+      var low = key.toLowerCase();
+      if (seen[low]) return;
+      seen[low] = true;
+      selected.push(key);
+    });
+    renderAllergenPicker();
+  }
+
+  function renderAllergenPicker() {
+    renderAllergenTags();
+    renderAllergenGrid($("#allergen-common"), ALLERGEN_COMMON);
+    renderAllergenGrid($("#allergen-more-grid"), ALLERGEN_MORE);
+  }
+
+  function renderAllergenTags() {
+    var box = $("#allergen-selected");
+    if (!box) return;
+    box.innerHTML = "";
+    if (!selected.length) {
+      var empty = document.createElement("span");
+      empty.className = "tag-empty";
+      empty.textContent = "尚未选择";
+      box.appendChild(empty);
+      return;
+    }
+    selected.forEach(function (key) {
+      var tag = document.createElement("span");
+      tag.className = "tag";
+      tag.dataset.key = key;
+      var label = document.createElement("span");
+      label.textContent = allergenLabel(key);
+      tag.appendChild(label);
+      var x = document.createElement("button");
+      x.type = "button";
+      x.className = "tag-remove";
+      x.setAttribute("aria-label", "移除 " + allergenLabel(key));
+      x.textContent = "×";
+      tag.appendChild(x);
+      box.appendChild(tag);
+    });
+  }
+
+  function allergenCanonical(raw) {
+    var value = String(raw === null || raw === undefined ? "" : raw).trim();
+    if (!value) return "";
+    return ALLERGEN_INDEX[value.toLowerCase()] || value;
+  }
+
+  function setAllergenError(msg) {
+    var box = $("#allergen-custom-error");
+    if (!box) return;
+    box.textContent = msg || "";
+    box.hidden = !msg;
+  }
+
+  function markAllergenDirty() {
+    var hint = $("#allergen-dirty");
+    if (hint) hint.hidden = false;
+  }
+
+  function allergenLimitError(extra) {
+    if (selected.length + extra.length > MAX_ALLERGEN_TAGS) return "最多添加 " + MAX_ALLERGEN_TAGS + " 个过敏原";
+    if (selected.concat(extra).join(", ").length > MAX_ALLERGEN_CHARS) return "过敏原内容过长，请精简后再添加";
+    return "";
+  }
+
+  function addCustomAllergens(raw) {
+    setAllergenError("");
+    var parts = String(raw || "").split(/[,，、]/);
+    var incoming = [];
+    var seen = selected.map(function (k) { return allergenCanonical(k).toLowerCase(); });
+    var duplicate = false;
+    parts.forEach(function (part) {
+      var value = allergenCanonical(part);
+      if (!value) return;
+      var key = value.toLowerCase();
+      if (seen.indexOf(key) >= 0) { duplicate = true; return; }
+      seen.push(key);
+      incoming.push(value);
+    });
+    if (!incoming.length) {
+      setAllergenError(duplicate ? "已存在相同的过敏原" : "请输入过敏原名称");
+      return false;
+    }
+    var limitError = allergenLimitError(incoming);
+    if (limitError) {
+      setAllergenError(limitError);
+      return false;
+    }
+    selected = selected.concat(incoming);
+    var input = $("#allergen-custom");
+    if (input) input.value = "";
+    renderAllergenPicker();
+    markAllergenDirty();
+    if (duplicate) setAllergenError("已存在相同的过敏原，已跳过");
+    return true;
+  }
+
+  function removeAllergen(key) {
+    var idx = selected.indexOf(key);
+    if (idx < 0) return;
+    selected.splice(idx, 1);
+    renderAllergenPicker();
+    markAllergenDirty();
+  }
+
+  function renderAllergenGrid(grid, keys) {
+    if (!grid) return;
     grid.innerHTML = "";
-    ALLERGENS.forEach(function (pair) {
+    keys.forEach(function (key) {
       var b = document.createElement("button");
       b.type = "button";
-      var isOn = selected.indexOf(pair[0]) >= 0;
+      var isOn = selected.indexOf(key) >= 0;
       b.className = "alg" + (isOn ? " on" : "");
-      b.dataset.key = pair[0];
+      b.dataset.key = key;
       b.setAttribute("aria-pressed", isOn ? "true" : "false");
-      b.textContent = pair[1];
+      b.textContent = allergenLabel(key);
       grid.appendChild(b);
     });
+  }
+
+  function toggleAllergen(key) {
+    var idx = selected.indexOf(key);
+    if (idx >= 0) {
+      selected.splice(idx, 1);
+    } else {
+      var limitError = allergenLimitError([key]);
+      if (limitError) {
+        setAllergenError(limitError);
+        return;
+      }
+      selected.push(key);
+    }
+    setAllergenError("");
+    renderAllergenTags();
+    updateAllergenChip(key);
+    markAllergenDirty();
+  }
+
+  function updateAllergenChip(key) {
+    var isOn = selected.indexOf(key) >= 0;
+    [$("#allergen-common"), $("#allergen-more-grid")].forEach(function (grid) {
+      if (!grid) return;
+      var chips = grid.children;
+      for (var i = 0; i < chips.length; i++) {
+        var chip = chips[i];
+        if (chip.dataset && chip.dataset.key === key) {
+          chip.classList.toggle("on", isOn);
+          chip.setAttribute("aria-pressed", isOn ? "true" : "false");
+        }
+      }
+    });
+  }
+
+  function toggleAllergenMore() {
+    var btn = $("#allergen-more");
+    var grid = $("#allergen-more-grid");
+    if (!btn || !grid) return;
+    var open = grid.hidden;
+    grid.hidden = !open;
+    btn.setAttribute("aria-expanded", open ? "true" : "false");
   }
 
   function switchTab(name) {
@@ -639,9 +822,17 @@ select{width:100%;border:1px solid var(--line);border-radius:12px;padding:12px;f
     var body = JSON.stringify({ allergen_list: selected.join(", "), target_language: $("#lang-select").value });
     api("/api/v1/user/profile", { method: "PUT", body: body }).then(function (p) {
       profile = Object.assign(profile || {}, p);
+      var hint = $("#allergen-dirty");
+      if (hint) hint.hidden = true;
       paintProfile();
       toast("已保存");
-    }).catch(function (e) { toast(e && e.message ? e.message : "保存失败"); });
+    }).catch(function (e) {
+      var msg = e && e.message ? e.message : "保存失败";
+      if (/failed to fetch|networkerror|load failed|network request failed/i.test(msg)) {
+        msg = "网络连接失败，请检查网络后重试";
+      }
+      toast(msg);
+    });
   }
 
   function resetIdentity() {
@@ -694,14 +885,25 @@ select{width:100%;border:1px solid var(--line);border-radius:12px;padding:12px;f
     })(tabs[t]);
   }
 
-  $("#alg-grid").addEventListener("click", function (e) {
+  $("#view-me").addEventListener("click", function (e) {
+    var removeBtn = e.target.closest(".tag-remove");
+    if (removeBtn) {
+      var tag = removeBtn.closest(".tag");
+      if (tag) removeAllergen(tag.dataset.key);
+      return;
+    }
     var b = e.target.closest(".alg");
-    if (!b) return;
-    var key = b.dataset.key;
-    var idx = selected.indexOf(key);
-    if (idx >= 0) selected.splice(idx, 1); else selected.push(key);
-    b.classList.toggle("on");
-    b.setAttribute("aria-pressed", idx >= 0 ? "false" : "true");
+    if (b) { toggleAllergen(b.dataset.key); return; }
+    if (e.target.closest("#allergen-more")) toggleAllergenMore();
+  });
+
+  $("#allergen-custom-add").addEventListener("click", function () {
+    addCustomAllergens($("#allergen-custom").value);
+  });
+  $("#allergen-custom").addEventListener("keydown", function (e) {
+    if (e.key !== "Enter") return;
+    e.preventDefault();
+    addCustomAllergens($("#allergen-custom").value);
   });
 
   $("#history-list").addEventListener("click", function (e) {
