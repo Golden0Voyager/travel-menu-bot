@@ -4633,6 +4633,20 @@ def test_update_profile_partial(mobile_client, jwt_secret):
     assert data["ui_language"] == "en"  # 未变更
 
 
+def test_update_profile_accepts_custom_allergen_terms(mobile_client, jwt_secret):
+    """自定义过敏原应原样保存并读回，不被后端过滤。"""
+    import database as db
+
+    uid = db.upsert_user_by_provider("apple", "custom_alg_test", target_language="zh", ui_language="en")
+    resp = mobile_client.put(
+        "/api/v1/user/profile",
+        json={"allergen_list": "Peanut, 芒果, 味精, 乳糖"},
+        headers=_mobile_auth_header(uid),
+    )
+    assert resp.status_code == 200
+    assert resp.json()["allergen_list"] == "Peanut, 芒果, 味精, 乳糖"
+
+
 def test_update_profile_empty_body(mobile_client, jwt_secret):
     import database as db
 
