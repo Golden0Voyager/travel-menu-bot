@@ -75,6 +75,9 @@ main{flex:1;padding:0 18px 96px}
 @keyframes spin{to{transform:rotate(360deg)}}
 .loading-title{font-size:16px;font-weight:600}
 .loading-steps{font-size:12.5px;color:var(--muted);text-align:center;padding:0 30px}
+.loading-trivia{margin-top:4px;padding:0 28px;max-width:340px;font-size:13px;line-height:1.55;color:var(--muted);text-align:center;opacity:1;transition:opacity .3s;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.loading-trivia.fade{opacity:0}
+@media (prefers-reduced-motion: reduce){.loading-trivia{transition:none}}
 .tabbar{position:fixed;bottom:0;left:0;right:0;max-width:640px;margin:0 auto;display:flex;background:var(--surface);border-top:1px solid var(--line-soft);padding:8px 8px calc(8px + env(safe-area-inset-bottom,0px))}
 .tab{flex:1;border:0;background:none;font-size:12.5px;color:var(--muted);padding:8px 0;font-weight:600;min-height:48px}
 .tab.active{color:var(--brand)}
@@ -191,6 +194,7 @@ select{width:100%;border:1px solid var(--line);border-radius:12px;padding:12px;f
   <div class="spinner" aria-hidden="true"></div>
   <div class="loading-title" id="loading-title">正在解析菜单…</div>
   <div class="loading-steps" id="loading-steps" aria-live="off">上传图片</div>
+  <p class="loading-trivia" id="loading-trivia" aria-live="off"></p>
 </div>
 <div id="toast" class="toast" role="status" aria-live="polite"></div>
 <input type="file" id="file-camera" class="file-input" accept="image/*" aria-label="拍摄菜单照片">
@@ -353,6 +357,9 @@ select{width:100%;border:1px solid var(--line);border-radius:12px;padding:12px;f
   var lastTab = "home";
   var loadingTimer = null;
   var toastTimer = null;
+  var triviaTimer = null;
+  var triviaFadeTimer = null;
+  var triviaRotation = null;
 
   function esc(v) {
     if (v === null || v === undefined) return "";
@@ -674,6 +681,57 @@ select{width:100%;border:1px solid var(--line);border-radius:12px;padding:12px;f
     window.scrollTo(0, 0);
   }
 
+  function triviaAnimate() {
+    try {
+      return !(window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches);
+    } catch (e) {
+      return true;
+    }
+  }
+
+  function setTriviaText(text, animate) {
+    var el = $("#loading-trivia");
+    if (!el) return;
+    if (triviaFadeTimer) {
+      clearTimeout(triviaFadeTimer);
+      triviaFadeTimer = null;
+    }
+    if (animate) {
+      el.classList.add("fade");
+      triviaFadeTimer = setTimeout(function () {
+        el.textContent = text;
+        el.classList.remove("fade");
+        triviaFadeTimer = null;
+      }, 150);
+    } else {
+      el.classList.remove("fade");
+      el.textContent = text;
+    }
+  }
+
+  function startTrivia(country) {
+    stopTrivia();
+    var T = window.TMB_TRIVIA;
+    if (!T) return;
+    triviaRotation = T.createRotation(country);
+    var animate = triviaAnimate();
+    setTriviaText(triviaRotation.next(), false);
+    triviaTimer = setInterval(function () {
+      setTriviaText(triviaRotation.next(), animate);
+    }, T.interval);
+  }
+
+  function stopTrivia() {
+    if (triviaTimer) {
+      clearInterval(triviaTimer);
+      triviaTimer = null;
+    }
+    if (triviaFadeTimer) {
+      clearTimeout(triviaFadeTimer);
+      triviaFadeTimer = null;
+    }
+  }
+
   function showLoading() {
     $("#loading").classList.remove("hidden");
     $("#loading-title").textContent = "正在解析菜单…";
@@ -684,11 +742,13 @@ select{width:100%;border:1px solid var(--line);border-radius:12px;padding:12px;f
       i = (i + 1) % STEPS.length;
       $("#loading-steps").textContent = STEPS[i];
     }, 2200);
+    startTrivia(profile && profile.destination_country);
   }
 
   function hideLoading() {
     $("#loading").classList.add("hidden");
     clearInterval(loadingTimer);
+    stopTrivia();
   }
 
   function sleep(ms) {
