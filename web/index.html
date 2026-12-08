@@ -369,8 +369,101 @@ select{width:100%;border:1px solid var(--line);border-radius:12px;padding:12px;f
   }
 
   function renderAllergenPicker() {
+    renderAllergenTags();
     renderAllergenGrid($("#allergen-common"), ALLERGEN_COMMON);
     renderAllergenGrid($("#allergen-more-grid"), ALLERGEN_MORE);
+  }
+
+  function renderAllergenTags() {
+    var box = $("#allergen-selected");
+    if (!box) return;
+    box.innerHTML = "";
+    if (!selected.length) {
+      var empty = document.createElement("span");
+      empty.className = "tag-empty";
+      empty.textContent = "尚未选择";
+      box.appendChild(empty);
+      return;
+    }
+    selected.forEach(function (key) {
+      var tag = document.createElement("span");
+      tag.className = "tag";
+      tag.dataset.key = key;
+      var label = document.createElement("span");
+      label.textContent = allergenLabel(key);
+      tag.appendChild(label);
+      var x = document.createElement("button");
+      x.type = "button";
+      x.className = "tag-remove";
+      x.setAttribute("aria-label", "移除 " + allergenLabel(key));
+      x.textContent = "×";
+      tag.appendChild(x);
+      box.appendChild(tag);
+    });
+  }
+
+  function allergenCanonical(raw) {
+    var value = String(raw === null || raw === undefined ? "" : raw).trim();
+    if (!value) return "";
+    var needle = value.toLowerCase();
+    for (var i = 0; i < ALLERGENS.length; i++) {
+      if (ALLERGENS[i][0].toLowerCase() === needle || ALLERGENS[i][1].toLowerCase() === needle) return ALLERGENS[i][0];
+    }
+    return value;
+  }
+
+  function setAllergenError(msg) {
+    var box = $("#allergen-custom-error");
+    if (!box) return;
+    box.textContent = msg || "";
+    box.hidden = !msg;
+  }
+
+  function markAllergenDirty() {
+    var hint = $("#allergen-dirty");
+    if (hint) hint.hidden = false;
+  }
+
+  function addCustomAllergens(raw) {
+    setAllergenError("");
+    var parts = String(raw || "").split(/[,，、]/);
+    var incoming = [];
+    var seen = selected.map(function (k) { return allergenCanonical(k).toLowerCase(); });
+    var duplicate = false;
+    parts.forEach(function (part) {
+      var value = allergenCanonical(part);
+      if (!value) return;
+      var key = value.toLowerCase();
+      if (seen.indexOf(key) >= 0) { duplicate = true; return; }
+      seen.push(key);
+      incoming.push(value);
+    });
+    if (!incoming.length) {
+      setAllergenError(duplicate ? "已存在相同的过敏原" : "请输入过敏原名称");
+      return false;
+    }
+    if (selected.length + incoming.length > MAX_ALLERGEN_TAGS) {
+      setAllergenError("最多添加 " + MAX_ALLERGEN_TAGS + " 个过敏原");
+      return false;
+    }
+    if (selected.concat(incoming).join(", ").length > MAX_ALLERGEN_CHARS) {
+      setAllergenError("过敏原内容过长，请精简后再添加");
+      return false;
+    }
+    selected = selected.concat(incoming);
+    var input = $("#allergen-custom");
+    if (input) input.value = "";
+    renderAllergenPicker();
+    markAllergenDirty();
+    return true;
+  }
+
+  function removeAllergen(key) {
+    var idx = selected.indexOf(key);
+    if (idx < 0) return;
+    selected.splice(idx, 1);
+    renderAllergenPicker();
+    markAllergenDirty();
   }
 
   function renderAllergenGrid(grid, keys) {
@@ -392,6 +485,7 @@ select{width:100%;border:1px solid var(--line);border-radius:12px;padding:12px;f
     var idx = selected.indexOf(key);
     if (idx >= 0) selected.splice(idx, 1); else selected.push(key);
     renderAllergenPicker();
+    markAllergenDirty();
   }
 
   function toggleAllergenMore() {
@@ -685,6 +779,8 @@ select{width:100%;border:1px solid var(--line);border-radius:12px;padding:12px;f
     var body = JSON.stringify({ allergen_list: selected.join(", "), target_language: $("#lang-select").value });
     api("/api/v1/user/profile", { method: "PUT", body: body }).then(function (p) {
       profile = Object.assign(profile || {}, p);
+      var hint = $("#allergen-dirty");
+      if (hint) hint.hidden = true;
       paintProfile();
       toast("已保存");
     }).catch(function (e) { toast(e && e.message ? e.message : "保存失败"); });
@@ -741,9 +837,24 @@ select{width:100%;border:1px solid var(--line);border-radius:12px;padding:12px;f
   }
 
   $("#view-me").addEventListener("click", function (e) {
+    var removeBtn = e.target.closest(".tag-remove");
+    if (removeBtn) {
+      var tag = removeBtn.closest(".tag");
+      if (tag) removeAllergen(tag.dataset.key);
+      return;
+    }
     var b = e.target.closest(".alg");
     if (b) { toggleAllergen(b.dataset.key); return; }
     if (e.target.closest("#allergen-more")) toggleAllergenMore();
+  });
+
+  $("#allergen-custom-add").addEventListener("click", function () {
+    addCustomAllergens($("#allergen-custom").value);
+  });
+  $("#allergen-custom").addEventListener("keydown", function (e) {
+    if (e.key !== "Enter") return;
+    e.preventDefault();
+    addCustomAllergens($("#allergen-custom").value);
   });
 
   $("#history-list").addEventListener("click", function (e) {
