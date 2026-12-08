@@ -151,6 +151,19 @@ scenario("台湾：前 3 条来自台湾池且不重复", () => {
   eq(new Set(head).size, 3, "前 3 条应互不相同");
 });
 
+scenario("目的地归一化：香港写法都落到香港池", () => {
+  for (const country of ["Hong Kong", "HK", "香港", "hongkong"]) {
+    eq(T.pool(country), "HK", `pool(${JSON.stringify(country)})`);
+  }
+});
+
+scenario("香港：前 3 条来自香港池且不重复", () => {
+  const rotation = T.createRotation("Hong Kong");
+  const head = [rotation.next(), rotation.next(), rotation.next()];
+  for (const text of head) assert(T.data.HK && T.data.HK.includes(text), `不在香港池: ${text}`);
+  eq(new Set(head).size, 3, "前 3 条应互不相同");
+});
+
 scenario("目的地为空或识别不了时返回 null", () => {
   for (const country of ["", "   ", null, undefined, "Brazil", "巴西"]) {
     eq(T.pool(country), null, `pool(${JSON.stringify(country)})`);
@@ -168,6 +181,7 @@ scenario("三个池的数量与节奏符合 spec", () => {
   eq((T.data.PH || []).length, 30, "菲律宾池数量");
   eq((T.data.CN || []).length, 30, "中国池数量");
   eq((T.data.TW || []).length, 30, "台湾池数量");
+  eq((T.data.HK || []).length, 30, "香港池数量");
   eq(T.data.WORLD.length, 26, "世界池数量");
   eq(T.interval, 3000, "轮播间隔");
 });
