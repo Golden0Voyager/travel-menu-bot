@@ -2,17 +2,17 @@
 
 ## Current State
 - Date/tool: 2026-12-08, OpenCode (DeepSeek V4.1 Flash Free)
-- Branch/worktree: `feat/allergen-picker` at `.worktrees/feat-allergen-picker` (from `main` @ 74dff23)
-- Merged: PR #21 (Thai 120 dishes, vision eval harness, H5 polish, optional ModelScope backend)
-- On this branch: H5 allergen picker redesign — 6 common allergens by default, 「更多过敏原」inline
-  expansion for the other 8, custom allergen input (comma/顿号 separated, dedupe, removable tags),
-  always-visible 已选 row, unsaved-changes hint. Backend contract unchanged (`allergen_list`, 200 chars).
-  Design `docs/superpowers/specs/2026-12-08-allergen-picker-design.md`,
-  plan `docs/superpowers/plans/2026-12-08-allergen-picker.md`.
-- Review fixes: read-path normalization/dedupe, cap enforcement on chip toggle, focus-preserving chip updates,
-  committed Node behaviour harness (`scripts/dom-test-allergen.mjs`, 11 scenarios), Chinese network-error toast
-- Gates: pytest 1244 passed (includes the Node harness run),
-  screenshots `docs/assets/2026-12-08-allergen-picker-{collapsed,expanded}.png`
+- Branch/worktree: `feat/loading-trivia` at `.worktrees/feat-loading-trivia` (from `main` @ 4709a87)
+- Merged: PR #22 (`feat/allergen-picker`) into main @ 4709a87 — H5 allergen picker redesign
+  (6 common + 「更多过敏原」expansion + custom tags), Node DOM harness `scripts/dom-test-allergen.mjs`.
+- On this branch: loading-screen food trivia — pure-logic `window.TMB_TRIVIA` block in `web/index.html`
+  (TH 12 / ID 10 / WORLD 26 pools by `destination_country`), overlay `#loading-trivia` rotates every 3s:
+  3 destination items first, then shuffled world pool without immediate repeats; `prefers-reduced-motion`
+  skips the fade. Content is food/culture only, no allergen warnings. Backend unchanged.
+  Design `docs/superpowers/specs/2026-12-08-loading-trivia-design.md`,
+  plan `docs/superpowers/plans/2026-12-08-loading-trivia.md`.
+- Gates: pytest 1246 passed (includes Node trivia + allergen harnesses), ruff clean,
+  screenshot `docs/assets/2026-12-08-loading-trivia.png`
 
 ## ModelScope Debug Backend
 - Config: `VISION_PROVIDER` (gemini|modelscope), `MODELSCOPE_API_KEY`, `MODELSCOPE_BASE_URL`,
@@ -44,7 +44,7 @@
   `DeepSeek-V4.1-Flash-1017` (plain `-V4.1-Flash` has no provider).
 
 ## Exact Next Step
-1. Open PR `feat/allergen-picker` → main on the user's word; CI green, then merge.
+1. Open PR `feat/loading-trivia` → main on the user's word; CI green, then merge.
 2. User uploads real Thai menu photos; run 397B vs Gemini (when network allows) on the same images.
 3. Update `docs/model-comparison-2026-12-07.md` + `docs/vision-eval-2026-12-07.md` with real-photo
    results, then decide whether ModelScope stays debug-only.
