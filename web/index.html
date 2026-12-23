@@ -28,7 +28,7 @@ body{background:var(--bg);color:var(--ink);font-family:-apple-system,BlinkMacSys
 .brand{font-weight:700;letter-spacing:.5px;font-size:15px}
 .brand:before{content:"";margin-right:0}
 .quota{font-size:12px;color:var(--muted);background:var(--soft);padding:4px 10px;border-radius:999px;white-space:nowrap}
-main{flex:1;padding:0 18px 96px}
+main{flex:1;padding:0 18px 78px}
 .view{display:none}
 .view.active{display:block;animation:fade .18s ease}
 @keyframes fade{from{opacity:0;transform:translateY(4px)}to{opacity:1;transform:none}}
@@ -67,7 +67,15 @@ main{flex:1;padding:0 18px 96px}
 .chips{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px;font-size:12px;color:var(--muted)}
 .chips span{background:var(--soft);padding:2px 8px;border-radius:999px}
 .mini{margin-top:10px;border:1px solid var(--line);background:var(--surface);color:var(--brand);font-size:12.5px;padding:10px 14px;border-radius:999px;font-weight:600;min-height:44px}
-.phrase{margin-top:10px;font-size:13px;background:var(--brand-soft);color:var(--brand);padding:10px 12px;border-radius:10px;line-height:1.45;overflow-wrap:anywhere}
+.phrase{margin-top:10px;font-size:13px;background:var(--brand-soft);color:var(--brand);padding:10px 12px;border-radius:10px;line-height:1.45;overflow-wrap:anywhere;white-space:pre-wrap}
+ .phrase-card{display:flex;flex-direction:column;gap:8px;color:var(--ink)}
+ .phrase-row{display:flex;flex-direction:column;gap:2px}
+ .phrase-lang{font-size:11px;font-weight:600;color:var(--brand);opacity:.8}
+ .phrase-text{line-height:1.45;overflow-wrap:anywhere}
+ .phrase-row.local .phrase-text{font-weight:600}
+ .phrase-translit{font-size:12px;color:var(--muted);font-style:italic}
+ .phrase-dish{font-size:12px;font-weight:600}
+ .phrase-allergy{padding-top:8px;border-top:1px solid rgba(0,0,0,.08)}
 .sub-title{font-size:12.5px;color:var(--muted);font-weight:600;margin:18px 2px 8px}
 .overlay{position:fixed;inset:0;background:var(--bg);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px;z-index:50}
 .overlay.hidden{display:none}
@@ -78,8 +86,8 @@ main{flex:1;padding:0 18px 96px}
 .loading-trivia{margin-top:4px;padding:0 28px;max-width:360px;font-size:13px;line-height:1.55;color:var(--muted);text-align:center;opacity:1;transition:opacity .3s;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
 .loading-trivia.fade{opacity:0}
 @media (prefers-reduced-motion: reduce){.loading-trivia{transition:none}}
-.tabbar{position:fixed;bottom:0;left:0;right:0;max-width:640px;margin:0 auto;display:flex;background:var(--surface);border-top:1px solid var(--line-soft);padding:8px 8px calc(8px + env(safe-area-inset-bottom,0px))}
-.tab{flex:1;border:0;background:none;font-size:12.5px;color:var(--muted);padding:8px 0;font-weight:600;min-height:48px}
+.tabbar{position:fixed;bottom:0;left:0;right:0;max-width:640px;margin:0 auto;display:flex;background:var(--surface);border-top:1px solid var(--line-soft);padding:4px 8px calc(4px + env(safe-area-inset-bottom,0px))}
+.tab{flex:1;border:0;background:none;font-size:11.5px;color:var(--muted);padding:4px 0;font-weight:600;min-height:40px}
 .tab.active{color:var(--brand)}
 .section-title{display:block;font-size:13px;color:var(--muted);font-weight:600;margin:18px 2px 8px;letter-spacing:.3px}
 .alg-grid{display:grid;grid-template-columns:repeat(2,1fr);gap:8px}
@@ -96,6 +104,7 @@ html[dir="rtl"] .brand,html[dir="rtl"] .section-title,html[dir="rtl"] .banner .l
 .alg.on{border-color:var(--brand);background:var(--brand-soft);color:var(--brand);font-weight:600}
 .primary{width:100%;border:0;background:#0f6b60;color:#fff;border-radius:14px;padding:14px;font-size:15px;font-weight:600;margin-top:16px;min-height:48px}
 select{width:100%;border:1px solid var(--line);border-radius:12px;padding:12px;font-size:15px;background:var(--surface);color:var(--ink);min-height:48px}
+#destination-input{width:100%;border:1px solid var(--line);border-radius:12px;padding:12px;font-size:15px;background:var(--surface);color:var(--ink);min-height:48px}
 .hist{display:flex;gap:12px;align-items:center}
 .hist .thumb{width:52px;height:52px;border-radius:12px;background:var(--soft);display:flex;align-items:center;justify-content:center;font-size:20px;flex:0 0 auto}
 .hist .body{flex:1;min-width:0}
@@ -104,7 +113,7 @@ select{width:100%;border:1px solid var(--line);border-radius:12px;padding:12px;f
 .empty{text-align:center;color:var(--muted);font-size:13.5px;padding:40px 0}
 .back{border:0;background:none;color:var(--brand);font-size:14px;font-weight:600;padding:10px 0;min-height:44px}
 html[dir="rtl"] .back span[aria-hidden="true"]{display:inline-block;transform:scaleX(-1)}
-.toast{position:fixed;left:50%;bottom:96px;transform:translate(-50%,10px);background:#1c1a17;color:#fff;font-size:13px;padding:10px 16px;border-radius:999px;opacity:0;pointer-events:none;transition:.2s;z-index:60;max-width:82vw;text-align:center}
+.toast{position:fixed;left:50%;bottom:78px;transform:translate(-50%,10px);background:#1c1a17;color:#fff;font-size:13px;padding:10px 16px;border-radius:999px;opacity:0;pointer-events:none;transition:.2s;z-index:60;max-width:82vw;text-align:center}
 .toast.show{opacity:1;transform:translate(-50%,0)}
 .raw{white-space:pre-wrap;font-family:inherit;font-size:14px;margin:0;overflow-wrap:anywhere}
 .disclaimer{font-size:12px;color:var(--muted);line-height:1.5;margin:14px 2px 0}
@@ -166,6 +175,9 @@ html[dir="rtl"] .back span[aria-hidden="true"]{display:inline-block;transform:sc
       <select id="ui-lang-select" aria-label="界面语言" data-i18n-aria-label="ui_language"></select>
       <label class="section-title" for="lang-select" data-i18n="translate_to">翻译成</label>
       <select id="lang-select" aria-label="翻译成" data-i18n-aria-label="translate_to"></select>
+      <label class="section-title" for="destination-input" data-i18n="destination">旅游目的地</label>
+      <input id="destination-input" type="text" maxlength="50" placeholder="例如：泰国、巴厘岛、东京" autocomplete="off" data-i18n-placeholder="destination_placeholder" />
+      <p class="hint" style="text-align:start;margin-top:8px" data-i18n="destination_hint">用于推断点餐话术的当地语言与本地贴士。</p>
       <button class="primary" id="btn-save" data-i18n="save_settings">保存设置</button>
       <h2 class="section-title" data-i18n="debug_provider">调试 · 识图后端</h2>
       <label class="section-title" for="provider-select" style="margin-top:0">Provider</label>
@@ -1147,6 +1159,8 @@ html[dir="rtl"] .back span[aria-hidden="true"]{display:inline-block;transform:sc
     if (!opts.preserveSelection) {
       var target = profile && normalizeLang(profile.target_language);
       $("#lang-select").value = isSupportedLang(target) ? target : uiLang;
+      var destEl = $("#destination-input");
+      if (destEl) destEl.value = (profile && profile.destination_country) || "";
       paintAllergens(list);
     } else {
       var select = $("#lang-select");
@@ -1706,12 +1720,57 @@ html[dir="rtl"] .back span[aria-hidden="true"]{display:inline-block;transform:sc
     });
   }
 
+  function phraseLangName(code) {
+    var langs = (window.TMB_I18N && window.TMB_I18N.languages) || [];
+    for (var i = 0; i < langs.length; i++) {
+      if (langs[i].code === code) return langs[i].name;
+    }
+    return "";
+  }
+
+  function phraseBlockHtml(block, localLabel, userLabel, showUser) {
+    if (!block) return "";
+    var html = "";
+    if (block.local_text) {
+      html += '<div class="phrase-row local"><span class="phrase-lang">' + esc(localLabel) + '</span><div class="phrase-text">' + esc(block.local_text) + "</div>";
+      if (block.transliteration) html += '<div class="phrase-translit">' + esc(block.transliteration) + "</div>";
+      html += "</div>";
+    }
+    if (block.english_text) {
+      html += '<div class="phrase-row"><span class="phrase-lang">' + esc(phraseLangName("en") || "English") + '</span><div class="phrase-text">' + esc(block.english_text) + "</div></div>";
+    }
+    if (showUser && block.user_text) {
+      html += '<div class="phrase-row"><span class="phrase-lang">' + esc(userLabel) + '</span><div class="phrase-text">' + esc(block.user_text) + "</div></div>";
+    }
+    return html;
+  }
+
+  function renderPhrase(d) {
+    var items = (d && d.items) || [];
+    if (!items.length) {
+      return '<div class="phrase">' + esc((d && d.phrase_text) || "") + "</div>";
+    }
+    var localLabel = phraseLangName(d.local_language_code) || d.local_language_name || "当地语言";
+    var userCode = d.user_language_code || uiLang;
+    var showUser = userCode !== "en";
+    var userLabel = phraseLangName(userCode) || d.user_language_name || "English";
+    var html = '<div class="phrase phrase-card">';
+    items.forEach(function (item) {
+      if (items.length > 1 && item.original_name) html += '<div class="phrase-dish">' + esc(item.original_name) + "</div>";
+      html += phraseBlockHtml(item, localLabel, userLabel, showUser);
+    });
+    if (d.allergy_card) {
+      html += '<div class="phrase-allergy"><div class="phrase-dish">⚠ ' + esc(t("contains_allergens")) + "</div>" + phraseBlockHtml(d.allergy_card, localLabel, userLabel, showUser) + "</div>";
+    }
+    return html + "</div>";
+  }
+
   function loadPhrase(dishEl, seq) {
     var slot = dishEl.querySelector(".phrase-slot");
     if (!currentSessionId) { toast(t("phrase_unsupported")); return; }
     slot.innerHTML = '<div class="phrase">' + esc(t("generating")) + "</div>";
     api("/api/v1/dishes/" + currentSessionId + "/" + seq + "/order", { method: "POST" }).then(function (d) {
-      slot.innerHTML = '<div class="phrase">' + esc(d.phrase_text || "") + "</div>";
+      slot.innerHTML = renderPhrase(d);
     }).catch(function (e) {
       slot.innerHTML = '<div class="phrase">' + esc(e && e.message ? e.message : t("generate_failed")) + "</div>";
     });
@@ -1721,7 +1780,8 @@ html[dir="rtl"] .back span[aria-hidden="true"]{display:inline-block;transform:sc
     var body = JSON.stringify({
       allergen_list: selected.join(", "),
       target_language: $("#lang-select").value,
-      ui_language: uiLang
+      ui_language: uiLang,
+      destination_country: (($("#destination-input") && $("#destination-input").value) || "").trim()
     });
     api("/api/v1/user/profile", { method: "PUT", body: body }).then(function (p) {
       profile = Object.assign(profile || {}, p);

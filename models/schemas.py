@@ -109,8 +109,25 @@ class UserProfileUpdateRequest(BaseModel):
 # ========== P2: Dish Interactions ==========
 
 
+class PhraseBlockResponse(BaseModel):
+    local_text: str = ""
+    transliteration: str = ""
+    english_text: str = ""
+    user_text: str = ""
+
+
+class PhraseItemResponse(PhraseBlockResponse):
+    original_name: str = ""
+
+
 class OrderPhraseResponse(BaseModel):
     phrase_text: str
+    local_language_code: str | None = None
+    local_language_name: str | None = None
+    user_language_code: str | None = None
+    user_language_name: str | None = None
+    items: list[PhraseItemResponse] | None = None
+    allergy_card: PhraseBlockResponse | None = None
 
 
 class DishLoreResponse(BaseModel):
