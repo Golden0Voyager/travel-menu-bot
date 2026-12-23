@@ -15,4 +15,5 @@
 - [x] PR #23 (feat/loading-trivia) merged; loading-screen food trivia pool
 - [x] PR #24 (feat/asia-trivia-expansion) merged; Asia trivia 12 pools × 30 + WORLD 26
 - [x] PR #25 (feat/h5-i18n) merged 2026-12-23; H5 30-language support
-- [x] Hoody server redeploy main @ 5582352 (2026-12-23), backups + smoke checks (`/app`, `/app/i18n.js`, `/healthz` 200)
+- [x] PR #27 (feat/h5-trilingual-phrase) merged 2026-12-23; multilingual ordering phrases, H5 destination setting, compact tabbar
+- [x] Hoody server redeploy main @ 03e0665 (2026-12-23), backups + smoke checks (`/app`, `/app/i18n.js`, `/healthz` 200)
