@@ -284,7 +284,10 @@ window.TMB_I18N = {
       "reset_confirm": "A new device identity will be created and past records will no longer be visible. Continue?",
       "identity_switched": "Identity switched",
       "provider_switched": "Vision backend switched: {name}",
-      "time_today": "Today {time}"
+      "time_today": "Today {time}",
+      "destination": "Destination",
+      "destination_placeholder": "e.g. Thailand, Bali, Tokyo",
+      "destination_hint": "Used to infer the local language for ordering phrases and local tips."
     },
     "zh": {
       "doc_title": "看菜单 · 旅行翻译",
@@ -418,7 +421,10 @@ window.TMB_I18N = {
       "reset_confirm": "将生成新的设备身份，历史记录不再可见。确定？",
       "identity_switched": "身份已切换",
       "provider_switched": "识图后端已切换：{name}",
-      "time_today": "今天 {time}"
+      "time_today": "今天 {time}",
+      "destination": "旅游目的地",
+      "destination_placeholder": "例如：泰国、巴厘岛、东京",
+      "destination_hint": "用于推断点餐话术的当地语言与本地贴士。"
     },
     "zh-tw": {
       "doc_title": "看菜單 · 旅行翻譯",
@@ -552,7 +558,10 @@ window.TMB_I18N = {
       "reset_confirm": "將建立新的裝置身分，先前的紀錄將不再顯示。確定要繼續嗎？",
       "identity_switched": "身分已切換",
       "provider_switched": "影像辨識後端已切換：{name}",
-      "time_today": "今天 {time}"
+      "time_today": "今天 {time}",
+      "destination": "旅遊目的地",
+      "destination_placeholder": "例如：泰國、峇里島、東京",
+      "destination_hint": "用於推斷點餐話術的當地語言與在地貼士。"
     },
     "ja": {
       "doc_title": "メニューを読む · 旅行翻訳",
@@ -686,7 +695,10 @@ window.TMB_I18N = {
       "reset_confirm": "新しい端末IDを作成します。これまでの記録は表示されなくなります。続行しますか？",
       "identity_switched": "IDを切り替えました",
       "provider_switched": "画像解析バックエンドを切り替えました：{name}",
-      "time_today": "今日 {time}"
+      "time_today": "今日 {time}",
+      "destination": "旅行先",
+      "destination_placeholder": "例：タイ、バリ島、東京",
+      "destination_hint": "注文フレーズの現地語と現地のヒントの推定に使用します。"
     },
     "ko": {
       "doc_title": "메뉴 보기 · 여행 번역",
@@ -820,7 +832,10 @@ window.TMB_I18N = {
       "reset_confirm": "새 기기 ID가 생성되며 이전 기록은 더 이상 보이지 않습니다. 계속할까요?",
       "identity_switched": "ID가 전환되었습니다",
       "provider_switched": "이미지 인식 백엔드 전환됨: {name}",
-      "time_today": "오늘 {time}"
+      "time_today": "오늘 {time}",
+      "destination": "여행지",
+      "destination_placeholder": "예: 태국, 발리, 도쿄",
+      "destination_hint": "주문 문구의 현지 언어와 현지 팁을 추론하는 데 사용됩니다."
     },
     "es": {
       "doc_title": "Ver menú · Traducción de viaje",
@@ -954,7 +969,10 @@ window.TMB_I18N = {
       "reset_confirm": "Se creará una nueva identidad de dispositivo y los registros anteriores dejarán de verse. ¿Continuar?",
       "identity_switched": "Identidad cambiada",
       "provider_switched": "Motor de visión cambiado: {name}",
-      "time_today": "Hoy {time}"
+      "time_today": "Hoy {time}",
+      "destination": "Destino",
+      "destination_placeholder": "p. ej., Tailandia, Bali, Tokio",
+      "destination_hint": "Se usa para inferir el idioma local de las frases de pedido y consejos locales."
     },
     "de": {
       "doc_title": "View Menu · Speisekarte übersetzen",
@@ -1088,7 +1106,10 @@ window.TMB_I18N = {
       "reset_confirm": "Es wird eine neue Geräteidentität erstellt; frühere Einträge sind dann nicht mehr sichtbar. Fortfahren?",
       "identity_switched": "Identität gewechselt",
       "provider_switched": "Vision-Backend gewechselt: {name}",
-      "time_today": "Heute {time}"
+      "time_today": "Heute {time}",
+      "destination": "Reiseziel",
+      "destination_placeholder": "z. B. Thailand, Bali, Tokio",
+      "destination_hint": "Wird verwendet, um die Landessprache für Bestellformulierungen und lokale Tipps abzuleiten."
     },
     "fr": {
       "doc_title": "View Menu · Traduction de menu en voyage",
@@ -1222,7 +1243,10 @@ window.TMB_I18N = {
       "reset_confirm": "Une nouvelle identité d'appareil sera créée et les anciens enregistrements ne seront plus visibles. Continuer ?",
       "identity_switched": "Identité changée",
       "provider_switched": "Moteur de vision changé : {name}",
-      "time_today": "Aujourd'hui {time}"
+      "time_today": "Aujourd'hui {time}",
+      "destination": "Destination",
+      "destination_placeholder": "ex. : Thaïlande, Bali, Tokyo",
+      "destination_hint": "Sert à déduire la langue locale des phrases de commande et des conseils locaux."
     },
     "ru": {
       "doc_title": "Меню · Перевод для путешествий",
@@ -1356,7 +1380,10 @@ window.TMB_I18N = {
       "reset_confirm": "Будет создан новый идентификатор устройства, и прошлые записи станут недоступны. Продолжить?",
       "identity_switched": "Идентификатор изменён",
       "provider_switched": "Сервер распознавания изменён: {name}",
-      "time_today": "Сегодня {time}"
+      "time_today": "Сегодня {time}",
+      "destination": "Направление",
+      "destination_placeholder": "напр. Таиланд, Бали, Токио",
+      "destination_hint": "Используется для определения местного языка фраз заказа и местных подсказок."
     },
     "it": {
       "doc_title": "Vedi menu · Traduzione da viaggio",
@@ -1490,7 +1517,10 @@ window.TMB_I18N = {
       "reset_confirm": "Verrà creata una nuova identità del dispositivo e i record precedenti non saranno più visibili. Continuare?",
       "identity_switched": "Identità cambiata",
       "provider_switched": "Motore di visione cambiato: {name}",
-      "time_today": "Oggi {time}"
+      "time_today": "Oggi {time}",
+      "destination": "Destinazione",
+      "destination_placeholder": "es. Thailandia, Bali, Tokyo",
+      "destination_hint": "Usato per dedurre la lingua locale per le frasi d'ordine e i consigli locali."
     },
     "pt": {
       "doc_title": "Ver menu · Tradução de viagem",
@@ -1624,7 +1654,10 @@ window.TMB_I18N = {
       "reset_confirm": "Uma nova identidade de dispositivo será criada e os registros antigos não ficarão mais visíveis. Continuar?",
       "identity_switched": "Identidade alterada",
       "provider_switched": "Motor de visão alterado: {name}",
-      "time_today": "Hoje {time}"
+      "time_today": "Hoje {time}",
+      "destination": "Destino",
+      "destination_placeholder": "ex.: Tailândia, Bali, Tóquio",
+      "destination_hint": "Usado para inferir o idioma local das frases de pedido e dicas locais."
     },
     "nl": {
       "doc_title": "View Menu · Menukaart vertalen",
@@ -1758,7 +1791,10 @@ window.TMB_I18N = {
       "reset_confirm": "Er wordt een nieuwe apparaatidentiteit aangemaakt en eerdere registraties zijn niet meer zichtbaar. Doorgaan?",
       "identity_switched": "Identiteit gewisseld",
       "provider_switched": "Vision-backend gewisseld: {name}",
-      "time_today": "Vandaag {time}"
+      "time_today": "Vandaag {time}",
+      "destination": "Bestemming",
+      "destination_placeholder": "bijv. Thailand, Bali, Tokio",
+      "destination_hint": "Gebruikt om de lokale taal voor bestelzinnen en lokale tips af te leiden."
     },
     "pl": {
       "doc_title": "Zobacz menu · Tłumacz podróżny",
@@ -1892,7 +1928,10 @@ window.TMB_I18N = {
       "reset_confirm": "Zostanie utworzona nowa tożsamość urządzenia, a poprzednie zapisy znikną z widoku. Kontynuować?",
       "identity_switched": "Przełączono tożsamość",
       "provider_switched": "Przełączono backend obrazu: {name}",
-      "time_today": "Dzisiaj {time}"
+      "time_today": "Dzisiaj {time}",
+      "destination": "Cel podróży",
+      "destination_placeholder": "np. Tajlandia, Bali, Tokio",
+      "destination_hint": "Używane do rozpoznania lokalnego języka fraz zamówień i lokalnych wskazówek."
     },
     "sv": {
       "doc_title": "View Menu · Översätt menyn",
@@ -2026,7 +2065,10 @@ window.TMB_I18N = {
       "reset_confirm": "En ny enhetsidentitet skapas och tidigare poster blir inte längre synliga. Fortsätta?",
       "identity_switched": "Identitet bytt",
       "provider_switched": "Vision-backend bytt: {name}",
-      "time_today": "Idag {time}"
+      "time_today": "Idag {time}",
+      "destination": "Resmål",
+      "destination_placeholder": "t.ex. Thailand, Bali, Tokyo",
+      "destination_hint": "Används för att avgöra lokalt språk för beställningsfraser och lokala tips."
     },
     "da": {
       "doc_title": "View Menu · Oversæt menukortet",
@@ -2160,7 +2202,10 @@ window.TMB_I18N = {
       "reset_confirm": "Der oprettes en ny enhedsidentitet, og tidligere poster bliver ikke længere synlige. Fortsæt?",
       "identity_switched": "Identitet skiftet",
       "provider_switched": "Vision-backend skiftet: {name}",
-      "time_today": "I dag {time}"
+      "time_today": "I dag {time}",
+      "destination": "Rejsemål",
+      "destination_placeholder": "f.eks. Thailand, Bali, Tokyo",
+      "destination_hint": "Bruges til at udlede det lokale sprog til bestillingsfraser og lokale tips."
     },
     "no": {
       "doc_title": "View Menu · Oversett menyen",
@@ -2294,7 +2339,10 @@ window.TMB_I18N = {
       "reset_confirm": "En ny enhetsidentitet opprettes, og tidligere poster blir ikke lenger synlige. Fortsette?",
       "identity_switched": "Identitet byttet",
       "provider_switched": "Vision-backend byttet: {name}",
-      "time_today": "I dag {time}"
+      "time_today": "I dag {time}",
+      "destination": "Reisedestinasjon",
+      "destination_placeholder": "f.eks. Thailand, Bali, Tokyo",
+      "destination_hint": "Brukes til å utlede lokalt språk for bestillingsfraser og lokale tips."
     },
     "fi": {
       "doc_title": "Näytä menu · Matkakääntäjä",
@@ -2428,7 +2476,10 @@ window.TMB_I18N = {
       "reset_confirm": "Uusi laitehenkilöllisyys luodaan, eivätkä aiemmat tallenteet ole enää näkyvissä. Jatketaanko?",
       "identity_switched": "Henkilöllisyys vaihdettu",
       "provider_switched": "Näkötausta vaihdettu: {name}",
-      "time_today": "Tänään {time}"
+      "time_today": "Tänään {time}",
+      "destination": "Matkakohde",
+      "destination_placeholder": "esim. Thaimaa, Bali, Tokio",
+      "destination_hint": "Käytetään tilauslauseiden paikallisen kielen ja paikallisten vinkkien päättelemiseen."
     },
     "cs": {
       "doc_title": "Zobrazit menu · Cestovní překladač",
@@ -2562,7 +2613,10 @@ window.TMB_I18N = {
       "reset_confirm": "Bude vytvořena nová identita zařízení a staré záznamy už nebudou vidět. Pokračovat?",
       "identity_switched": "Identita přepnuta",
       "provider_switched": "Obrazový backend přepnut: {name}",
-      "time_today": "Dnes {time}"
+      "time_today": "Dnes {time}",
+      "destination": "Cíl cesty",
+      "destination_placeholder": "např. Thajsko, Bali, Tokio",
+      "destination_hint": "Slouží k určení místního jazyka objednávacích frází a místních tipů."
     },
     "hu": {
       "doc_title": "Menü megtekintése · Utazási fordító",
@@ -2696,7 +2750,10 @@ window.TMB_I18N = {
       "reset_confirm": "Új eszköz-személyazonosság jön létre, a korábbi rekordok nem lesznek többé láthatók. Folytatod?",
       "identity_switched": "Személyazonosság váltva",
       "provider_switched": "Képfeldolgozó háttér váltva: {name}",
-      "time_today": "Ma {time}"
+      "time_today": "Ma {time}",
+      "destination": "Úti cél",
+      "destination_placeholder": "pl. Thaiföld, Bali, Tokió",
+      "destination_hint": "Az ételrendelési mondatok helyi nyelvének és helyi tippeknek a meghatározásához."
     },
     "el": {
       "doc_title": "Δες μενού · Μεταφραστής ταξιδιού",
@@ -2830,7 +2887,10 @@ window.TMB_I18N = {
       "reset_confirm": "Θα δημιουργηθεί νέα ταυτότητα συσκευής και οι παλιές καταχωρίσεις δεν θα φαίνονται πλέον. Συνέχεια;",
       "identity_switched": "Η ταυτότητα άλλαξε",
       "provider_switched": "Το υπόβαθρο εικόνας άλλαξε: {name}",
-      "time_today": "Σήμερα {time}"
+      "time_today": "Σήμερα {time}",
+      "destination": "Προορισμός",
+      "destination_placeholder": "π.χ. Ταϊλάνδη, Μπαλί, Τόκιο",
+      "destination_hint": "Χρησιμοποιείται για τον προσδιορισμό της τοπικής γλώσσας των φράσεων παραγγελίας και τοπικών συμβουλών."
     },
     "tr": {
       "doc_title": "Menüyü gör · Seyahat çevirmeni",
@@ -2964,7 +3024,10 @@ window.TMB_I18N = {
       "reset_confirm": "Yeni bir cihaz kimliği oluşturulacak ve eski kayıtlar artık görünmeyecek. Devam edilsin mi?",
       "identity_switched": "Kimlik değiştirildi",
       "provider_switched": "Görüntü arka ucu değiştirildi: {name}",
-      "time_today": "Bugün {time}"
+      "time_today": "Bugün {time}",
+      "destination": "Varış noktası",
+      "destination_placeholder": "örn. Tayland, Bali, Tokyo",
+      "destination_hint": "Sipariş ifadelerinin yerel dilini ve yerel ipuçlarını çıkarmak için kullanılır."
     },
     "uk": {
       "doc_title": "Меню · Переклад для подорожей",
@@ -3098,7 +3161,10 @@ window.TMB_I18N = {
       "reset_confirm": "Буде створено новий ідентифікатор пристрою, і минулі записи стануть недоступними. Продовжити?",
       "identity_switched": "Ідентифікатор змінено",
       "provider_switched": "Сервер розпізнавання змінено: {name}",
-      "time_today": "Сьогодні {time}"
+      "time_today": "Сьогодні {time}",
+      "destination": "Напрямок",
+      "destination_placeholder": "напр. Таїланд, Балі, Токіо",
+      "destination_hint": "Використовується для визначення місцевої мови фраз замовлення та місцевих порад."
     },
     "ar": {
       "doc_title": "قائمة الطعام · ترجمة للسفر",
@@ -3232,7 +3298,10 @@ window.TMB_I18N = {
       "reset_confirm": "سيتم إنشاء هوية جهاز جديدة ولن تظهر التسجيلات السابقة. هل تريد المتابعة؟",
       "identity_switched": "تم تبديل الهوية",
       "provider_switched": "تم تبديل محرك الرؤية: {name}",
-      "time_today": "اليوم {time}"
+      "time_today": "اليوم {time}",
+      "destination": "الوجهة",
+      "destination_placeholder": "مثل: تايلاند، بالي، طوكيو",
+      "destination_hint": "يُستخدم لاستنتاج اللغة المحلية لعبارات الطلب والنصائح المحلية."
     },
     "he": {
       "doc_title": "תפריט · תרגום לטיולים",
@@ -3366,7 +3435,10 @@ window.TMB_I18N = {
       "reset_confirm": "תיווצר זהות מכשיר חדשה ורשומות קודמות לא יוצגו יותר. להמשיך?",
       "identity_switched": "הזהות הוחלפה",
       "provider_switched": "מנוע הראייה הוחלף: {name}",
-      "time_today": "היום {time}"
+      "time_today": "היום {time}",
+      "destination": "יעד",
+      "destination_placeholder": "לדוגמה: תאילנד, באלי, טוקיו",
+      "destination_hint": "משמש לזיהוי השפה המקומית של ניסוחי הזמנה וטיפים מקומיים."
     },
     "hi": {
       "doc_title": "मेन्यू · यात्रा अनुवाद",
@@ -3500,7 +3572,10 @@ window.TMB_I18N = {
       "reset_confirm": "एक नई डिवाइस पहचान बनेगी और पुराने रिकॉर्ड दिखाई नहीं देंगे। जारी रखें?",
       "identity_switched": "पहचान बदली गई",
       "provider_switched": "विज़न बैकएंड बदला गया: {name}",
-      "time_today": "आज {time}"
+      "time_today": "आज {time}",
+      "destination": "गंतव्य",
+      "destination_placeholder": "जैसे: थाईलैंड, बाली, टोक्यो",
+      "destination_hint": "ऑर्डर वाक्यों की स्थानीय भाषा और स्थानीय सुझावों का अनुमान लगाने के लिए उपयोग किया जाता है।"
     },
     "vi": {
       "doc_title": "Xem thực đơn · Dịch khi du lịch",
@@ -3634,7 +3709,10 @@ window.TMB_I18N = {
       "reset_confirm": "Một danh tính thiết bị mới sẽ được tạo và các bản ghi cũ sẽ không còn hiển thị. Tiếp tục?",
       "identity_switched": "Đã chuyển danh tính",
       "provider_switched": "Đã chuyển backend nhận ảnh: {name}",
-      "time_today": "Hôm nay {time}"
+      "time_today": "Hôm nay {time}",
+      "destination": "Điểm đến",
+      "destination_placeholder": "ví dụ: Thái Lan, Bali, Tokyo",
+      "destination_hint": "Dùng để suy ra ngôn ngữ địa phương cho câu gọi món và mẹo địa phương."
     },
     "th": {
       "doc_title": "ดูเมนู · แปลภาษาเพื่อการเดินทาง",
@@ -3768,7 +3846,10 @@ window.TMB_I18N = {
       "reset_confirm": "จะสร้างตัวตนอุปกรณ์ใหม่ และบันทึกเดิมจะไม่แสดงอีก ดำเนินการต่อหรือไม่?",
       "identity_switched": "เปลี่ยนตัวตนแล้ว",
       "provider_switched": "เปลี่ยนแบ็กเอนด์อ่านภาพแล้ว: {name}",
-      "time_today": "วันนี้ {time}"
+      "time_today": "วันนี้ {time}",
+      "destination": "จุดหมายปลายทาง",
+      "destination_placeholder": "เช่น ไทย บาหลี โตเกียว",
+      "destination_hint": "ใช้เพื่ออนุมานภาษาท้องถิ่นของวลาสั่งอาหารและเคล็ดลับท้องถิ่น"
     },
     "id": {
       "doc_title": "Lihat Menu · Terjemahan Perjalanan",
@@ -3902,7 +3983,10 @@ window.TMB_I18N = {
       "reset_confirm": "Identitas perangkat baru akan dibuat dan catatan lama tidak lagi terlihat. Lanjutkan?",
       "identity_switched": "Identitas diganti",
       "provider_switched": "Mesin visi diganti: {name}",
-      "time_today": "Hari ini {time}"
+      "time_today": "Hari ini {time}",
+      "destination": "Tujuan perjalanan",
+      "destination_placeholder": "mis. Thailand, Bali, Tokyo",
+      "destination_hint": "Digunakan untuk menyimpulkan bahasa lokal frasa pemesanan dan tips lokal."
     },
     "ms": {
       "doc_title": "Lihat Menu · Terjemahan Perjalanan",
@@ -4036,7 +4120,10 @@ window.TMB_I18N = {
       "reset_confirm": "Identiti peranti baharu akan dibuat dan rekod lama tidak lagi kelihatan. Teruskan?",
       "identity_switched": "Identiti ditukar",
       "provider_switched": "Enjin visual ditukar: {name}",
-      "time_today": "Hari ini {time}"
+      "time_today": "Hari ini {time}",
+      "destination": "Destinasi perjalanan",
+      "destination_placeholder": "cth. Thailand, Bali, Tokyo",
+      "destination_hint": "Digunakan untuk membuat kesimpulan bahasa tempatan bagi frasa pesanan dan tip tempatan."
     },
     "tl": {
       "doc_title": "Tingnan ang Menu · Pagsasalin sa Paglalakbay",
@@ -4170,7 +4257,10 @@ window.TMB_I18N = {
       "reset_confirm": "Gagawa ng bagong pagkakakilanlan ng device at hindi na makikita ang mga lumang rekord. Magpatuloy?",
       "identity_switched": "Nagpalit ng pagkakakilanlan",
       "provider_switched": "Nagpalit ng vision backend: {name}",
-      "time_today": "Ngayon {time}"
+      "time_today": "Ngayon {time}",
+      "destination": "Pupunta",
+      "destination_placeholder": "hal. Thailand, Bali, Tokyo",
+      "destination_hint": "Ginagamit upang matukoy ang lokal na wika ng mga pariralang pang-order at lokal na tip."
     }
   },
   "tips": {
