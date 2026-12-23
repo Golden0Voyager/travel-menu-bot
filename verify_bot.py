@@ -4074,6 +4074,102 @@ def test_h5_client_is_served(mobile_client):
     assert "看菜单" in resp.text
 
 
+def _load_h5_i18n_bundle():
+    import json
+    from pathlib import Path
+
+    raw = (Path(__file__).resolve().parent / "web" / "i18n.js").read_text(encoding="utf-8")
+    assert raw.startswith("window.TMB_I18N = ")
+    assert raw.rstrip().endswith(";")
+    return json.loads(raw[len("window.TMB_I18N = ") :].rstrip().rstrip(";"))
+
+
+def test_h5_i18n_bundle_covers_all_supported_languages():
+    from config import settings
+
+    bundle = _load_h5_i18n_bundle()
+    codes = [item["code"] for item in bundle["languages"]]
+    assert codes == list(settings.supported_languages)
+    rtl = {item["code"] for item in bundle["languages"] if item.get("rtl")}
+    assert rtl == {"ar", "he"}
+    assert set(bundle["dict"]) == set(codes)
+    assert all(item.get("name") and item["name"].strip() for item in bundle["languages"])
+    key_sets = {code: set(bundle["dict"][code]) for code in codes}
+    assert len({frozenset(keys) for keys in key_sets.values()}) == 1
+    assert "doc_title" in key_sets["en"]
+    assert set(bundle["tips"]) == set(codes) - {"zh", "zh-tw"}
+    for code in codes:
+        for key, value in bundle["dict"][code].items():
+            assert isinstance(value, str) and value.strip(), f"{code}.{key} empty"
+    for code in codes:
+        if code not in {"zh", "zh-tw"}:
+            tips = bundle["tips"].get(code, [])
+            assert len(tips) >= 8 and all(t.strip() for t in tips), f"{code} tips incomplete"
+            assert all(len(t) <= 110 for t in tips), f"{code} tips too long"
+
+
+def test_h5_i18n_bundle_placeholders_match_english():
+    import re
+
+    bundle = _load_h5_i18n_bundle()
+    pattern = re.compile(r"\{[a-z_]+\}")
+    for key, en_text in bundle["dict"]["en"].items():
+        expected = sorted(pattern.findall(en_text))
+        for code, values in bundle["dict"].items():
+            assert sorted(pattern.findall(values[key])) == expected, f"{code}.{key} placeholders"
+
+
+def test_h5_i18n_safety_terms_not_weakened():
+    """Dairy-free / nut-free / shellfish / mollusk 译文不得弱化或混淆。"""
+    bundle = _load_h5_i18n_bundle()
+    d = bundle["dict"]
+    assert d["es"]["attr_df"] == "Sin lácteos"
+    assert d["de"]["attr_df"] == "Milchfrei"
+    assert d["fr"]["attr_df"] == "Sans produits laitiers"
+    assert d["it"]["attr_df"] == "Senza latticini"
+    assert d["nl"]["attr_df"] == "Zuivelvrij"
+    assert d["sv"]["attr_df"] == "Mjölkfri"
+    assert d["da"]["attr_df"] == "Mælkefri"
+    assert d["no"]["attr_df"] == "Melkefri"
+    assert d["hu"]["attr_nf"] == "Olajos magvak nélkül"
+    assert d["hu"]["allergen_mollusk"] == "Puhatestűek"
+    assert d["tl"]["attr_nf"] != "Walang mani"
+    assert d["tl"]["allergen_tree_nut"] != "Tree nuts"
+    assert d["tl"]["allergen_shellfish"] != "Shellfish"
+    assert d["he"]["allergen_shellfish"] != "פירות ים"
+    for code in ("es", "de", "fr", "it", "nl", "sv", "da", "no"):
+        assert "laktos" not in d[code]["attr_df"].lower()
+        assert "lactos" not in d[code]["attr_df"].lower()
+
+
+def test_h5_i18n_script_served(mobile_client):
+    resp = mobile_client.get("/app/i18n.js")
+    assert resp.status_code == 200
+    assert "javascript" in resp.headers["content-type"]
+    assert "window.TMB_I18N = " in resp.text
+
+
+def test_h5_i18n_markup_hooks(mobile_client):
+    html = mobile_client.get("/app").text
+    assert '<script src="/app/i18n.js"></script>' in html
+    assert 'id="ui-lang-select"' in html
+    assert 'data-i18n="save_settings"' in html
+
+
+def test_h5_i18n_behaviour():
+    """Node DOM stub 验证 H5 多语言运行时（语言解析、RTL、持久化、guest 登录）。"""
+    import shutil
+    import subprocess
+    from pathlib import Path
+
+    node = shutil.which("node")
+    if not node:
+        pytest.skip("node not installed")
+    script = Path(__file__).resolve().parent / "scripts" / "dom-test-i18n.mjs"
+    proc = subprocess.run([node, str(script)], capture_output=True, text=True, timeout=120, check=False)
+    assert proc.returncode == 0, proc.stdout + proc.stderr
+
+
 def test_mobile_auth_login_wechat_success(mobile_client, monkeypatch, jwt_secret):
     import services.mobile_service as mobile_svc
 
