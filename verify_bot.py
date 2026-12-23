@@ -4153,6 +4153,7 @@ def test_h5_i18n_markup_hooks(mobile_client):
     html = mobile_client.get("/app").text
     assert '<script src="/app/i18n.js"></script>' in html
     assert 'id="ui-lang-select"' in html
+    assert 'id="destination-input"' in html
     assert 'data-i18n="save_settings"' in html
 
 
@@ -4918,19 +4919,62 @@ def test_upload_signature_missing_config(mobile_client, jwt_secret):
 def test_dish_order_phrase(mobile_client, jwt_secret, monkeypatch):
     import database as db
     import routers.mobile as mobile_router
+    from services.phrase_generator import PhraseBlock, PhraseItem, PhraseResult
 
-    monkeypatch.setattr(
-        mobile_router,
-        "generate_ordering_phrases",
-        lambda dish_names, allergens, destination_lang, user_lang: "Mock phrase: " + dish_names[0],
+    fake = AsyncMock(
+        return_value=PhraseResult(
+            local_language_code="th",
+            local_language_name="Thai",
+            user_language_code="zh",
+            user_language_name="Simplified Chinese",
+            items=[
+                PhraseItem(
+                    original_name="ต้มยำกุ้ง",
+                    local_text="ขอสั่งต้มยำกุ้ง ไม่ใส่ถั่วลิสง",
+                    transliteration="kho sang tom yam kung mai sai thua lisong",
+                    english_text="I'd like tom yum kung, no peanuts.",
+                    user_text="我想点冬阴功汤，不要花生。",
+                )
+            ],
+            allergy_card=PhraseBlock(
+                local_text="ฉันแพ้ถั่วลิสง กรุณาไม่ใส่ถั่วลิสง",
+                transliteration="chan phae thua lisong",
+                english_text="I am allergic to peanuts, please avoid peanuts.",
+                user_text="我对花生过敏，请避免花生。",
+            ),
+            phrase_text="combined phrase",
+        )
     )
-    uid = db.upsert_user_by_provider("apple", "phrase_test", target_language="zh")
+    monkeypatch.setattr(mobile_router, "generate_ordering_phrases", fake)
+    uid = db.upsert_user_by_provider(
+        "apple",
+        "phrase_test",
+        target_language="zh",
+        ui_language="zh",
+        destination_country="Thailand",
+        allergen_list="peanut",
+    )
     sid = db.create_menu_session(user_id=uid, image_type="menu", status="completed", result_text="r", report_json=None)
-    db.create_menu_dish(sid, 1, "1", "Sate", "沙嗲", "safe", None, None)
+    db.create_menu_dish(sid, 1, "1", "ต้มยำกุ้ง", "冬阴功汤", "safe", None, None)
 
     resp = mobile_client.post(f"/api/v1/dishes/{sid}/1/order", headers=_mobile_auth_header(uid))
     assert resp.status_code == 200
-    assert "Mock phrase: Sate" in resp.json()["phrase_text"]
+    data = resp.json()
+    assert data["phrase_text"] == "combined phrase"
+    assert data["local_language_code"] == "th"
+    assert data["local_language_name"] == "Thai"
+    assert data["items"][0]["original_name"] == "ต้มยำกุ้ง"
+    assert data["items"][0]["local_text"].startswith("ขอสั่ง")
+    assert data["items"][0]["user_text"] == "我想点冬阴功汤，不要花生。"
+    assert data["allergy_card"]["english_text"] == "I am allergic to peanuts, please avoid peanuts."
+    assert data["user_language_code"] == "zh"
+    assert data["user_language_name"] == "Simplified Chinese"
+    fake.assert_awaited_once()
+    kwargs = fake.await_args.kwargs
+    assert kwargs["dish_translations"] == ["冬阴功汤"]
+    assert kwargs["destination_country"] == "Thailand"
+    assert kwargs["allergens"] == "peanut"
+    assert kwargs["user_lang"] == "zh"
 
 
 def test_dish_order_phrase_not_found(mobile_client, jwt_secret):
@@ -6059,12 +6103,156 @@ def test_dish_lore_service():
     assert "nuts" in text
 
 
-def test_services_phrase_generator():
-    """services.phrase_generator 模板渲染。"""
+def test_services_phrase_generator_prompt():
+    """services.phrase_generator 提示词包含三语与过敏卡要求。"""
     from services import phrase_generator as sv_phrase
 
-    text = sv_phrase.generate_ordering_phrases(["Nasi"], "nuts", "id", "en")
-    assert "Nasi" in text
+    prompt = sv_phrase._build_phrase_prompt(
+        ["ต้มยำกุ้ง"], "peanut", user_lang="ja", dish_translations=["冬阴功汤"], destination_country="Thailand"
+    )
+    assert "ต้มยำกุ้ง" in prompt
+    assert "冬阴功汤" in prompt
+    assert "peanut" in prompt
+    assert "Thailand" in prompt
+    assert "Japanese" in prompt
+    for keyword in ("local_text", "transliteration", "english_text", "user_text", "allergy_card"):
+        assert keyword in prompt
+
+
+def test_services_phrase_generator_trilingual_success(monkeypatch):
+    """Gemini 返回三语话术与过敏卡时应组装结构化结果。"""
+    import json
+
+    from services import phrase_generator as sv_phrase
+
+    payload = {
+        "local_language_code": "th",
+        "local_language_name": "Thai",
+        "items": [
+            {
+                "original_name": "ต้มยำกุ้ง",
+                "local_text": "ขอสั่งต้มยำกุ้ง ไม่ใส่ถั่วลิสง",
+                "transliteration": "kho sang tom yam kung",
+                "english_text": "I'd like tom yum kung, no peanuts.",
+                "user_text": "トリュフ入りトムヤムクンをください。ピーナッツ抜きで。",
+            }
+        ],
+        "allergy_card": {
+            "local_text": "ฉันแพ้ถั่วลิสง",
+            "transliteration": "chan phae thua lisong",
+            "english_text": "I am allergic to peanuts.",
+            "user_text": "ピーナッツアレルギーがあります。",
+        },
+    }
+
+    async def fake_generate(**kwargs):
+        resp = MagicMock()
+        resp.text = json.dumps(payload)
+        return resp
+
+    monkeypatch.setattr(sv_phrase._client.aio.models, "generate_content", fake_generate)
+    result = asyncio.run(
+        sv_phrase.generate_ordering_phrases(
+            ["ต้มยำกุ้ง"], "peanut", user_lang="ja", dish_translations=["冬阴功汤"], destination_country="Thailand"
+        )
+    )
+    assert result.local_language_code == "th"
+    assert result.local_language_name == "Thai"
+    assert result.user_language_code == "ja"
+    assert result.user_language_name == "Japanese"
+    assert result.items[0].local_text == "ขอสั่งต้มยำกุ้ง ไม่ใส่ถั่วลิสง"
+    assert result.items[0].english_text == "I'd like tom yum kung, no peanuts."
+    assert result.allergy_card is not None
+    assert result.allergy_card.user_text == "ピーナッツアレルギーがあります。"
+    assert "ต้มยำกุ้ง" in result.phrase_text
+    assert "Thai:" in result.phrase_text
+    assert "English:" in result.phrase_text
+    assert "Japanese:" in result.phrase_text
+    assert "⚠️" in result.phrase_text
+
+
+def test_services_phrase_generator_english_user_skips_duplicate(monkeypatch):
+    """UI 语言为英文时不重复渲染 user_text 行。"""
+    import json
+
+    from services import phrase_generator as sv_phrase
+
+    payload = {
+        "local_language_code": "th",
+        "local_language_name": "Thai",
+        "items": [
+            {
+                "original_name": "X",
+                "local_text": "L",
+                "transliteration": "T",
+                "english_text": "E",
+                "user_text": "E",
+            }
+        ],
+        "allergy_card": None,
+    }
+
+    async def fake_generate(**kwargs):
+        resp = MagicMock()
+        resp.text = json.dumps(payload)
+        return resp
+
+    monkeypatch.setattr(sv_phrase._client.aio.models, "generate_content", fake_generate)
+    result = asyncio.run(sv_phrase.generate_ordering_phrases(["X"], "peanut", user_lang="en"))
+    assert result.user_language_code == "en"
+    assert "English:" in result.phrase_text
+    assert "English: E" in result.phrase_text
+    assert result.phrase_text.count("English:") == 1
+
+
+def test_services_phrase_generator_parse_code_fence():
+    """兼容模型包裹 markdown 代码围栏的 JSON。"""
+    from services.phrase_generator import _parse_phrase_output
+
+    text = '```json\n{"local_language_code":"th","local_language_name":"Thai","items":[{"original_name":"X","local_text":"L","transliteration":"T","english_text":"E","user_text":"U"}],"allergy_card":null}\n```'
+    parsed = _parse_phrase_output(text)
+    assert parsed.items[0].local_text == "L"
+    assert parsed.allergy_card is None
+
+
+def test_services_phrase_generator_errors(monkeypatch):
+    """429、无效 Key、异常与空菜名返回友好提示且不抛异常。"""
+    from google.genai import errors
+
+    from services import phrase_generator as sv_phrase
+
+    async def raise_429(**kwargs):
+        raise errors.APIError(code=429, response_json={"error": {"message": "rate"}})
+
+    monkeypatch.setattr(sv_phrase._client.aio.models, "generate_content", raise_429)
+    r = asyncio.run(sv_phrase.generate_ordering_phrases(["Nasi"], "peanut"))
+    assert "繁忙" in r.phrase_text and r.items == []
+
+    async def raise_key(**kwargs):
+        raise errors.APIError(code=400, response_json={"error": {"message": "API key not valid."}})
+
+    monkeypatch.setattr(sv_phrase._client.aio.models, "generate_content", raise_key)
+    r = asyncio.run(sv_phrase.generate_ordering_phrases(["Nasi"], "peanut"))
+    assert "配置异常" in r.phrase_text
+
+    async def raise_unexpected(**kwargs):
+        raise RuntimeError("boom")
+
+    monkeypatch.setattr(sv_phrase._client.aio.models, "generate_content", raise_unexpected)
+    r = asyncio.run(sv_phrase.generate_ordering_phrases(["Nasi"], "peanut"))
+    assert "异常" in r.phrase_text
+
+    async def return_bad_json(**kwargs):
+        resp = MagicMock()
+        resp.text = "not json"
+        return resp
+
+    monkeypatch.setattr(sv_phrase._client.aio.models, "generate_content", return_bad_json)
+    r = asyncio.run(sv_phrase.generate_ordering_phrases(["Nasi"], "peanut"))
+    assert "未能生成" in r.phrase_text
+
+    r = asyncio.run(sv_phrase.generate_ordering_phrases([], "peanut"))
+    assert "未识别" in r.phrase_text
 
 
 def test_dish_lore_toplevel_api_error(monkeypatch):
