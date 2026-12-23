@@ -47,6 +47,8 @@ from models.schemas import (
     OrderPhraseResponse,
     OrderResponse,
     OrdersListResponse,
+    PhraseBlockResponse,
+    PhraseItemResponse,
     TaskStatusResponse,
     TokenResponse,
     UploadSignatureResponse,
@@ -257,12 +259,14 @@ async def _run_menu_analysis(
     user = get_user_profile_by_id(user_id)
     allergens = user.get("allergen_list", "") if user else ""
     target_lang = user.get("target_language", "zh") if user else "zh"
+    destination_country = user.get("destination_country") if user else None
 
     try:
         result = await ai_engine.analyze_visual(
             image_bytes=image_bytes,
             allergens=allergens,
             target_lang=target_lang,
+            destination_country=destination_country,
             provider=vision_provider,
             model=vision_model,
         )
@@ -564,16 +568,29 @@ async def dish_order_phrase(
 
     user = get_user_profile_by_id(user_id)
     allergens = user.get("allergen_list", "") if user else ""
-    target_lang = user.get("target_language", "zh") if user else "zh"
-    ui_lang = user.get("ui_language", "en") if user else "en"
+    destination_country = user.get("destination_country") if user else None
+    ui_lang = (user.get("ui_language", "zh") if user else "zh") or "zh"
+    translated_name = dish.get("translated_name")
+    dish_translations = [translated_name] if translated_name else None
 
-    phrase = generate_ordering_phrases(
+    result = await generate_ordering_phrases(
         [dish["original_name"]],
         allergens=allergens,
-        destination_lang=target_lang,
         user_lang=ui_lang,
+        dish_translations=dish_translations,
+        destination_country=destination_country,
     )
-    return OrderPhraseResponse(phrase_text=phrase)
+    return OrderPhraseResponse(
+        phrase_text=result.phrase_text,
+        local_language_code=result.local_language_code or None,
+        local_language_name=result.local_language_name or None,
+        user_language_code=result.user_language_code or None,
+        user_language_name=result.user_language_name or None,
+        items=[PhraseItemResponse(**item.model_dump()) for item in result.items] or None,
+        allergy_card=(
+            PhraseBlockResponse(**result.allergy_card.model_dump()) if result.allergy_card else None
+        ),
+    )
 
 
 @router.get("/dishes/{session_id}/{seq}/lore", response_model=DishLoreResponse)
