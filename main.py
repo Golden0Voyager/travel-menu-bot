@@ -141,6 +141,7 @@ app.include_router(public_router)
 # ========== H5 验证版客户端（单文件，无构建步骤） ==========
 
 _WEB_INDEX = pathlib.Path(__file__).parent / "web" / "index.html"
+_WEB_I18N = pathlib.Path(__file__).parent / "web" / "i18n.js"
 
 
 @app.get("/app", include_in_schema=False)
@@ -150,6 +151,13 @@ async def h5_app() -> FileResponse:
     if not _WEB_INDEX.exists():
         raise HTTPException(status_code=404, detail="H5 client not found")
     return FileResponse(_WEB_INDEX, media_type="text/html; charset=utf-8")
+
+
+@app.get("/app/i18n.js", include_in_schema=False)
+async def h5_i18n() -> FileResponse:
+    if not _WEB_I18N.exists():
+        raise HTTPException(status_code=404, detail="H5 i18n not found")
+    return FileResponse(_WEB_I18N, media_type="application/javascript; charset=utf-8")
 
 
 @app.get("/", include_in_schema=False)
