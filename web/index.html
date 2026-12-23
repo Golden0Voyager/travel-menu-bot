@@ -75,7 +75,7 @@ main{flex:1;padding:0 18px 96px}
 @keyframes spin{to{transform:rotate(360deg)}}
 .loading-title{font-size:16px;font-weight:600}
 .loading-steps{font-size:12.5px;color:var(--muted);text-align:center;padding:0 30px}
-.loading-trivia{margin-top:4px;padding:0 28px;max-width:340px;font-size:13px;line-height:1.55;color:var(--muted);text-align:center;opacity:1;transition:opacity .3s;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.loading-trivia{margin-top:4px;padding:0 28px;max-width:360px;font-size:13px;line-height:1.55;color:var(--muted);text-align:center;opacity:1;transition:opacity .3s;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
 .loading-trivia.fade{opacity:0}
 @media (prefers-reduced-motion: reduce){.loading-trivia{transition:none}}
 .tabbar{position:fixed;bottom:0;left:0;right:0;max-width:640px;margin:0 auto;display:flex;background:var(--surface);border-top:1px solid var(--line-soft);padding:8px 8px calc(8px + env(safe-area-inset-bottom,0px))}
@@ -91,7 +91,8 @@ main{flex:1;padding:0 18px 96px}
 .custom-row{display:flex;gap:8px}
 .custom-row input{flex:1;min-width:0;border:1px solid var(--line);border-radius:12px;padding:12px;font-size:15px;background:var(--surface);color:var(--ink);min-height:48px}
 .custom-row .primary{width:auto;flex:0 0 auto;margin-top:0;padding:0 20px}
-.alg{border:1px solid var(--line);background:var(--surface);border-radius:12px;padding:12px;font-size:13.5px;color:var(--muted);text-align:left;min-height:48px}
+.alg{border:1px solid var(--line);background:var(--surface);border-radius:12px;padding:12px;font-size:13.5px;color:var(--muted);text-align:start;min-height:48px}
+html[dir="rtl"] .brand,html[dir="rtl"] .section-title,html[dir="rtl"] .banner .label{letter-spacing:0}
 .alg.on{border-color:var(--brand);background:var(--brand-soft);color:var(--brand);font-weight:600}
 .primary{width:100%;border:0;background:#0f6b60;color:#fff;border-radius:14px;padding:14px;font-size:15px;font-weight:600;margin-top:16px;min-height:48px}
 select{width:100%;border:1px solid var(--line);border-radius:12px;padding:12px;font-size:15px;background:var(--surface);color:var(--ink);min-height:48px}
@@ -102,6 +103,7 @@ select{width:100%;border:1px solid var(--line);border-radius:12px;padding:12px;f
 .hist .d{font-size:12px;color:var(--muted);margin-top:2px}
 .empty{text-align:center;color:var(--muted);font-size:13.5px;padding:40px 0}
 .back{border:0;background:none;color:var(--brand);font-size:14px;font-weight:600;padding:10px 0;min-height:44px}
+html[dir="rtl"] .back span[aria-hidden="true"]{display:inline-block;transform:scaleX(-1)}
 .toast{position:fixed;left:50%;bottom:96px;transform:translate(-50%,10px);background:#1c1a17;color:#fff;font-size:13px;padding:10px 16px;border-radius:999px;opacity:0;pointer-events:none;transition:.2s;z-index:60;max-width:82vw;text-align:center}
 .toast.show{opacity:1;transform:translate(-50%,0)}
 .raw{white-space:pre-wrap;font-family:inherit;font-size:14px;margin:0;overflow-wrap:anywhere}
@@ -123,82 +125,82 @@ select{width:100%;border:1px solid var(--line);border-radius:12px;padding:12px;f
 <body>
 <div id="app">
   <header class="topbar">
-    <div class="brand">看菜单</div>
+    <div class="brand" data-i18n="brand">看菜单</div>
     <div class="quota" id="quota" role="status" aria-live="polite">加载中…</div>
   </header>
   <main>
     <section id="view-home" class="view active">
       <div class="hero">
-        <h1>看不懂的菜单<br>拍一下就好</h1>
-        <p>秒级翻译 · 隐性食材推断 · 过敏原预警</p>
+        <h1><span data-i18n="hero_title_1">看不懂的菜单</span><br><span data-i18n="hero_title_2">拍一下就好</span></h1>
+        <p data-i18n="hero_sub">秒级翻译 · 隐性食材推断 · 过敏原预警</p>
       </div>
       <div class="shoot">
-        <label class="shoot-btn" id="btn-camera" for="file-camera" role="button" tabindex="0"><span class="cam" aria-hidden="true">📷</span><span class="lbl">拍照识别</span></label>
-        <button class="ghost-btn" id="btn-album">从相册选择</button>
+        <label class="shoot-btn" id="btn-camera" for="file-camera" role="button" tabindex="0"><span class="cam" aria-hidden="true">📷</span><span class="lbl" data-i18n="shoot_camera">拍照识别</span></label>
+        <button class="ghost-btn" id="btn-album" data-i18n="shoot_album">从相册选择</button>
       </div>
       <div class="error-box" id="error-box" role="alert" hidden></div>
       <div class="hint" id="allergy-hint">正在准备…</div>
     </section>
-    <section id="view-history" class="view" aria-label="历史记录">
-      <h2 class="section-title">最近解析</h2>
-      <div id="history-list"><div class="empty">加载中…</div></div>
+    <section id="view-history" class="view" aria-label="历史记录" data-i18n-aria-label="nav_history_aria">
+      <h2 class="section-title" data-i18n="recent_title">最近解析</h2>
+      <div id="history-list"><div class="empty" data-i18n="loading">加载中…</div></div>
     </section>
-    <section id="view-detail" class="view" aria-label="解析结果">
-      <button class="back" id="btn-back"><span aria-hidden="true">←</span> 返回</button>
+    <section id="view-detail" class="view" aria-label="解析结果" data-i18n-aria-label="nav_result_aria">
+      <button class="back" id="btn-back"><span aria-hidden="true">←</span> <span data-i18n="back">返回</span></button>
       <div id="detail-body"></div>
     </section>
-    <section id="view-me" class="view" aria-label="我的设置">
-      <h2 class="section-title">我的过敏原</h2>
-      <p class="hint" id="allergen-dirty" role="status" style="text-align:left" hidden>有未保存的修改</p>
-      <div class="allergen-selected" id="allergen-selected" aria-label="已选过敏原" aria-live="polite"></div>
+    <section id="view-me" class="view" aria-label="我的设置" data-i18n-aria-label="nav_me_aria">
+      <h2 class="section-title" data-i18n="my_allergens">我的过敏原</h2>
+      <p class="hint" id="allergen-dirty" role="status" style="text-align:start" hidden data-i18n="unsaved_changes">有未保存的修改</p>
+      <div class="allergen-selected" id="allergen-selected" aria-label="已选过敏原" aria-live="polite" data-i18n-aria-label="selected_allergens_aria"></div>
       <div class="alg-grid" id="allergen-common"></div>
-      <button class="ghost-btn" type="button" id="allergen-more" aria-expanded="false" aria-controls="allergen-more-grid" style="width:100%;margin-top:8px">更多过敏原（8）</button>
+      <button class="ghost-btn" type="button" id="allergen-more" aria-expanded="false" aria-controls="allergen-more-grid" style="width:100%;margin-top:8px" data-i18n="more_allergens">更多过敏原（8）</button>
       <div class="alg-grid" id="allergen-more-grid" hidden style="margin-top:8px"></div>
-      <label class="section-title" for="allergen-custom" style="margin-top:14px">自定义过敏原</label>
+      <label class="section-title" for="allergen-custom" style="margin-top:14px" data-i18n="custom_allergen">自定义过敏原</label>
       <div class="custom-row">
-        <input id="allergen-custom" type="text" maxlength="180" placeholder="例如：芒果、味精、乳糖" autocomplete="off" />
-        <button class="primary" type="button" id="allergen-custom-add">添加</button>
+        <input id="allergen-custom" type="text" maxlength="180" placeholder="例如：芒果、味精、乳糖" autocomplete="off" data-i18n-placeholder="custom_placeholder" />
+        <button class="primary" type="button" id="allergen-custom-add" data-i18n="add">添加</button>
       </div>
-      <p class="hint" id="allergen-custom-error" role="alert" style="text-align:left" hidden></p>
-      <label class="section-title" for="lang-select">翻译成</label>
-      <select id="lang-select">
-        <option value="zh">中文</option>
-        <option value="en">English</option>
-      </select>
-      <button class="primary" id="btn-save">保存设置</button>
-      <h2 class="section-title">调试 · 识图后端</h2>
+      <p class="hint" id="allergen-custom-error" role="alert" style="text-align:start" hidden></p>
+      <label class="section-title" for="ui-lang-select" data-i18n="ui_language">界面语言</label>
+      <select id="ui-lang-select" aria-label="界面语言" data-i18n-aria-label="ui_language"></select>
+      <label class="section-title" for="lang-select" data-i18n="translate_to">翻译成</label>
+      <select id="lang-select" aria-label="翻译成" data-i18n-aria-label="translate_to"></select>
+      <button class="primary" id="btn-save" data-i18n="save_settings">保存设置</button>
+      <h2 class="section-title" data-i18n="debug_provider">调试 · 识图后端</h2>
       <label class="section-title" for="provider-select" style="margin-top:0">Provider</label>
-      <select id="provider-select">
-        <option value="">跟随服务器默认</option>
-        <option value="gemini">Gemini（需可访问 Google）</option>
-        <option value="modelscope:Qwen/Qwen3.5-397B-A17B">Qwen3.5-397B · 质量优先（较慢）</option>
-        <option value="modelscope:deepseek-ai/DeepSeek-V4.1-Flash-1017">DeepSeek-V4.1-Flash · 速度优先</option>
+      <select id="provider-select" aria-label="Provider">
+        <option value="" data-i18n="provider_default">跟随服务器默认</option>
+        <option value="gemini" data-i18n="provider_gemini">Gemini（需可访问 Google）</option>
+        <option value="modelscope:Qwen/Qwen3.5-397B-A17B" data-i18n="provider_qwen">Qwen3.5-397B · 质量优先（较慢）</option>
+        <option value="modelscope:deepseek-ai/DeepSeek-V4.1-Flash-1017" data-i18n="provider_deepseek">DeepSeek-V4.1-Flash · 速度优先</option>
       </select>
-      <p class="hint" style="text-align:left">仅对本设备生效，切换后下一次拍照解析时生效。ModelScope 选项较慢（约 10–70 秒）。</p>
-      <h2 class="section-title">账号</h2>
+      <p class="hint" style="text-align:start" data-i18n="provider_hint">仅对本设备生效，切换后下一次拍照解析时生效。ModelScope 选项较慢（约 10–70 秒）。</p>
+      <h2 class="section-title" data-i18n="account">账号</h2>
       <div class="card">
-        <div class="kv"><span>今日剩余次数</span><b id="me-quota">—</b></div>
-        <div class="kv"><span>设备身份</span><b id="me-device">—</b></div>
+        <div class="kv"><span data-i18n="today_remaining_label">今日剩余次数</span><b id="me-quota">—</b></div>
+        <div class="kv"><span data-i18n="device_identity">设备身份</span><b id="me-device">—</b></div>
       </div>
-      <button class="ghost-btn" id="btn-reset" style="width:100%;margin-top:6px">换一个身份重新开始</button>
-      <p class="disclaimer">本服务仅做菜单翻译与食材推断辅助，不构成医疗建议。严重过敏请务必向餐厅当面确认，并随身携带急救药物。</p>
+      <button class="ghost-btn" id="btn-reset" style="width:100%;margin-top:6px" data-i18n="reset_identity">换一个身份重新开始</button>
+      <p class="disclaimer" data-i18n="main_disclaimer">本服务仅做菜单翻译与食材推断辅助，不构成医疗建议。严重过敏请务必向餐厅当面确认，并随身携带急救药物。</p>
     </section>
   </main>
-  <nav class="tabbar" aria-label="主导航">
-    <button class="tab active" data-tab="home" aria-current="page">菜单</button>
-    <button class="tab" data-tab="history">历史</button>
-    <button class="tab" data-tab="me">我的</button>
+  <nav class="tabbar" aria-label="主导航" data-i18n-aria-label="main_nav_aria">
+    <button class="tab active" data-tab="home" aria-current="page" data-i18n="tab_home">菜单</button>
+    <button class="tab" data-tab="history" data-i18n="tab_history">历史</button>
+    <button class="tab" data-tab="me" data-i18n="tab_me">我的</button>
   </nav>
 </div>
-<div id="loading" class="overlay hidden" role="status" aria-label="正在解析菜单" aria-busy="true">
+<div id="loading" class="overlay hidden" role="status" aria-label="正在解析菜单" aria-busy="true" data-i18n-aria-label="loading_aria">
   <div class="spinner" aria-hidden="true"></div>
-  <div class="loading-title" id="loading-title">正在解析菜单…</div>
-  <div class="loading-steps" id="loading-steps" aria-live="off">上传图片</div>
+  <div class="loading-title" id="loading-title" data-i18n="loading_title">正在解析菜单…</div>
+  <div class="loading-steps" id="loading-steps" aria-live="off" data-i18n="loading_initial_step">上传图片</div>
   <p class="loading-trivia" id="loading-trivia" aria-live="off"></p>
 </div>
 <div id="toast" class="toast" role="status" aria-live="polite"></div>
-<input type="file" id="file-camera" class="file-input" accept="image/*" aria-label="拍摄菜单照片">
-<input type="file" id="file-album" class="file-input" accept="image/*" aria-label="从相册选择菜单照片">
+<input type="file" id="file-camera" class="file-input" accept="image/*" aria-label="拍摄菜单照片" data-i18n-aria-label="camera_input_aria">
+<input type="file" id="file-album" class="file-input" accept="image/*" aria-label="从相册选择菜单照片" data-i18n-aria-label="album_input_aria">
+<script src="/app/i18n.js"></script>
 <script>
 (function () {
   "use strict";
@@ -713,6 +715,204 @@ select{width:100%;border:1px solid var(--line);border-radius:12px;padding:12px;f
 
   var $ = function (s) { return document.querySelector(s); };
 
+  var I18N = window.TMB_I18N || { languages: [], dict: {}, tips: {} };
+  var UI_LANG_KEY = "tmb.lang";
+  var TARGET_ALIGNED_KEY = "tmb.targetAligned";
+  var uiLang = "zh";
+  var TRIVIA_INTERVAL = 3000;
+  var ZH_FALLBACK = {
+    loading: "加载中…", preparing: "正在准备…", quota_left: "今日剩余 {count} 次",
+    offline: "离线", offline_detail: "连不上服务器：{msg}", network_error: "网络异常",
+    allergy_hint_set: "已设置过敏原：{names} · 可在“我的”里修改",
+    allergy_hint_unset: "还没设置过敏原 —— 去“我的”勾选，预警才准",
+    list_sep: "、", loading_title: "正在解析菜单…", loading_initial_step: "上传图片",
+    step_ocr: "正在识别文字…", step_translate: "翻译菜名…", step_hidden: "推断隐性食材…",
+    step_allergen: "比对过敏原…", step_report: "整理报告…", step_queued: "排队中…",
+    no_allergen_selected: "尚未选择", remove_allergen: "移除 {name}",
+    allergen_limit_count: "最多添加 {max} 个过敏原",
+    allergen_limit_length: "过敏原内容过长，请精简后再添加",
+    allergen_duplicate: "已存在相同的过敏原", allergen_duplicate_skipped: "已存在相同的过敏原，已跳过",
+    allergen_enter_name: "请输入过敏原名称", recognize_failed: "识别失败，请重试",
+    recognize_failed_detail: "识别失败：{msg}。请换一张更清晰、光线均匀的菜单照片再试。",
+    upload_failed_status: "上传失败 {status}", bad_params: "参数有误",
+    request_failed_status: "请求失败 {status}", timeout_retry: "等待超时，请重试",
+    analysis_failed: "分析失败，换一张更清晰的图片试试",
+    safety_safe: "✓ 安全", safety_caution: "! 注意", safety_unsafe: "✕ 慎点",
+    overall_risk: "整体风险 · {word}", no_obvious_risk: "未发现明显风险",
+    summary_counts: "共 {count} 道 · 安全 {safe} / 注意 {caution} / 慎点 {unsafe}",
+    contains_allergens: "含过敏原", show_staff: "给服务员看这句话",
+    authentic_diff: "看起来和这道菜的标准做法有差异",
+    portion_note: "份量：{note}", hygiene_note: "卫生提示：{note}",
+    unknown_item: "未识别条目", subtotal: "小计", service_charge: "服务费", tax: "税", total: "合计",
+    unrecognized: "这张图片没能识别成菜单",
+    result_disclaimer: "结果由 AI 生成，仅供参考，不构成医疗建议。严重过敏请当面与餐厅确认，并随身携带急救药物。",
+    no_history: "还没有记录，拍一张菜单试试", history_record: "解析记录", load_failed: "加载失败",
+    phrase_unsupported: "这条记录不支持生成话术", generating: "正在生成…", generate_failed: "生成失败",
+    saved: "已保存", save_failed: "保存失败",
+    network_failed_retry: "网络连接失败，请检查网络后重试",
+    reset_confirm: "将生成新的设备身份，历史记录不再可见。确定？",
+    identity_switched: "身份已切换", provider_switched: "识图后端已切换：{name}",
+    time_today: "今天 {time}", type_menu: "菜单", type_dish: "菜品", type_bill: "账单",
+    type_unknown: "其他", record: "记录", spice_mild: "微辣", spice_medium: "中辣", spice_hot: "很辣",
+    attr_vegan: "纯素", attr_vegetarian: "素食", attr_halal: "清真", attr_kosher: "洁食",
+    attr_gf: "无麸质", attr_df: "无乳", attr_nf: "无坚果"
+  };
+
+  function supportedLangCodes() {
+    var list = I18N.languages || [];
+    var codes = [];
+    for (var i = 0; i < list.length; i++) codes.push(list[i].code);
+    return codes;
+  }
+
+  function isSupportedLang(code) {
+    return !!code && supportedLangCodes().indexOf(code) >= 0;
+  }
+
+  function normalizeLang(raw) {
+    if (raw === null || raw === undefined) return "";
+    var value = String(raw).trim().toLowerCase().replace(/_/g, "-");
+    if (!value) return "";
+    if (value === "zh-tw" || value === "zh-hk" || value === "zh-mo" || value === "zh-hant" ||
+        value.indexOf("zh-hant-") === 0 || value.indexOf("zh-tw-") === 0 || value.indexOf("zh-hk-") === 0) {
+      return isSupportedLang("zh-tw") ? "zh-tw" : "";
+    }
+    if (value === "zh" || value === "zh-cn" || value === "zh-sg" || value === "zh-hans" ||
+        value.indexOf("zh-hans-") === 0 || value.indexOf("zh-cn-") === 0) {
+      return isSupportedLang("zh") ? "zh" : "";
+    }
+    var aliases = { "nb": "no", "nn": "no", "fil": "tl", "in": "id", "iw": "he" };
+    if (aliases[value] && isSupportedLang(aliases[value])) return aliases[value];
+    var primary = value.split("-")[0];
+    if (aliases[primary] && isSupportedLang(aliases[primary])) return aliases[primary];
+    return isSupportedLang(primary) ? primary : "";
+  }
+
+  function langMeta(code) {
+    var list = I18N.languages || [];
+    for (var i = 0; i < list.length; i++) {
+      if (list[i].code === code) return list[i];
+    }
+    return null;
+  }
+
+  function isRtlLang(code) {
+    var meta = langMeta(code);
+    return !!(meta && meta.rtl);
+  }
+
+  function t(key, vars) {
+    var dict = I18N.dict || {};
+    var table = dict[uiLang] || {};
+    var fallback = dict.en || {};
+    var text = table[key];
+    if (text === undefined || text === null || text === "") text = fallback[key];
+    if (text === undefined || text === null || text === "") text = ZH_FALLBACK[key];
+    if (text === undefined || text === null || text === "") return key;
+    if (vars) {
+      text = String(text).replace(/\{([a-z_]+)\}/g, function (m, name) {
+        return vars[name] !== undefined && vars[name] !== null ? String(vars[name]) : m;
+      });
+    }
+    return text;
+  }
+
+  function getStoredLang() {
+    try {
+      return normalizeLang(localStorage.getItem(UI_LANG_KEY));
+    } catch (e) {
+      return "";
+    }
+  }
+
+  function detectBrowserLang() {
+    var nav = window.navigator || {};
+    var list = nav.languages && nav.languages.length ? nav.languages : (nav.language ? [nav.language] : []);
+    for (var i = 0; i < list.length; i++) {
+      var code = normalizeLang(list[i]);
+      if (code) return code;
+    }
+    return "";
+  }
+
+  function fillLangSelect(select) {
+    if (!select) return;
+    select.innerHTML = "";
+    var langs = I18N.languages || [];
+    if (!langs.length) langs = [{ code: "zh", name: "简体中文" }, { code: "en", name: "English" }];
+    for (var i = 0; i < langs.length; i++) {
+      var opt = document.createElement("option");
+      opt.value = langs[i].code;
+      opt.textContent = langs[i].name;
+      select.appendChild(opt);
+    }
+  }
+
+  function applyStaticI18n() {
+    var title = t("doc_title");
+    if (title !== "doc_title") document.title = title;
+    if (!document.querySelectorAll) return;
+    var nodes = document.querySelectorAll("[data-i18n]");
+    for (var i = 0; i < nodes.length; i++) {
+      var key = nodes[i].getAttribute("data-i18n");
+      var text = t(key);
+      if (text !== key) nodes[i].textContent = text;
+    }
+    var placeholders = document.querySelectorAll("[data-i18n-placeholder]");
+    for (var j = 0; j < placeholders.length; j++) {
+      var pkey = placeholders[j].getAttribute("data-i18n-placeholder");
+      var ptext = t(pkey);
+      if (ptext !== pkey) placeholders[j].setAttribute("placeholder", ptext);
+    }
+    var arias = document.querySelectorAll("[data-i18n-aria-label]");
+    for (var k = 0; k < arias.length; k++) {
+      var akey = arias[k].getAttribute("data-i18n-aria-label");
+      var atext = t(akey);
+      if (atext !== akey) arias[k].setAttribute("aria-label", atext);
+    }
+  }
+
+  function applyLanguageState(code, opts) {
+    opts = opts || {};
+    var normalized = normalizeLang(code) || "zh";
+    if (!isSupportedLang(normalized) && I18N.languages && I18N.languages.length) normalized = "zh";
+    uiLang = normalized;
+    if (document.documentElement) {
+      document.documentElement.lang = uiLang;
+      document.documentElement.dir = isRtlLang(uiLang) ? "rtl" : "ltr";
+    }
+    if (opts.persist !== false) {
+      try { localStorage.setItem(UI_LANG_KEY, uiLang); } catch (e) { /* storage unavailable */ }
+    }
+    var uiSelect = $("#ui-lang-select");
+    if (uiSelect) uiSelect.value = uiLang;
+    applyStaticI18n();
+    if (profile) {
+      paintProfile({ preserveSelection: opts.preserveSelection === true });
+    } else if (offlineError) {
+      paintOffline();
+    } else {
+      var quotaEl = $("#quota");
+      var hintEl = $("#allergy-hint");
+      if (quotaEl) quotaEl.textContent = t("loading");
+      if (hintEl) hintEl.textContent = t("preparing");
+    }
+    refreshLoadingLanguage();
+  }
+
+  function hasAccessToken() {
+    try { return !!localStorage.getItem(ACCESS_KEY); } catch (e) { return false; }
+  }
+
+  function setUiLanguage(code, opts) {
+    opts = opts || {};
+    applyLanguageState(code, { persist: opts.persist !== false, preserveSelection: true });
+    if (opts.syncServer !== false && hasAccessToken()) {
+      if (profile) profile.ui_language = uiLang;
+      api("/api/v1/user/profile", { method: "PUT", body: JSON.stringify({ ui_language: uiLang }) }).catch(function () {});
+    }
+  }
+
   var ALLERGENS = [
     ["Peanut", "花生"], ["Tree Nut", "坚果"], ["Milk", "奶制品"], ["Egg", "蛋"],
     ["Soy", "大豆"], ["Wheat", "小麦"], ["Fish", "鱼"], ["Shellfish", "甲壳类（虾蟹）"],
@@ -728,14 +928,24 @@ select{width:100%;border:1px solid var(--line);border-radius:12px;padding:12px;f
     ALLERGENS.forEach(function (pair) {
       map[pair[0].toLowerCase()] = pair[0];
       map[pair[1].toLowerCase()] = pair[0];
+      var slug = pair[0].toLowerCase().replace(/ /g, "_");
+      var dict = I18N.dict || {};
+      for (var code in dict) {
+        if (!Object.prototype.hasOwnProperty.call(dict, code)) continue;
+        var label = dict[code] && dict[code]["allergen_" + slug];
+        if (label) map[String(label).toLowerCase()] = pair[0];
+      }
     });
     return map;
   })();
-  var ATTR = { Vegan: "纯素", Vegetarian: "素食", Halal: "清真", Kosher: "洁食", GF: "无麸质", DF: "无乳", NF: "无坚果" };
-  var TYPE_LABEL = { menu: "菜单", dish: "菜品", bill: "账单", unknown: "其他" };
+  var ATTR = {
+    Vegan: "attr_vegan", Vegetarian: "attr_vegetarian", Halal: "attr_halal",
+    Kosher: "attr_kosher", GF: "attr_gf", DF: "attr_df", NF: "attr_nf"
+  };
+  var TYPE_LABEL = { menu: "type_menu", dish: "type_dish", bill: "type_bill", unknown: "type_unknown" };
   var TYPE_ICON = { menu: "🍽", dish: "🥢", bill: "🧾", unknown: "🖼" };
-  var SPICE = ["", "微辣", "中辣", "很辣"];
-  var STEPS = ["正在识别文字…", "翻译菜名…", "推断隐性食材…", "比对过敏原…", "整理报告…"];
+  var SPICE = ["", "spice_mild", "spice_medium", "spice_hot"];
+  var STEPS = ["step_ocr", "step_translate", "step_hidden", "step_allergen", "step_report"];
   var PROVIDER_KEY = "tmb.provider";
   var DEVICE_KEY = "tmb.device";
   var ACCESS_KEY = "tmb.access";
@@ -743,6 +953,8 @@ select{width:100%;border:1px solid var(--line);border-radius:12px;padding:12px;f
   var DAILY_LIMIT = 20;
 
   var profile = null;
+  var profileLanguageResolved = false;
+  var offlineError = null;
   var selected = [];
   var currentSessionId = null;
   var lastTab = "home";
@@ -764,11 +976,11 @@ select{width:100%;border:1px solid var(--line);border-radius:12px;padding:12px;f
   }
 
   function toast(msg) {
-    var t = $("#toast");
-    t.textContent = msg;
-    t.classList.add("show");
+    var el = $("#toast");
+    el.textContent = msg;
+    el.classList.add("show");
     clearTimeout(toastTimer);
-    toastTimer = setTimeout(function () { t.classList.remove("show"); }, 2600);
+    toastTimer = setTimeout(function () { el.classList.remove("show"); }, 2600);
   }
 
   function showError(msg) {
@@ -789,9 +1001,19 @@ select{width:100%;border:1px solid var(--line);border-radius:12px;padding:12px;f
 
   function allergenLabel(key) {
     for (var i = 0; i < ALLERGENS.length; i++) {
-      if (ALLERGENS[i][0] === key) return ALLERGENS[i][1];
+      if (ALLERGENS[i][0] === key) {
+        var slug = key.toLowerCase().replace(/ /g, "_");
+        var text = t("allergen_" + slug);
+        return text === "allergen_" + slug ? ALLERGENS[i][1] : text;
+      }
     }
     return key;
+  }
+
+  function safetyWord(safety) {
+    if (safety === "unsafe") return t("safety_unsafe");
+    if (safety === "caution") return t("safety_caution");
+    return t("safety_safe");
   }
 
   function fmtTime(raw) {
@@ -801,8 +1023,13 @@ select{width:100%;border:1px solid var(--line);border-radius:12px;padding:12px;f
     var now = new Date();
     var sameDay = d.getFullYear() === now.getFullYear() && d.getMonth() === now.getMonth() && d.getDate() === now.getDate();
     var hm = ("0" + d.getHours()).slice(-2) + ":" + ("0" + d.getMinutes()).slice(-2);
-    if (sameDay) return "今天 " + hm;
-    return (d.getMonth() + 1) + "月" + d.getDate() + "日 " + hm;
+    if (sameDay) return t("time_today", { time: hm });
+    var dateText = (d.getMonth() + 1) + "/" + d.getDate();
+    try {
+      var locale = uiLang === "zh-tw" ? "zh-TW" : uiLang;
+      dateText = new Intl.DateTimeFormat(locale, { month: "short", day: "numeric" }).format(d);
+    } catch (e) { /* keep numeric fallback */ }
+    return dateText + " " + hm;
   }
 
   function getDeviceId() {
@@ -832,8 +1059,8 @@ select{width:100%;border:1px solid var(--line);border-radius:12px;padding:12px;f
         var data = null;
         try { data = txt ? JSON.parse(txt) : null; } catch (e) { data = null; }
         if (!resp.ok) {
-          var msg = "请求失败 " + resp.status;
-          if (data && data.detail) msg = typeof data.detail === "string" ? data.detail : "参数有误";
+          var msg = t("request_failed_status", { status: resp.status });
+          if (data && data.detail) msg = typeof data.detail === "string" ? data.detail : t("bad_params");
           throw new Error(msg);
         }
         return data;
@@ -842,10 +1069,10 @@ select{width:100%;border:1px solid var(--line);border-radius:12px;padding:12px;f
   }
 
   function guestLogin() {
-    var body = JSON.stringify({ device_id: getDeviceId(), ui_language: "zh" });
-    return api("/api/v1/auth/guest", { method: "POST", body: body }).then(function (t) {
-      localStorage.setItem(ACCESS_KEY, t.access_token);
-      localStorage.setItem(REFRESH_KEY, t.refresh_token);
+    var body = JSON.stringify({ device_id: getDeviceId(), ui_language: uiLang });
+    return api("/api/v1/auth/guest", { method: "POST", body: body }).then(function (tokens) {
+      localStorage.setItem(ACCESS_KEY, tokens.access_token);
+      localStorage.setItem(REFRESH_KEY, tokens.refresh_token);
     });
   }
 
@@ -854,25 +1081,60 @@ select{width:100%;border:1px solid var(--line);border-radius:12px;padding:12px;f
     return guestLogin();
   }
 
+  function resolveProfileLanguages(p) {
+    var stored = getStoredLang();
+    var browser = detectBrowserLang();
+    if (!profileLanguageResolved) {
+      profileLanguageResolved = true;
+      if (!stored && !browser && p && isSupportedLang(normalizeLang(p.ui_language))) {
+        applyLanguageState(normalizeLang(p.ui_language), { persist: false, preserveSelection: true });
+      } else {
+        applyLanguageState(stored || browser || "zh", { persist: false, preserveSelection: true });
+      }
+    }
+    var aligned = false;
+    try { aligned = localStorage.getItem(TARGET_ALIGNED_KEY) === "1"; } catch (e) { aligned = false; }
+    if (!stored && !aligned && browser && browser !== "zh" && browser !== "zh-tw" && p && p.target_language === "zh") {
+      p.target_language = browser;
+      try { localStorage.setItem(TARGET_ALIGNED_KEY, "1"); } catch (e) { /* storage unavailable */ }
+      api("/api/v1/user/profile", { method: "PUT", body: JSON.stringify({ target_language: browser }) }).catch(function () {});
+    }
+  }
+
+  function paintOffline() {
+    $("#quota").textContent = t("offline");
+    $("#allergy-hint").textContent = t("offline_detail", {
+      msg: (offlineError && offlineError.message) ? offlineError.message : t("network_error")
+    });
+  }
+
+  function onProfileLoaded(p) {
+    offlineError = null;
+    profile = p;
+    resolveProfileLanguages(p);
+    paintProfile();
+  }
+
   function boot() {
     var task = localStorage.getItem(ACCESS_KEY)
       ? api("/api/v1/user/profile")
       : guestLogin().then(function () { return api("/api/v1/user/profile"); });
-    task.then(function (p) { profile = p; paintProfile(); }).catch(function () {
+    task.then(onProfileLoaded).catch(function () {
       relogin()
         .then(function () { return api("/api/v1/user/profile"); })
-        .then(function (p) { profile = p; paintProfile(); })
+        .then(onProfileLoaded)
         .catch(function (e) {
-          $("#quota").textContent = "离线";
-          $("#allergy-hint").textContent = "连不上服务器：" + (e && e.message ? e.message : "网络异常");
+          offlineError = e || {};
+          paintOffline();
         });
     });
   }
 
-  function paintProfile() {
+  function paintProfile(opts) {
+    opts = opts || {};
     var used = profile && profile.daily_usage_count ? profile.daily_usage_count : 0;
     var left = Math.max(0, DAILY_LIMIT - used);
-    $("#quota").textContent = "今日剩余 " + left + " 次";
+    $("#quota").textContent = t("quota_left", { count: left });
     $("#me-quota").textContent = left + " / " + DAILY_LIMIT;
     $("#me-device").textContent = getDeviceId().slice(0, 8) + "…";
     var list = (profile && profile.allergen_list)
@@ -880,10 +1142,17 @@ select{width:100%;border:1px solid var(--line);border-radius:12px;padding:12px;f
       : [];
     var names = list.map(allergenLabel);
     $("#allergy-hint").textContent = names.length
-      ? ("已设置过敏原：" + names.join("、") + " · 可在“我的”里修改")
-      : "还没设置过敏原 —— 去“我的”勾选，预警才准";
-    $("#lang-select").value = (profile && profile.target_language) || "zh";
-    paintAllergens(list);
+      ? t("allergy_hint_set", { names: names.join(t("list_sep")) })
+      : t("allergy_hint_unset");
+    if (!opts.preserveSelection) {
+      var target = profile && normalizeLang(profile.target_language);
+      $("#lang-select").value = isSupportedLang(target) ? target : uiLang;
+      paintAllergens(list);
+    } else {
+      var select = $("#lang-select");
+      if (select && !isSupportedLang(normalizeLang(select.value))) select.value = uiLang;
+      renderAllergenPicker();
+    }
   }
 
   function paintAllergens(list) {
@@ -913,7 +1182,7 @@ select{width:100%;border:1px solid var(--line);border-radius:12px;padding:12px;f
     if (!selected.length) {
       var empty = document.createElement("span");
       empty.className = "tag-empty";
-      empty.textContent = "尚未选择";
+      empty.textContent = t("no_allergen_selected");
       box.appendChild(empty);
       return;
     }
@@ -927,7 +1196,7 @@ select{width:100%;border:1px solid var(--line);border-radius:12px;padding:12px;f
       var x = document.createElement("button");
       x.type = "button";
       x.className = "tag-remove";
-      x.setAttribute("aria-label", "移除 " + allergenLabel(key));
+      x.setAttribute("aria-label", t("remove_allergen", { name: allergenLabel(key) }));
       x.textContent = "×";
       tag.appendChild(x);
       box.appendChild(tag);
@@ -953,8 +1222,8 @@ select{width:100%;border:1px solid var(--line);border-radius:12px;padding:12px;f
   }
 
   function allergenLimitError(extra) {
-    if (selected.length + extra.length > MAX_ALLERGEN_TAGS) return "最多添加 " + MAX_ALLERGEN_TAGS + " 个过敏原";
-    if (selected.concat(extra).join(", ").length > MAX_ALLERGEN_CHARS) return "过敏原内容过长，请精简后再添加";
+    if (selected.length + extra.length > MAX_ALLERGEN_TAGS) return t("allergen_limit_count", { max: MAX_ALLERGEN_TAGS });
+    if (selected.concat(extra).join(", ").length > MAX_ALLERGEN_CHARS) return t("allergen_limit_length");
     return "";
   }
 
@@ -973,7 +1242,7 @@ select{width:100%;border:1px solid var(--line);border-radius:12px;padding:12px;f
       incoming.push(value);
     });
     if (!incoming.length) {
-      setAllergenError(duplicate ? "已存在相同的过敏原" : "请输入过敏原名称");
+      setAllergenError(duplicate ? t("allergen_duplicate") : t("allergen_enter_name"));
       return false;
     }
     var limitError = allergenLimitError(incoming);
@@ -986,7 +1255,7 @@ select{width:100%;border:1px solid var(--line);border-radius:12px;padding:12px;f
     if (input) input.value = "";
     renderAllergenPicker();
     markAllergenDirty();
-    if (duplicate) setAllergenError("已存在相同的过敏原，已跳过");
+    if (duplicate) setAllergenError(t("allergen_duplicate_skipped"));
     return true;
   }
 
@@ -1100,9 +1369,46 @@ select{width:100%;border:1px solid var(--line);border-radius:12px;padding:12px;f
     }
   }
 
+  function createTipRotation(list) {
+    var source = (list || []).slice();
+    var queue = [];
+    var last = "";
+    function refill() {
+      queue = source.slice();
+      for (var i = queue.length - 1; i > 0; i--) {
+        var j = Math.floor(Math.random() * (i + 1));
+        var tmp = queue[i];
+        queue[i] = queue[j];
+        queue[j] = tmp;
+      }
+      if (queue.length > 1 && queue[0] === last) {
+        queue.push(queue.shift());
+      }
+    }
+    return {
+      next: function () {
+        if (!queue.length) refill();
+        last = queue.shift();
+        return last;
+      }
+    };
+  }
+
   function startTrivia(country) {
     stopTrivia();
     var T = window.TMB_TRIVIA;
+    if (uiLang !== "zh" && uiLang !== "zh-tw") {
+      var tips = (I18N.tips && I18N.tips[uiLang]) || (I18N.tips && I18N.tips.en) || [];
+      if (tips.length) {
+        triviaRotation = createTipRotation(tips);
+        var tipAnimate = triviaAnimate();
+        setTriviaText(triviaRotation.next(), false);
+        triviaTimer = setInterval(function () {
+          setTriviaText(triviaRotation.next(), tipAnimate);
+        }, tipsInterval());
+        return;
+      }
+    }
     if (!T) return;
     triviaRotation = T.createRotation(country);
     var animate = triviaAnimate();
@@ -1110,6 +1416,10 @@ select{width:100%;border:1px solid var(--line);border-radius:12px;padding:12px;f
     triviaTimer = setInterval(function () {
       setTriviaText(triviaRotation.next(), animate);
     }, T.interval);
+  }
+
+  function tipsInterval() {
+    return (window.TMB_TRIVIA && window.TMB_TRIVIA.interval) || TRIVIA_INTERVAL;
   }
 
   function stopTrivia() {
@@ -1123,15 +1433,33 @@ select{width:100%;border:1px solid var(--line);border-radius:12px;padding:12px;f
     }
   }
 
+  function refreshLoadingLanguage() {
+    var loading = $("#loading");
+    if (!loading || loading.classList.contains("hidden")) return;
+    $("#loading-title").textContent = t("loading_title");
+    var waiting = pollWait;
+    if (waiting) {
+      $("#loading-steps").textContent = t("step_queued");
+    } else {
+      var idx = loadingStepIndex;
+      $("#loading-steps").textContent = t(STEPS[idx >= 0 && idx < STEPS.length ? idx : 0]);
+    }
+    startTrivia(profile && profile.destination_country);
+  }
+
+  var loadingStepIndex = 0;
+  var pollWait = false;
   function showLoading() {
     $("#loading").classList.remove("hidden");
-    $("#loading-title").textContent = "正在解析菜单…";
-    var i = 0;
-    $("#loading-steps").textContent = STEPS[0];
+    $("#loading-title").textContent = t("loading_title");
+    loadingStepIndex = 0;
+    pollWait = false;
+    $("#loading-steps").textContent = t(STEPS[0]);
     clearInterval(loadingTimer);
     loadingTimer = setInterval(function () {
-      i = (i + 1) % STEPS.length;
-      $("#loading-steps").textContent = STEPS[i];
+      if (pollWait) return;
+      loadingStepIndex = (loadingStepIndex + 1) % STEPS.length;
+      $("#loading-steps").textContent = t(STEPS[loadingStepIndex]);
     }, 2200);
     startTrivia(profile && profile.destination_country);
   }
@@ -1158,7 +1486,7 @@ select{width:100%;border:1px solid var(--line);border-radius:12px;padding:12px;f
       var img = new Image();
       var url = URL.createObjectURL(file);
       img.onload = function () { URL.revokeObjectURL(url); resolve(img); };
-      img.onerror = function () { URL.revokeObjectURL(url); reject(new Error("图片读取失败")); };
+      img.onerror = function () { URL.revokeObjectURL(url); reject(new Error(t("image_read_error"))); };
       img.src = url;
     });
   }
@@ -1184,7 +1512,8 @@ select{width:100%;border:1px solid var(--line);border-radius:12px;padding:12px;f
     clearError();
     showLoading();
     upload(file).then(function (task) {
-      $("#loading-steps").textContent = "排队中…";
+      pollWait = true;
+      $("#loading-steps").textContent = t("step_queued");
       return poll(task.task_id);
     }).then(function (status) {
       hideLoading();
@@ -1193,8 +1522,8 @@ select{width:100%;border:1px solid var(--line);border-radius:12px;padding:12px;f
       renderDetail({ report: status.report, result: status.result, session_id: status.session_id });
     }).catch(function (e) {
       hideLoading();
-      var msg = e && e.message ? e.message : "识别失败，请重试";
-      showError("识别失败：" + msg + "。请换一张更清晰、光线均匀的菜单照片再试。");
+      var msg = e && e.message ? e.message : t("recognize_failed");
+      showError(t("recognize_failed_detail", { msg: msg }));
       toast(msg);
     });
   }
@@ -1221,7 +1550,7 @@ select{width:100%;border:1px solid var(--line);border-radius:12px;padding:12px;f
         var data = null;
         try { data = txt ? JSON.parse(txt) : null; } catch (e) { data = null; }
         if (!resp.ok) {
-          var msg = "上传失败 " + resp.status;
+          var msg = t("upload_failed_status", { status: resp.status });
           if (data && data.detail) msg = typeof data.detail === "string" ? data.detail : msg;
           throw new Error(msg);
         }
@@ -1234,12 +1563,12 @@ select{width:100%;border:1px solid var(--line);border-radius:12px;padding:12px;f
     var tries = 0;
     function step() {
       tries += 1;
-      if (tries > 120) return Promise.reject(new Error("等待超时，请重试"));
+      if (tries > 120) return Promise.reject(new Error(t("timeout_retry")));
       return sleep(1200).then(function () {
         return api("/api/v1/menu/analyze/" + taskId);
       }).then(function (s) {
         if (s.status === "completed") return s;
-        if (s.status === "failed") throw new Error(s.result || "分析失败，换一张更清晰的图片试试");
+        if (s.status === "failed") throw new Error(s.result || t("analysis_failed"));
         return step();
       });
     }
@@ -1256,11 +1585,11 @@ select{width:100%;border:1px solid var(--line);border-radius:12px;padding:12px;f
       else if (d.safety === "caution" && worst !== "unsafe") worst = "caution";
     });
     var topMap = {};
-    (m.top3_reasons || []).forEach(function (t) { topMap[t.seq] = t.reason; });
-    var worstWord = worst === "unsafe" ? "✕ 慎点" : (worst === "caution" ? "! 注意" : "✓ 安全");
+    (m.top3_reasons || []).forEach(function (reason) { topMap[reason.seq] = reason.reason; });
+    var worstWord = esc(safetyWord(worst));
     var html = "";
-    html += '<div class="banner bg-' + worst + '"><div class="label">整体风险 · ' + worstWord + '</div><div class="text">' + esc(m.risk_summary || "未发现明显风险") + "</div></div>";
-    html += '<div class="sub-title">共 ' + dishes.length + " 道 · 安全 " + counts.safe + " / 注意 " + counts.caution + " / 慎点 " + counts.unsafe + "</div>";
+    html += '<div class="banner bg-' + worst + '"><div class="label">' + esc(t("overall_risk", { word: worstWord })) + '</div><div class="text">' + esc(m.risk_summary || t("no_obvious_risk")) + "</div></div>";
+    html += '<div class="sub-title">' + esc(t("summary_counts", { count: dishes.length, safe: counts.safe, caution: counts.caution, unsafe: counts.unsafe })) + "</div>";
     dishes.forEach(function (d) { html += dishCard(d, sessionId, topMap); });
     if (m.cultural_note) html += '<div class="card">💡 ' + esc(m.cultural_note) + "</div>";
     return html;
@@ -1268,11 +1597,11 @@ select{width:100%;border:1px solid var(--line);border-radius:12px;padding:12px;f
 
   function dishCard(d, sessionId, topMap) {
     var s = d.safety || "safe";
-    var label = s === "unsafe" ? "✕ 慎点" : (s === "caution" ? "! 注意" : "✓ 安全");
+    var label = esc(safetyWord(s));
     var price = d.price_original || "";
     if (d.price_converted) price = price ? (price + " ≈ " + d.price_converted) : d.price_converted;
-    var chips = (d.attributes || []).map(function (a) { return ATTR[a] || a; });
-    if (SPICE[d.spice_level]) chips.push(SPICE[d.spice_level]);
+    var chips = (d.attributes || []).map(function (a) { return ATTR[a] ? t(ATTR[a]) : a; });
+    if (SPICE[d.spice_level]) chips.push(t(SPICE[d.spice_level]));
     if (price) chips.push(price);
     var html = '<article class="dish">';
     html += '<div class="dish-head"><span class="dot ' + s + '" aria-hidden="true"></span><div class="names">';
@@ -1282,7 +1611,7 @@ select{width:100%;border:1px solid var(--line);border-radius:12px;padding:12px;f
     if (d.safety_reason) html += '<div class="reason">' + esc(d.safety_reason) + "</div>";
     if (topMap && topMap[d.seq]) html += '<div class="reason">★ ' + esc(topMap[d.seq]) + "</div>";
     if (d.allergens && d.allergens.length) {
-      html += '<div class="sub-title" style="margin:10px 2px 0">含过敏原</div><div class="allergens">';
+      html += '<div class="sub-title" style="margin:10px 2px 0">' + esc(t("contains_allergens")) + '</div><div class="allergens">';
       d.allergens.forEach(function (a) { html += '<span class="allergen">⚠ ' + esc(allergenLabel(a)) + "</span>"; });
       html += "</div>";
     }
@@ -1292,7 +1621,7 @@ select{width:100%;border:1px solid var(--line);border-radius:12px;padding:12px;f
       html += "</div>";
     }
     if (sessionId) {
-      html += '<button class="mini" data-phrase="' + d.seq + '">给服务员看这句话</button><div class="phrase-slot"></div>';
+      html += '<button class="mini" data-phrase="' + d.seq + '">' + esc(t("show_staff")) + '</button><div class="phrase-slot"></div>';
     }
     html += "</article>";
     return html;
@@ -1303,19 +1632,19 @@ select{width:100%;border:1px solid var(--line);border-radius:12px;padding:12px;f
     if (r.original_name) html += '<div class="orig">' + esc(r.original_name) + "</div>";
     if (r.translated_name) html += '<div class="trans">' + esc(r.translated_name) + "</div>";
     if (r.overall_assessment) html += '<div class="reason">' + esc(r.overall_assessment) + "</div>";
-    if (r.looks_authentic === false) html += '<div class="reason">⚠️ 看起来和这道菜的标准做法有差异</div>';
+    if (r.looks_authentic === false) html += '<div class="reason">⚠️ ' + esc(t("authentic_diff")) + "</div>";
     if (r.visible_ingredients && r.visible_ingredients.length) {
       html += '<div class="chips">';
       r.visible_ingredients.forEach(function (i) { html += "<span>" + esc(i) + "</span>"; });
       html += "</div>";
     }
     if (r.allergen_risks && r.allergen_risks.length) {
-      html += '<div class="sub-title" style="margin:10px 2px 0">含过敏原</div><div class="allergens">';
+      html += '<div class="sub-title" style="margin:10px 2px 0">' + esc(t("contains_allergens")) + '</div><div class="allergens">';
       r.allergen_risks.forEach(function (a) { html += '<span class="allergen">⚠ ' + esc(allergenLabel(a)) + "</span>"; });
       html += "</div>";
     }
-    if (r.portion_note) html += '<div class="reason">份量：' + esc(r.portion_note) + "</div>";
-    if (r.hygiene_caution) html += '<div class="reason">卫生提示：' + esc(r.hygiene_caution) + "</div>";
+    if (r.portion_note) html += '<div class="reason">' + esc(t("portion_note", { note: r.portion_note })) + "</div>";
+    if (r.hygiene_caution) html += '<div class="reason">' + esc(t("hygiene_note", { note: r.hygiene_caution })) + "</div>";
     html += "</div>";
     return html;
   }
@@ -1323,12 +1652,12 @@ select{width:100%;border:1px solid var(--line);border-radius:12px;padding:12px;f
   function billHtml(r) {
     var html = '<div class="card">';
     (r.items || []).forEach(function (it) {
-      html += '<div class="kv"><span>' + esc(it.name || "未识别条目") + "</span><b>" + esc(it.price) + "</b></div>";
+      html += '<div class="kv"><span>' + esc(it.name || t("unknown_item")) + "</span><b>" + esc(it.price) + "</b></div>";
     });
-    if (r.subtotal) html += '<div class="kv"><span>小计</span><b>' + esc(r.subtotal) + "</b></div>";
-    if (r.service_charge) html += '<div class="kv"><span>服务费</span><b>' + esc(r.service_charge) + "</b></div>";
-    if (r.tax) html += '<div class="kv"><span>税</span><b>' + esc(r.tax) + "</b></div>";
-    html += '<div class="kv"><span>合计</span><b>' + esc(r.total) + (r.total_converted ? " ≈ " + esc(r.total_converted) : "") + "</b></div>";
+    if (r.subtotal) html += '<div class="kv"><span>' + esc(t("subtotal")) + '</span><b>' + esc(r.subtotal) + "</b></div>";
+    if (r.service_charge) html += '<div class="kv"><span>' + esc(t("service_charge")) + '</span><b>' + esc(r.service_charge) + "</b></div>";
+    if (r.tax) html += '<div class="kv"><span>' + esc(t("tax")) + '</span><b>' + esc(r.tax) + "</b></div>";
+    html += '<div class="kv"><span>' + esc(t("total")) + '</span><b>' + esc(r.total) + (r.total_converted ? " ≈ " + esc(r.total_converted) : "") + "</b></div>";
     html += "</div>";
     if (r.tipping_advice) html += '<div class="card">💡 ' + esc(r.tipping_advice) + "</div>";
     (r.anomaly_warnings || []).forEach(function (w) {
@@ -1344,74 +1673,81 @@ select{width:100%;border:1px solid var(--line);border-radius:12px;padding:12px;f
     if (rep && rep.image_type === "menu" && rep.menu_report) html = menuHtml(rep.menu_report, currentSessionId);
     else if (rep && rep.image_type === "dish" && rep.dish_report) html = dishHtml(rep.dish_report);
     else if (rep && rep.image_type === "bill" && rep.bill_report) html = billHtml(rep.bill_report);
-    else html = '<div class="card"><pre class="raw">' + esc(data.result || (rep && rep.routing_note) || "这张图片没能识别成菜单") + "</pre></div>";
-    html += '<p class="disclaimer">结果由 AI 生成，仅供参考，不构成医疗建议。严重过敏请当面与餐厅确认，并随身携带急救药物。</p>';
+    else html = '<div class="card"><pre class="raw">' + esc(data.result || (rep && rep.routing_note) || t("unrecognized")) + "</pre></div>";
+    html += '<p class="disclaimer">' + esc(t("result_disclaimer")) + "</p>";
     $("#detail-body").innerHTML = html;
     switchTab("detail");
   }
 
   function loadHistory() {
     var box = $("#history-list");
-    box.innerHTML = '<div class="empty">加载中…</div>';
+    box.innerHTML = '<div class="empty">' + esc(t("loading")) + "</div>";
     api("/api/v1/menu/history?limit=30").then(function (data) {
       var items = (data && data.sessions) || [];
-      if (!items.length) { box.innerHTML = '<div class="empty">还没有记录，拍一张菜单试试</div>'; return; }
+      if (!items.length) { box.innerHTML = '<div class="empty">' + esc(t("no_history")) + "</div>"; return; }
       box.innerHTML = items.map(function (it) {
-        var title = (it.result_text || "").split("\n")[0] || "解析记录";
-        return '<button class="card" style="width:100%;text-align:left;border:0" data-session="' + it.id + '"><div class="hist"><div class="thumb">' + (TYPE_ICON[it.image_type] || "🖼") + '</div><div class="body"><div class="t">' + esc(title) + '</div><div class="d">' + esc(TYPE_LABEL[it.image_type] || "记录") + " · " + fmtTime(it.created_at) + "</div></div></div></button>";
+        var title = (it.result_text || "").split("\n")[0] || t("history_record");
+        var typeKey = TYPE_LABEL[it.image_type];
+        var typeLabel = typeKey ? t(typeKey) : t("record");
+        return '<button class="card" style="width:100%;text-align:start;border:0" data-session="' + it.id + '"><div class="hist"><div class="thumb">' + (TYPE_ICON[it.image_type] || "🖼") + '</div><div class="body"><div class="t">' + esc(title) + '</div><div class="d">' + esc(typeLabel) + " · " + esc(fmtTime(it.created_at)) + "</div></div></div></button>";
       }).join("");
     }).catch(function (e) {
-      box.innerHTML = '<div class="empty">' + esc(e && e.message ? e.message : "加载失败") + "</div>";
+      box.innerHTML = '<div class="empty">' + esc(e && e.message ? e.message : t("load_failed")) + "</div>";
     });
   }
 
   function openSession(id) {
-    $("#detail-body").innerHTML = '<div class="empty">加载中…</div>';
+    $("#detail-body").innerHTML = '<div class="empty">' + esc(t("loading")) + "</div>";
     switchTab("detail");
     api("/api/v1/menu/" + id).then(function (d) {
       renderDetail({ report: d.report, result: d.result_text, session_id: d.id });
     }).catch(function (e) {
-      $("#detail-body").innerHTML = '<div class="empty">' + esc(e && e.message ? e.message : "加载失败") + "</div>";
+      $("#detail-body").innerHTML = '<div class="empty">' + esc(e && e.message ? e.message : t("load_failed")) + "</div>";
     });
   }
 
   function loadPhrase(dishEl, seq) {
     var slot = dishEl.querySelector(".phrase-slot");
-    if (!currentSessionId) { toast("这条记录不支持生成话术"); return; }
-    slot.innerHTML = '<div class="phrase">正在生成…</div>';
+    if (!currentSessionId) { toast(t("phrase_unsupported")); return; }
+    slot.innerHTML = '<div class="phrase">' + esc(t("generating")) + "</div>";
     api("/api/v1/dishes/" + currentSessionId + "/" + seq + "/order", { method: "POST" }).then(function (d) {
       slot.innerHTML = '<div class="phrase">' + esc(d.phrase_text || "") + "</div>";
     }).catch(function (e) {
-      slot.innerHTML = '<div class="phrase">' + esc(e && e.message ? e.message : "生成失败") + "</div>";
+      slot.innerHTML = '<div class="phrase">' + esc(e && e.message ? e.message : t("generate_failed")) + "</div>";
     });
   }
 
   function saveProfile() {
-    var body = JSON.stringify({ allergen_list: selected.join(", "), target_language: $("#lang-select").value });
+    var body = JSON.stringify({
+      allergen_list: selected.join(", "),
+      target_language: $("#lang-select").value,
+      ui_language: uiLang
+    });
     api("/api/v1/user/profile", { method: "PUT", body: body }).then(function (p) {
       profile = Object.assign(profile || {}, p);
+      try { localStorage.setItem(TARGET_ALIGNED_KEY, "1"); } catch (e) { /* storage unavailable */ }
       var hint = $("#allergen-dirty");
       if (hint) hint.hidden = true;
       paintProfile();
-      toast("已保存");
+      toast(t("saved"));
     }).catch(function (e) {
-      var msg = e && e.message ? e.message : "保存失败";
+      var msg = e && e.message ? e.message : t("save_failed");
       if (/failed to fetch|networkerror|load failed|network request failed/i.test(msg)) {
-        msg = "网络连接失败，请检查网络后重试";
+        msg = t("network_failed_retry");
       }
       toast(msg);
     });
   }
 
   function resetIdentity() {
-    if (!window.confirm("将生成新的设备身份，历史记录不再可见。确定？")) return;
+    if (!window.confirm(t("reset_confirm"))) return;
     localStorage.removeItem(DEVICE_KEY);
     localStorage.removeItem(ACCESS_KEY);
     localStorage.removeItem(REFRESH_KEY);
     lastTab = "home";
     switchTab("home");
     boot();
-    toast("已切换身份");
+    toast(t("identity_switched"));
   }
 
   // 相机入口是原生 <label>，点击直接激活文件框；这里只补键盘激活（Enter 触发、Space 松开触发，同原生按钮）。
@@ -1440,17 +1776,27 @@ select{width:100%;border:1px solid var(--line);border-radius:12px;padding:12px;f
   providerSelect.addEventListener("change", function () {
     if (providerSelect.value) localStorage.setItem(PROVIDER_KEY, providerSelect.value);
     else localStorage.removeItem(PROVIDER_KEY);
-    toast("已切换识图后端：" + providerSelect.selectedOptions[0].textContent);
+    var optionText = providerSelect.selectedOptions && providerSelect.selectedOptions[0]
+      ? providerSelect.selectedOptions[0].textContent
+      : providerSelect.value;
+    toast(t("provider_switched", { name: optionText }));
   });
 
   $("#btn-save").addEventListener("click", saveProfile);
   $("#btn-reset").addEventListener("click", resetIdentity);
 
+  var uiLangSelect = $("#ui-lang-select");
+  fillLangSelect(uiLangSelect);
+  fillLangSelect($("#lang-select"));
+  uiLangSelect.addEventListener("change", function () {
+    setUiLanguage(uiLangSelect.value);
+  });
+
   var tabs = document.querySelectorAll(".tab");
-  for (var t = 0; t < tabs.length; t++) {
+  for (var tabIndex = 0; tabIndex < tabs.length; tabIndex++) {
     (function (btn) {
       btn.addEventListener("click", function () { switchTab(btn.dataset.tab); });
-    })(tabs[t]);
+    })(tabs[tabIndex]);
   }
 
   $("#view-me").addEventListener("click", function (e) {
@@ -1484,6 +1830,7 @@ select{width:100%;border:1px solid var(--line);border-radius:12px;padding:12px;f
     if (b) loadPhrase(b.closest(".dish"), b.dataset.phrase);
   });
 
+  applyLanguageState(getStoredLang() || detectBrowserLang() || "zh", { persist: false });
   boot();
 })();
 </script>
