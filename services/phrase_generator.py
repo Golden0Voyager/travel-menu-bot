@@ -1,28 +1,234 @@
-"""点餐话术生成器。"""
+"""点餐话术生成器：当地语言 + 音译 + 英文 + 用户语言对照，附过敏提醒卡。"""
+
+import json
+import logging
+
+from google.genai import errors, types
+from pydantic import BaseModel, Field
+
+from ai_engine import _client
+from config import settings
+
+logger = logging.getLogger(__name__)
+
+# 与 config.Settings.supported_languages 对齐的英文语言名（用于提示词与 phrase_text 标签）
+_LANGUAGE_NAMES = {
+    "en": "English",
+    "zh": "Simplified Chinese",
+    "zh-tw": "Traditional Chinese",
+    "ja": "Japanese",
+    "ko": "Korean",
+    "es": "Spanish",
+    "de": "German",
+    "fr": "French",
+    "ru": "Russian",
+    "it": "Italian",
+    "pt": "Portuguese",
+    "nl": "Dutch",
+    "pl": "Polish",
+    "sv": "Swedish",
+    "da": "Danish",
+    "no": "Norwegian",
+    "fi": "Finnish",
+    "cs": "Czech",
+    "hu": "Hungarian",
+    "el": "Greek",
+    "tr": "Turkish",
+    "uk": "Ukrainian",
+    "ar": "Arabic",
+    "he": "Hebrew",
+    "hi": "Hindi",
+    "vi": "Vietnamese",
+    "th": "Thai",
+    "id": "Indonesian",
+    "ms": "Malay",
+    "tl": "Filipino",
+}
 
 
-def generate_ordering_phrases(
+class PhraseBlock(BaseModel):
+    local_text: str = ""
+    transliteration: str = ""
+    english_text: str = ""
+    user_text: str = ""
+
+
+class PhraseItem(PhraseBlock):
+    original_name: str = ""
+
+
+class PhraseLLMOutput(BaseModel):
+    local_language_code: str = ""
+    local_language_name: str = ""
+    items: list[PhraseItem] = Field(default_factory=list)
+    allergy_card: PhraseBlock | None = None
+
+
+class PhraseResult(PhraseLLMOutput):
+    user_language_code: str = ""
+    user_language_name: str = ""
+    phrase_text: str = ""
+
+
+def _failure(message: str) -> PhraseResult:
+    return PhraseResult(phrase_text=message)
+
+
+def _build_phrase_prompt(
     dish_names: list[str],
     allergens: str | None,
-    destination_lang: str,
-    user_lang: str,
+    user_lang: str = "zh",
+    dish_translations: list[str] | None = None,
+    destination_country: str | None = None,
 ) -> str:
-    """为菜品列表生成点餐话术。
+    allergens_list = (allergens or "").strip() or "none"
+    normalized_user_lang = (user_lang or "zh").strip().lower()
+    user_language = _LANGUAGE_NAMES.get(normalized_user_lang, normalized_user_lang.upper() or "English")
+    translations = dish_translations or []
+    dishes_block = []
+    for idx, name in enumerate(dish_names):
+        translated = translations[idx].strip() if idx < len(translations) and translations[idx] else ""
+        line = f"{idx + 1}. Original name: {name}"
+        if translated:
+            line += f" | Translated name: {translated}"
+        dishes_block.append(line)
 
-    Args:
-        dish_names: 菜品本地名称列表。
-        allergens: 用户过敏原列表（逗号分隔）。
-        destination_lang: 目标语言代码。
-        user_lang: 用户界面语言代码。
+    return (
+        "Role: You are a multilingual ordering assistant helping a traveler order food.\n"
+        "The traveler is in a foreign restaurant and will show the phone to the waiter.\n"
+        f"Traveler's language: {user_language} (code: {normalized_user_lang})\n"
+        f"Traveler's allergens: [{allergens_list}]\n"
+        f"Destination country/region (may be empty): {destination_country or 'unknown'}\n\n"
+        "Dishes the traveler wants to order:\n"
+        + "\n".join(dishes_block)
+        + "\n\n"
+        "Infer the restaurant's local language from the dish's original name and the destination "
+        "country/region (for example Thai for Thai script or Thailand); it can be any language, not only "
+        "English or Chinese.\n"
+        "Produce for EACH dish:\n"
+        "- original_name: the dish's original name exactly as given\n"
+        "- local_text: a polite spoken ordering phrase in the local language using native script, "
+        "including the dish name and every allergen the traveler must avoid\n"
+        "- transliteration: pronunciation guide in Latin script\n"
+        "- english_text: accurate English translation of local_text\n"
+        f"- user_text: accurate translation of local_text in {user_language} "
+        "(the traveler's language; if the traveler's language is English, copy english_text)\n\n"
+        "If the traveler has allergens, every local_text MUST mention all of them and ask to avoid them; "
+        "never omit, weaken or merge an allergen. If there are no allergens, simply order politely.\n"
+        "Also produce allergy_card: one short sentence in the same local language listing all allergens "
+        "and asking the staff to avoid them, plus transliteration, english_text and user_text. "
+        "If there are no allergens, set allergy_card to null.\n"
+        "Set local_language_code to an ISO 639-1 code (e.g. th, id, ja) and local_language_name to "
+        "the English name of the local language (e.g. Thai).\n"
+        "Return valid JSON only."
+    )
 
-    Returns:
-        生成的点餐话术文本。
-    """
-    # MVP 阶段：返回简单模板话术
-    phrases = []
-    for name in dish_names:
-        phrase = f"我想点 {name}，请问里面有 {allergens or '过敏原'} 吗？"
-        if destination_lang != "zh":
-            phrase = f"I'd like to order {name}. Does it contain {allergens or 'allergens'}?"
-        phrases.append(phrase)
-    return "\n".join(phrases)
+
+def _extract_json_object(text: str) -> str:
+    cleaned = text.strip()
+    if cleaned.startswith("```"):
+        lines = [line for line in cleaned.splitlines() if not line.strip().startswith("```")]
+        cleaned = "\n".join(lines).strip()
+    start = cleaned.find("{")
+    end = cleaned.rfind("}")
+    if start < 0 or end <= start:
+        raise ValueError("no JSON object found in phrase output")
+    return cleaned[start : end + 1]
+
+
+def _parse_phrase_output(text: str) -> PhraseLLMOutput:
+    payload = json.loads(_extract_json_object(text))
+    return PhraseLLMOutput.model_validate(payload)
+
+
+def _block_lines(block: PhraseBlock, local_label: str, user_label: str, show_user: bool) -> list[str]:
+    lines: list[str] = []
+    if block.local_text:
+        lines.append(f"{local_label}: {block.local_text}")
+    if block.transliteration:
+        lines.append(f"/{block.transliteration}/")
+    if block.english_text:
+        lines.append(f"English: {block.english_text}")
+    if show_user and block.user_text:
+        lines.append(f"{user_label}: {block.user_text}")
+    return lines
+
+
+def _render_phrase_text(result: PhraseResult) -> str:
+    local_label = result.local_language_name or "Local"
+    user_label = result.user_language_name or "User"
+    show_user = result.user_language_code != "en"
+    sections: list[str] = []
+    for item in result.items:
+        lines: list[str] = []
+        if len(result.items) > 1 and item.original_name:
+            lines.append(item.original_name)
+        lines.extend(_block_lines(item, local_label, user_label, show_user))
+        if lines:
+            sections.append("\n".join(lines))
+    if result.allergy_card:
+        card = _block_lines(result.allergy_card, local_label, user_label, show_user)
+        if card:
+            card[0] = "⚠️ " + card[0]
+            sections.append("\n".join(card))
+    return "\n\n".join(sections)
+
+
+def _is_invalid_key_error(exc: errors.APIError) -> bool:
+    detail = str(exc).lower()
+    return "api key" in detail or "api_key_invalid" in detail
+
+
+async def generate_ordering_phrases(
+    dish_names: list[str],
+    allergens: str | None,
+    user_lang: str = "zh",
+    dish_translations: list[str] | None = None,
+    destination_country: str | None = None,
+) -> PhraseResult:
+    """调用 Gemini 生成三语点餐话术与过敏提醒卡。失败返回带友好提示的 PhraseResult。"""
+    if not dish_names:
+        return _failure("⚠️ 未识别到要点的菜，请重新选择菜品。")
+
+    user_code = (user_lang or "zh").strip().lower()
+    user_name = _LANGUAGE_NAMES.get(user_code, user_code.upper() or "English")
+    prompt = _build_phrase_prompt(dish_names, allergens, user_code, dish_translations, destination_country)
+    try:
+        response = await _client.aio.models.generate_content(
+            model=settings.gemini_model,
+            contents=[prompt],  # type: ignore[arg-type]
+            config=types.GenerateContentConfig(
+                response_mime_type="application/json",
+                response_schema=PhraseLLMOutput,
+                temperature=0.3,
+            ),
+        )
+    except errors.APIError as exc:
+        logger.exception("phrase gemini api error code=%s", getattr(exc, "code", "?"))
+        code = getattr(exc, "code", None)
+        if code == 429:
+            return _failure("⚠️ AI 服务当前繁忙，请 1 分钟后重试。")
+        if code == 400 and _is_invalid_key_error(exc):
+            return _failure("⚠️ 话术生成服务配置异常，请联系管理员。")
+        return _failure("⚠️ 话术生成失败，请稍后重试。")
+    except Exception:
+        logger.exception("phrase generation unexpected error")
+        return _failure("⚠️ 话术生成异常，请稍后重试。")
+
+    text = response.text
+    if not text:
+        return _failure("⚠️ 未能生成话术，请稍后重试。")
+    try:
+        parsed = _parse_phrase_output(text)
+    except Exception:
+        logger.warning("phrase generation parse failed text=%s", text[:200])
+        return _failure("⚠️ 未能生成话术，请稍后重试。")
+    if not parsed.items:
+        return _failure("⚠️ 未能生成话术，请稍后重试。")
+    result = PhraseResult(
+        **parsed.model_dump(),
+        user_language_code=user_code,
+        user_language_name=user_name,
+    )
+    result.phrase_text = _render_phrase_text(result)
+    return result
