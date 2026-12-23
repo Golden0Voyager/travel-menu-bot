@@ -7,6 +7,7 @@ import { fileURLToPath } from "node:url";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const html = fs.readFileSync(path.join(here, "..", "web", "index.html"), "utf8");
+const i18nSrc = fs.readFileSync(path.join(here, "..", "web", "i18n.js"), "utf8");
 
 let failures = 0;
 const results = [];
@@ -464,6 +465,7 @@ function makePage({ country = "Thailand", reduced = false, failUpload = false } 
   }
 
   new Function("window", block)(window);
+  new Function("window", i18nSrc)(window);
   new Function(
     "document", "window", "localStorage", "fetch", "createImageBitmap",
     "setTimeout", "clearTimeout", "setInterval", "clearInterval",
