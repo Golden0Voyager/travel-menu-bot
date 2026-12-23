@@ -130,6 +130,7 @@ function makePage(options = {}) {
     fakeTimers: options.fakeTimers === true,
     initialStore: options.initialStore,
     networkDown: options.networkDown === true,
+    phraseResponse: options.phraseResponse,
   };
   const registry = new Map();
   const get = (sel) => {
@@ -273,7 +274,7 @@ function makePage(options = {}) {
       return Promise.resolve(response(200, detail));
     }
     if (u.includes("/api/v1/dishes/")) {
-      return Promise.resolve(response(200, { phrase_text: "phrase" }));
+      return Promise.resolve(response(200, opts.phraseResponse || { phrase_text: "phrase" }));
     }
     if (u.includes("/api/v1/menu/analyze") && opts.pendingAnalyze) {
       return new Promise(() => {});
@@ -476,7 +477,7 @@ scenario("无 token 时游客登录携带当前界面语言", async () => {
   eq(p.document.documentElement.lang, "th", "html lang th");
 });
 
-scenario("目标语言下拉包含 30 种语言，保存设置提交三个字段", async () => {
+scenario("目标语言下拉包含 30 种语言，保存设置提交四个字段", async () => {
   const p = makePage({ storedLang: "en", profile: { allergen_list: "Peanut", target_language: "zh" } });
   await p.flush();
   const select = p.get("#lang-select");
@@ -492,6 +493,30 @@ scenario("目标语言下拉包含 30 种语言，保存设置提交三个字段
   eq(body.target_language, "fr", "target_language");
   eq(body.allergen_list, "Peanut", "allergen_list");
   eq(body.ui_language, "en", "ui_language");
+  eq(body.destination_country, "", "destination_country");
+});
+
+scenario("旅游目的地读取、保存并随界面语言保留未保存输入", async () => {
+  const p = makePage({
+    storedLang: "en",
+    profile: { allergen_list: "", target_language: "zh", destination_country: "Thailand" },
+  });
+  await p.flush();
+  eq(p.get("#destination-input").value, "Thailand", "读取 profile 目的地");
+  eq(p.get("#destination-input").getAttribute("placeholder"), en.destination_placeholder, "目的地 placeholder 英文");
+  p.get("#destination-input").value = "  Thailand  ";
+  p.fireClick(p.get("#btn-save"));
+  await p.flush();
+  eq(p.putRequests().pop().body.destination_country, "Thailand", "保存目的地 trim");
+
+  const p2 = makePage({ storedLang: "en", profile: { destination_country: "Japan" } });
+  await p2.flush();
+  p2.get("#destination-input").value = "Thailand";
+  p2.fireChange(p2.get("#ui-lang-select"), "ja");
+  await p2.flush();
+  eq(p2.get("#destination-input").value, "Thailand", "切换界面语言保留未保存目的地");
+  eq(p2.get("#destination-input").getAttribute("placeholder"), ja.destination_placeholder, "placeholder 随语言切换");
+  eq(p2.get("#destination-input").getAttribute("aria-label") || "", "", "无多余 aria");
 });
 
 scenario("首次自动对齐后不会再次覆盖用户显式选择的 zh", async () => {
@@ -777,6 +802,134 @@ scenario("加载层打开时切换界面语言会同步刷新标题、步骤与�
   eq(p.get("#loading-title").textContent, fr.loading_title, "标题切换为法文");
   eq(p.get("#loading-steps").textContent, fr.step_ocr, "步骤切换为法文");
   assert(I18N.tips.fr.includes(p.get("#loading-trivia").textContent), "贴士切换为法文");
+});
+
+scenario("点餐话术三语对照与过敏卡渲染，旧 phrase_text 仍兜底", async () => {
+  const report = {
+    image_type: "menu",
+    menu_report: {
+      risk_summary: "",
+      cultural_note: "",
+      dishes: [
+        {
+          seq: 1, original_number: "1", original_name: "ต้มยำกุ้ง", translated_name: "Tom Yum",
+          safety: "caution", attributes: [], allergens: [],
+        },
+      ],
+    },
+  };
+  const structured = {
+    phrase_text: "combined fallback",
+    local_language_code: "th",
+    local_language_name: "Thai",
+    user_language_code: "zh",
+    user_language_name: "Simplified Chinese",
+    items: [
+      {
+        original_name: "ต้มยำกุ้ง",
+        local_text: "ขอสั่งต้มยำกุ้ง ไม่ใส่ถั่วลิสง",
+        transliteration: "kho sang tom yam kung",
+        english_text: "I'd like tom yum kung, no peanuts.",
+        user_text: "我想点冬阴功汤，不要花生。",
+      },
+    ],
+    allergy_card: {
+      local_text: "ฉันแพ้ถั่วลิสง",
+      transliteration: "chan phae thua lisong",
+      english_text: "I am allergic to peanuts.",
+      user_text: "我对花生过敏。",
+    },
+  };
+  const p = makePage({
+    storedLang: "en",
+    sessionDetail: { id: 7, report, result_text: "" },
+    phraseResponse: structured,
+  });
+  await p.flush();
+  p.openSession(7);
+  await p.flush();
+  const slot = new El("div");
+  const dishEl = { querySelector: (sel) => (sel === ".phrase-slot" ? slot : null) };
+  const btn = { dataset: { phrase: "1" }, closest: (sel) => (sel === ".dish" ? dishEl : null) };
+  const ev = { target: { closest: (sel) => (sel === "[data-phrase]" ? btn : null) }, preventDefault() {} };
+  for (const fn of p.get("#detail-body").listeners.click || []) fn(ev);
+  await p.flush();
+  const out = slot.innerHTML;
+  for (const needle of [
+    "ไทย", "ขอสั่งต้มยำกุ้ง ไม่ใส่ถั่วลิสง", "kho sang tom yam kung",
+    "English", "I&#39;d like tom yum kung, no peanuts.",
+    "简体中文", "我想点冬阴功汤，不要花生。",
+    en.contains_allergens, "ฉันแพ้ถั่วลิสง", "I am allergic to peanuts.", "我对花生过敏。",
+  ]) {
+    assert(out.includes(needle), "结构化话术缺少: " + needle + "\n" + out);
+  }
+  const orderReq = p.requests.find((r) => r.url === "/api/v1/dishes/7/1/order" && r.method === "POST");
+  assert(orderReq, "未发起点餐话术请求");
+
+  const legacy = makePage({
+    storedLang: "en",
+    sessionDetail: { id: 8, report, result_text: "" },
+    phraseResponse: { phrase_text: "legacy line 1\nlegacy line 2" },
+  });
+  await legacy.flush();
+  legacy.openSession(8);
+  await legacy.flush();
+  const legacySlot = new El("div");
+  const legacyBtn = { dataset: { phrase: "1" }, closest: (sel) => (sel === ".dish" ? { querySelector: () => legacySlot } : null) };
+  const legacyEv = { target: { closest: (sel) => (sel === "[data-phrase]" ? legacyBtn : null) }, preventDefault() {} };
+  for (const fn of legacy.get("#detail-body").listeners.click || []) fn(legacyEv);
+  await legacy.flush();
+  assert(legacySlot.innerHTML.includes("legacy line 1") && legacySlot.innerHTML.includes("legacy line 2"), "旧 phrase_text 未兜底");
+});
+
+scenario("界面语言为日语时话术第三行使用日语而非固定中文", async () => {
+  const report = {
+    image_type: "menu",
+    menu_report: {
+      risk_summary: "",
+      cultural_note: "",
+      dishes: [
+        {
+          seq: 1, original_number: "1", original_name: "ต้มยำกุ้ง", translated_name: "トムヤムクン",
+          safety: "caution", attributes: [], allergens: [],
+        },
+      ],
+    },
+  };
+  const p = makePage({
+    storedLang: "ja",
+    sessionDetail: { id: 9, report, result_text: "" },
+    phraseResponse: {
+      phrase_text: "fallback",
+      local_language_code: "th",
+      local_language_name: "Thai",
+      user_language_code: "ja",
+      user_language_name: "Japanese",
+      items: [
+        {
+          original_name: "ต้มยำกุ้ง",
+          local_text: "ขอสั่งต้มยำกุ้ง",
+          transliteration: "kho sang tom yam kung",
+          english_text: "I'd like tom yum kung.",
+          user_text: "トムヤムクンをください。",
+        },
+      ],
+      allergy_card: null,
+    },
+  });
+  await p.flush();
+  p.openSession(9);
+  await p.flush();
+  const slot = new El("div");
+  const dishEl = { querySelector: (sel) => (sel === ".phrase-slot" ? slot : null) };
+  const btn = { dataset: { phrase: "1" }, closest: (sel) => (sel === ".dish" ? dishEl : null) };
+  const ev = { target: { closest: (sel) => (sel === "[data-phrase]" ? btn : null) }, preventDefault() {} };
+  for (const fn of p.get("#detail-body").listeners.click || []) fn(ev);
+  await p.flush();
+  const out = slot.innerHTML;
+  assert(out.includes("日本語") && out.includes("トムヤムクンをください。"), "缺少日语对照行: " + out);
+  assert(out.includes("ไทย") && out.includes("English") && out.includes("I&#39;d like tom yum kung."), "缺少当地语/英文行");
+  assert(!out.includes("简体中文"), "不应固定显示中文标签");
 });
 
 const results = [];
