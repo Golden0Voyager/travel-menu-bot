@@ -1,9 +1,13 @@
 # HANDOFF — travel_menu_bot
 
 ## Current State
-- Date/tool: 2026-12-22, OpenCode
-- Branch/worktree: `feat/h5-i18n` at `.worktrees/feat-h5-i18n` (from `main` @ 2c62c79);
-  working tree changes not committed yet (waiting for user’s go to commit/PR).
+- Date/tool: 2026-12-23, OpenCode
+- Merged: PR #25 (`feat/h5-i18n`) into `main` @ 5582352 (2026-12-23); worktree removed.
+- Deployed Hoody `hoody-ca`: `/home/user/travel_menu_bot` updated to main @ 5582352;
+  supervisor `travel-menu-bot-api` RUNNING on 127.0.0.1:8010; `/app`, `/app/i18n.js`,
+  `/healthz` all 200 locally and via Hoody proxy. Backups:
+  `/home/user/backups/profiles.db.20261223-133431.bak`,
+  `/home/user/backups/travel_menu_bot-code.20261223-133431.tar.gz`.
 - H5 multilingual (30 languages aligned with `settings.supported_languages`):
   - New `web/i18n.js` (`window.TMB_I18N = {languages, dict, tips}`), served by `GET /app/i18n.js`;
     132 UI keys × 30 langs, placeholder parity enforced by pytest; 28 non-zh tips × 8.
@@ -18,13 +22,11 @@
   `dom-test-allergen.mjs`, `dom-test-loading.mjs` all pass.
 
 ## Deploy State
-- Hoody server `hoody-ca`: `/home/user/travel_menu_bot` currently on main @ 2c62c79
-  (deployed 2026-12-22), supervisor `travel-menu-bot-api` on 127.0.0.1:8010.
-- This branch (H5 i18n) not deployed yet; redeploy after merge/user confirmation.
+- Hoody server `hoody-ca`: `/home/user/travel_menu_bot` currently on main @ 5582352
+  (deployed 2026-12-23), supervisor `travel-menu-bot-api` on 127.0.0.1:8010.
 - Reminder: server `CORS_ORIGINS` unset (localhost only), `PUBLIC_BASE_URL` may be stale.
 
 ## Blockers & Waiting Chains
-- Awaiting user: review/commit branch and choose whether to merge + redeploy Hoody.
 - Real-menu-photo retest of `Qwen/Qwen3.5-397B-A17B` vs Gemini pending (user collecting photos).
 
 ## Disproven Paths
@@ -38,7 +40,6 @@
   `DeepSeek-V4.1-Flash-1017` (plain `-V4.1-Flash` has no provider).
 
 ## Exact Next Step
-1. User reviews branch, commit per one-file-one-commit rule, open PR, merge after CI.
-2. Redeploy Hoody with new `web/i18n.js` + `/app/i18n.js` route; smoke check `/app`, `/app/i18n.js`.
-3. User uploads real Thai menu photos; run 397B vs Gemini when network allows; update eval docs.
-4. Candidate next H5 task: expose `dislike` / `like` in H5 and pass through upload path.
+1. User uploads real Thai menu photos; run 397B vs Gemini when network allows; update eval docs.
+2. Candidate next H5 task: expose `dislike` / `like` in H5 and pass through upload path.
+3. Configure server `CORS_ORIGINS` / verify `PUBLIC_BASE_URL` when user provides domains.
