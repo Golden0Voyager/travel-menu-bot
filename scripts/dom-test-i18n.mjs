@@ -1,0 +1,796 @@
+// Behaviour tests for H5 multilingual support (language resolution, selectors,
+// persistence, RTL, guest login payload, target-language auto alignment).
+import fs from "node:fs";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+
+const here = path.dirname(fileURLToPath(import.meta.url));
+const html = fs.readFileSync(path.join(here, "..", "web", "index.html"), "utf8");
+const i18nSrc = fs.readFileSync(path.join(here, "..", "web", "i18n.js"), "utf8");
+const mainSrc = [...html.matchAll(/<script>([\s\S]*?)<\/script>/g)]
+  .map((m) => m[1])
+  .find((s) => s.includes("var ALLERGENS"));
+assert(mainSrc, "no main <script> block containing var ALLERGENS");
+
+function assert(cond, message) {
+  if (!cond) throw new Error(message);
+}
+function eq(actual, expected, what) {
+  const a = JSON.stringify(actual);
+  const b = JSON.stringify(expected);
+  assert(a === b, `${what}: expected ${b}, got ${a}`);
+}
+
+const i18nSandbox = { window: {} };
+new Function("window", i18nSrc)(i18nSandbox.window);
+const I18N = i18nSandbox.window.TMB_I18N;
+assert(I18N, "web/i18n.js did not define TMB_I18N");
+
+class El {
+  constructor(tag = "div", id = "") {
+    this.tagName = String(tag).toUpperCase();
+    this.id = id;
+    this.children = [];
+    this.parentNode = null;
+    this.className = "";
+    this.dataset = {};
+    this.attrs = {};
+    this.hidden = false;
+    this.value = "";
+    this.listeners = {};
+    this._text = "";
+    this._html = "";
+    this.classList = {
+      add: (c) => {
+        const parts = new Set(this.className.split(/\s+/).filter(Boolean));
+        parts.add(c);
+        this.className = [...parts].join(" ");
+      },
+      remove: (c) => {
+        this.className = this.className.split(/\s+/).filter((x) => x && x !== c).join(" ");
+      },
+      contains: (c) => this.className.split(/\s+/).includes(c),
+      toggle: (c, force) => {
+        const on = force === undefined ? !this.classList.contains(c) : !!force;
+        if (on) this.classList.add(c);
+        else this.classList.remove(c);
+        return on;
+      },
+    };
+  }
+  get innerHTML() {
+    return this._html;
+  }
+  set innerHTML(v) {
+    this._html = String(v);
+    if (v === "") this.children = [];
+  }
+  get textContent() {
+    if (this._text) return this._text;
+    return this.children.map((c) => c.textContent).join("");
+  }
+  set textContent(v) {
+    this._text = String(v);
+    this.children = [];
+  }
+  appendChild(child) {
+    child.parentNode = this;
+    this.children.push(child);
+    return child;
+  }
+  setAttribute(k, v) {
+    this.attrs[k] = String(v);
+  }
+  getAttribute(k) {
+    return this.attrs[k];
+  }
+  removeAttribute(k) {
+    delete this.attrs[k];
+  }
+  addEventListener(type, fn) {
+    (this.listeners[type] ||= []).push(fn);
+  }
+  matches(sel) {
+    if (sel.startsWith("#")) return this.id === sel.slice(1);
+    if (sel.startsWith(".")) return this.classList.contains(sel.slice(1));
+    if (sel.startsWith("[")) {
+      const m = sel.match(/^\[([\w-]+)(?:="([^"]*)")?\]$/);
+      if (!m) return false;
+      const [, name, value] = m;
+      const actual = this.attrs[name];
+      return value === undefined ? actual !== undefined : String(actual) === value;
+    }
+    return this.tagName === sel.toUpperCase();
+  }
+  closest(sel) {
+    let node = this;
+    while (node) {
+      if (node.matches && node.matches(sel)) return node;
+      node = node.parentNode;
+    }
+    return null;
+  }
+}
+
+function makePage(options = {}) {
+  const opts = {
+    storedLang: options.storedLang,
+    navigatorLanguage: options.navigatorLanguage,
+    navigatorLanguages: options.navigatorLanguages,
+    profile: Object.assign(
+      { allergen_list: "", target_language: "zh", daily_usage_count: 0 },
+      options.profile || {},
+    ),
+    token: options.token === undefined ? true : options.token,
+    loadI18n: options.loadI18n !== false,
+    sessions: options.sessions,
+    sessionDetail: options.sessionDetail,
+    confirmResult: options.confirmResult,
+    pendingAnalyze: options.pendingAnalyze === true,
+    fakeTimers: options.fakeTimers === true,
+    initialStore: options.initialStore,
+    networkDown: options.networkDown === true,
+  };
+  const registry = new Map();
+  const get = (sel) => {
+    if (!registry.has(sel)) {
+      const el = new El("div", sel.startsWith("#") ? sel.slice(1) : "");
+      if (sel.startsWith(".")) el.className = sel.slice(1);
+      registry.set(sel, el);
+    }
+    return registry.get(sel);
+  };
+  const i18nNodes = [];
+  const placeholderNodes = [];
+  const ariaNodes = [];
+  const tabs = [...html.matchAll(/<button([^>]*\sdata-tab="([^"]+)"[^>]*)>/g)].map((m) => {
+    const el = new El("button");
+    el.dataset.tab = m[2];
+    const cls = m[1].match(/\sclass="([^"]*)"/);
+    if (cls) el.className = cls[1];
+    return el;
+  });
+  const views = () => [
+    get("#view-home"), get("#view-history"), get("#view-detail"), get("#view-me"),
+  ];
+
+  const documentElement = { lang: "zh-CN", dir: "" };
+  const document = {
+    title: "",
+    documentElement,
+    querySelector: (sel) => get(sel),
+    getElementById: (id) => get("#" + id),
+    querySelectorAll: (sel) => {
+      if (sel === ".tab") return tabs;
+      if (sel === ".view") return views();
+      if (sel === "[data-i18n]") return i18nNodes;
+      if (sel === "[data-i18n-placeholder]") return placeholderNodes;
+      if (sel === "[data-i18n-aria-label]") return ariaNodes;
+      return [];
+    },
+    createElement: (tag) => {
+      const el = new El(tag);
+      if (tag === "canvas") {
+        el.width = 0;
+        el.height = 0;
+        el.getContext = () => ({ drawImage() {} });
+        el.toBlob = (cb) => cb(new Blob(["x"], { type: "image/jpeg" }));
+      }
+      return el;
+    },
+  };
+  for (const m of html.matchAll(/<[^>]*\sid="([^"]+)"[^>]*>/g)) {
+    const tag = m[0];
+    const el = get("#" + m[1]);
+    if (/\shidden(\s|>)/.test(tag)) el.hidden = true;
+    for (const a of tag.matchAll(/([\w-]+)="([^"]*)"/g)) {
+      if (a[1] === "class") el.className = a[2];
+      else if (a[1] !== "id") el.setAttribute(a[1], a[2]);
+    }
+  }
+  // Seed data-i18n / placeholder / aria nodes from the real HTML so applyStaticI18n is truly exercised.
+  for (const m of html.matchAll(/<([a-zA-Z0-9]+)([^>]*)>/g)) {
+    const tagName = m[1];
+    const attrsRaw = m[2];
+    if (!/data-i18n/.test(attrsRaw)) continue;
+    const attrMap = {};
+    for (const a of attrsRaw.matchAll(/([\w-]+)="([^"]*)"/g)) attrMap[a[1]] = a[2];
+    let el;
+    if (attrMap.id) {
+      el = get("#" + attrMap.id);
+    } else {
+      el = new El(tagName);
+      for (const [k, v] of Object.entries(attrMap)) {
+        if (k === "class") el.className = v;
+        else el.setAttribute(k, v);
+      }
+    }
+    if (attrMap["data-i18n"]) i18nNodes.push(el);
+    if (attrMap["data-i18n-placeholder"]) placeholderNodes.push(el);
+    if (attrMap["data-i18n-aria-label"]) ariaNodes.push(el);
+  }
+  for (const m of html.matchAll(/<([a-zA-Z0-9]+)([^>]*data-i18n="[^"]+"[^>]*)>([^<]*)<\/\1>/g)) {
+    const attrMap = {};
+    for (const a of m[2].matchAll(/([\w-]+)="([^"]*)"/g)) attrMap[a[1]] = a[2];
+    const el = attrMap.id ? get("#" + attrMap.id) : i18nNodes.find((n) => n.getAttribute("data-i18n") === attrMap["data-i18n"]);
+    if (el) el.textContent = m[3];
+  }
+
+  const store = new Map();
+  if (opts.initialStore instanceof Map) {
+    for (const [k, v] of opts.initialStore) store.set(k, v);
+  } else if (opts.initialStore && typeof opts.initialStore === "object") {
+    for (const [k, v] of Object.entries(opts.initialStore)) store.set(k, v);
+  }
+  if (opts.storedLang) store.set("tmb.lang", opts.storedLang);
+  if (opts.token) {
+    store.set("tmb.access", "token-1");
+    store.set("tmb.refresh", "refresh-1");
+  }
+  const localStorage = {
+    getItem: (k) => (store.has(k) ? store.get(k) : null),
+    setItem: (k, v) => store.set(k, String(v)),
+    removeItem: (k) => store.delete(k),
+  };
+
+  const requests = [];
+  const profile = opts.profile;
+  const response = (status, data) => ({
+    status,
+    ok: status >= 200 && status < 300,
+    text: () => Promise.resolve(data === undefined ? "" : JSON.stringify(data)),
+  });
+  let failMode = null;
+  const fetchStub = (url, init = {}) => {
+    const u = String(url);
+    const method = (init.method || "GET").toUpperCase();
+    const body = init.body && typeof init.body === "string" ? JSON.parse(init.body) : undefined;
+    requests.push({ url: u, method, body });
+    if (opts.networkDown) return Promise.reject(new TypeError("Failed to fetch"));
+    if (failMode) {
+      const mode = failMode;
+      failMode = null;
+      if (mode === "network") return Promise.reject(new TypeError("Failed to fetch"));
+      return Promise.reject(new Error(""));
+    }
+    if (u.includes("/api/v1/auth/guest")) {
+      return Promise.resolve(response(200, { access_token: "token-1", refresh_token: "refresh-1" }));
+    }
+    if (u.includes("/api/v1/user/profile")) {
+      if (method === "PUT") {
+        Object.assign(profile, body || {});
+        return Promise.resolve(response(200, Object.assign({ id: 1 }, profile)));
+      }
+      return Promise.resolve(response(200, Object.assign({ id: 1 }, profile)));
+    }
+    if (u.includes("/api/v1/menu/history")) {
+      const sessions = opts.sessions || [];
+      return Promise.resolve(response(200, { sessions, total: sessions.length }));
+    }
+    const detailMatch = u.match(/\/api\/v1\/menu\/(\d+)(?:$|\?)/);
+    if (detailMatch) {
+      const detail = opts.sessionDetail || { id: Number(detailMatch[1]), report: null, result_text: "x" };
+      return Promise.resolve(response(200, detail));
+    }
+    if (u.includes("/api/v1/dishes/")) {
+      return Promise.resolve(response(200, { phrase_text: "phrase" }));
+    }
+    if (u.includes("/api/v1/menu/analyze") && opts.pendingAnalyze) {
+      return new Promise(() => {});
+    }
+    return Promise.resolve(response(200, {}));
+  };
+
+  const nav = {};
+  if (opts.navigatorLanguage) nav.language = opts.navigatorLanguage;
+  if (opts.navigatorLanguages) nav.languages = opts.navigatorLanguages;
+  const confirmCalls = [];
+  const window = {
+    scrollTo() {},
+    confirm: (msg) => {
+      confirmCalls.push(msg);
+      return opts.confirmResult !== false;
+    },
+    matchMedia: (q) => ({ matches: false, media: q }),
+    createImageBitmap: () => Promise.resolve({ width: 10, height: 10 }),
+  };
+  if (opts.navigatorLanguage || opts.navigatorLanguages) window.navigator = nav;
+
+  if (opts.loadI18n) new Function("window", i18nSrc)(window);
+  // Provide the Chinese trivia block (the first <script> in index.html) for loading tests.
+  const triviaBlock = [...html.matchAll(/<script>([\s\S]*?)<\/script>/g)]
+    .map((m) => m[1])
+    .find((s) => s.includes("var FOOD_TRIVIA"));
+  if (triviaBlock) new Function("window", triviaBlock)(window);
+
+  let appSetTimeout = setTimeout;
+  let appClearTimeout = clearTimeout;
+  let appSetInterval = setInterval;
+  let appClearInterval = clearInterval;
+  const timers = new Map();
+  let nextTimerId = 1;
+  const runTimeouts = () => {
+    for (const [id, t] of [...timers]) {
+      if (t.type === "timeout") {
+        timers.delete(id);
+        t.fn();
+      }
+    }
+  };
+  if (opts.fakeTimers) {
+    appSetTimeout = (fn, ms) => {
+      const id = nextTimerId++;
+      timers.set(id, { fn, ms, type: "timeout" });
+      return id;
+    };
+    appClearTimeout = (id) => timers.delete(id);
+    appSetInterval = (fn, ms) => {
+      const id = nextTimerId++;
+      timers.set(id, { fn, ms, type: "interval" });
+      return id;
+    };
+    appClearInterval = (id) => timers.delete(id);
+  }
+
+  new Function(
+    "document", "window", "localStorage", "fetch", "createImageBitmap",
+    "setTimeout", "clearTimeout", "setInterval", "clearInterval",
+    mainSrc,
+  )(
+    document, window, localStorage, fetchStub,
+    () => Promise.resolve({ width: 10, height: 10 }),
+    appSetTimeout, appClearTimeout, appSetInterval, appClearInterval,
+  );
+
+  return {
+    get,
+    document,
+    profile,
+    store,
+    requests,
+    tabs,
+    confirmCalls,
+    flush: async () => {
+      for (let i = 0; i < 10; i++) await new Promise((r) => setTimeout(r, 0));
+    },
+    failNext: (kind = "empty") => {
+      failMode = kind;
+    },
+    fireChange: (el, value) => {
+      if (value !== undefined) el.value = value;
+      const ev = { target: el, preventDefault() {} };
+      for (const fn of el.listeners.change || []) fn(ev);
+    },
+    fireClick: (el) => {
+      const ev = { target: el, preventDefault() {} };
+      for (const fn of el.listeners.click || []) fn(ev);
+    },
+    clickTab: (name) => {
+      const tab = tabs.find((el) => el.dataset.tab === name);
+      assert(tab, `tab ${name} not found`);
+      const ev = { target: tab, preventDefault() {} };
+      for (const fn of tab.listeners.click || []) fn(ev);
+    },
+    openSession: (id) => {
+      const ev = {
+        target: {
+          closest: (sel) => (sel === "[data-session]" ? { dataset: { session: String(id) } } : null),
+        },
+      };
+      for (const fn of get("#history-list").listeners.click || []) fn(ev);
+    },
+    fireFile: () => {
+      const input = get("#file-album");
+      const ev = { target: { files: [{}], value: "x" }, preventDefault() {} };
+      for (const fn of input.listeners.change || []) fn(ev);
+    },
+    fireTrivia: (times = 1) => {
+      for (let i = 0; i < times; i++) {
+        const hit = [...timers.values()].find((t) => t.type === "interval" && t.ms === 3000);
+        assert(hit, "冷知识 3000ms 定时器不存在: " + [...timers.values()].map((t) => `${t.type}:${t.ms}`).join(","));
+        hit.fn();
+        runTimeouts();
+      }
+    },
+    debugTimers: () => [...timers.values()].map((t) => `${t.type}:${t.ms}`),
+    trivia: () => window.TMB_TRIVIA,
+    i18nNodes,
+    placeholderNodes,
+    ariaNodes,
+    putRequests: () => requests.filter((r) => r.url.includes("/api/v1/user/profile") && r.method === "PUT"),
+  };
+}
+
+const zh = I18N.dict.zh;
+const en = I18N.dict.en;
+const ja = I18N.dict.ja;
+const fr = I18N.dict.fr;
+const scenarios = [];
+function scenario(name, fn) {
+  scenarios.push({ name, fn });
+}
+
+scenario("无存储/无浏览器语言/profile 时默认简体中文", async () => {
+  const p = makePage();
+  await p.flush();
+  eq(p.document.documentElement.lang, "zh", "html lang");
+  eq(p.document.documentElement.dir, "ltr", "html dir");
+  eq(p.get("#quota").textContent, zh.quota_left.replace("{count}", "20"), "quota 中文");
+  eq(p.get("#allergy-hint").textContent, zh.allergy_hint_unset, "过敏原提示中文");
+  eq(p.get("#ui-lang-select").value, "zh", "界面语言下拉值");
+  eq(p.get("#lang-select").value, "zh", "目标语言下拉值");
+  eq(p.store.get("tmb.lang"), undefined, "未显式选择前不写 tmb.lang");
+});
+
+scenario("浏览器外语且 profile 目标语言为旧默认 zh 时自动对齐并保存", async () => {
+  const p = makePage({ navigatorLanguage: "en-US", navigatorLanguages: ["en-US", "en"] });
+  await p.flush();
+  eq(p.document.documentElement.lang, "en", "html lang");
+  eq(p.get("#quota").textContent, en.quota_left.replace("{count}", "20"), "quota 英文");
+  eq(p.get("#lang-select").value, "en", "目标语言自动对齐");
+  const puts = p.putRequests();
+  const align = puts.find((r) => r.body && r.body.target_language === "en");
+  assert(align, "缺少目标语言自动对齐 PUT");
+  eq(Object.keys(align.body), ["target_language"], "自动对齐 PUT 只含 target_language");
+  eq(p.store.get("tmb.lang"), undefined, "自动对齐不应伪造用户显式语言选择");
+});
+
+scenario("localStorage tmb.lang 优先于浏览器语言", async () => {
+  const p = makePage({ storedLang: "ja", navigatorLanguage: "en-US" });
+  await p.flush();
+  eq(p.document.documentElement.lang, "ja", "html lang");
+  eq(p.get("#quota").textContent, ja.quota_left.replace("{count}", "20"), "quota 日文");
+  eq(p.get("#ui-lang-select").value, "ja", "界面语言下拉值");
+  eq(p.get("#lang-select").value, "zh", "不因已选界面语言自动改目标语言");
+  assert(p.putRequests().length === 0, "已有显式语言时不应自动 PUT");
+});
+
+scenario("切换界面语言到 ar 启用 RTL 并只同步 ui_language；切回 en 恢复 LTR", async () => {
+  const p = makePage({ storedLang: "en" });
+  await p.flush();
+  const select = p.get("#ui-lang-select");
+  p.fireChange(select, "ar");
+  await p.flush();
+  eq(p.document.documentElement.lang, "ar", "html lang ar");
+  eq(p.document.documentElement.dir, "rtl", "RTL 方向");
+  eq(p.store.get("tmb.lang"), "ar", "localStorage 持久化");
+  eq(p.get("#lang-select").value, "zh", "切换界面语言不改目标语言");
+  let puts = p.putRequests();
+  assert(puts.length >= 1, "切换界面语言应同步 profile");
+  const last = puts[puts.length - 1].body;
+  eq(Object.keys(last), ["ui_language"], "界面语言 PUT 只含 ui_language");
+  eq(last.ui_language, "ar", "ui_language 值");
+  p.fireChange(select, "en");
+  await p.flush();
+  eq(p.document.documentElement.dir, "ltr", "切回 LTR");
+  eq(p.document.documentElement.lang, "en", "html lang en");
+  eq(p.store.get("tmb.lang"), "en", "localStorage 更新");
+});
+
+scenario("无 token 时游客登录携带当前界面语言", async () => {
+  const p = makePage({ token: false, navigatorLanguage: "th-TH", navigatorLanguages: ["th-TH"] });
+  await p.flush();
+  const guest = p.requests.find((r) => r.url.includes("/api/v1/auth/guest"));
+  assert(guest, "应调用 guest 登录");
+  eq(guest.body.ui_language, "th", "guest ui_language");
+  eq(p.document.documentElement.lang, "th", "html lang th");
+});
+
+scenario("目标语言下拉包含 30 种语言，保存设置提交三个字段", async () => {
+  const p = makePage({ storedLang: "en", profile: { allergen_list: "Peanut", target_language: "zh" } });
+  await p.flush();
+  const select = p.get("#lang-select");
+  eq(select.children.length, 30, "目标语言选项数量");
+  eq(select.children.map((c) => c.value), I18N.languages.map((l) => l.code), "选项顺序");
+  eq(select.children.map((c) => c.textContent), I18N.languages.map((l) => l.name), "原生名称");
+  p.fireChange(select, "fr");
+  p.fireClick(p.get("#btn-save"));
+  await p.flush();
+  const puts = p.putRequests();
+  assert(puts.length >= 1, "保存应 PUT profile");
+  const body = puts[puts.length - 1].body;
+  eq(body.target_language, "fr", "target_language");
+  eq(body.allergen_list, "Peanut", "allergen_list");
+  eq(body.ui_language, "en", "ui_language");
+});
+
+scenario("首次自动对齐后不会再次覆盖用户显式选择的 zh", async () => {
+  const p1 = makePage({ navigatorLanguage: "en-US", navigatorLanguages: ["en-US"], profile: { target_language: "zh" } });
+  await p1.flush();
+  eq(p1.get("#lang-select").value, "en", "首次对齐");
+  p1.fireChange(p1.get("#lang-select"), "zh");
+  p1.fireClick(p1.get("#btn-save"));
+  await p1.flush();
+  const savedProfile = JSON.parse(JSON.stringify(p1.profile));
+  const p2 = makePage({
+    navigatorLanguage: "en-US",
+    navigatorLanguages: ["en-US"],
+    initialStore: p1.store,
+    profile: savedProfile,
+  });
+  await p2.flush();
+  eq(p2.get("#lang-select").value, "zh", "用户显式选择的目标语言不应被再次覆盖");
+  const alignPuts = p2.putRequests().filter(
+    (r) => r.body && Object.keys(r.body).length === 1 && "target_language" in r.body,
+  );
+  eq(alignPuts.length, 0, "不应再次发送自动对齐 PUT");
+});
+
+scenario("离线状态切换界面语言后仍显示当前语言的离线提示", async () => {
+  const p = makePage({ storedLang: "en", token: true, networkDown: true });
+  await p.flush();
+  eq(p.get("#quota").textContent, en.offline, "离线 quota 英文");
+  eq(
+    p.get("#allergy-hint").textContent,
+    en.offline_detail.replace("{msg}", "Failed to fetch"),
+    "离线提示英文",
+  );
+  p.fireChange(p.get("#ui-lang-select"), "ja");
+  await p.flush();
+  eq(p.get("#quota").textContent, ja.offline, "离线 quota 日文");
+  eq(
+    p.get("#allergy-hint").textContent,
+    ja.offline_detail.replace("{msg}", "Failed to fetch"),
+    "离线提示日文",
+  );
+});
+
+scenario("静态标记随界面语言更新（title/brand/placeholder/aria-label）", async () => {
+  const p = makePage({ storedLang: "ja" });
+  await p.flush();
+  eq(p.document.title, ja.doc_title, "document.title");
+  const brand = p.i18nNodes.find((n) => n.getAttribute("data-i18n") === "brand");
+  assert(brand, "未找到 data-i18n=brand 节点");
+  eq(brand.textContent, ja.brand, "brand 文本日文");
+  eq(p.get("#allergen-custom").getAttribute("placeholder"), ja.custom_placeholder, "自定义 placeholder 日文");
+  eq(p.get("#ui-lang-select").getAttribute("aria-label"), ja.ui_language, "界面语言 aria-label 日文");
+  eq(p.get("#file-camera").getAttribute("aria-label"), ja.camera_input_aria, "相机 aria-label 日文");
+});
+
+scenario("无存储/无浏览器语言时回退 profile.ui_language", async () => {
+  const p = makePage({ profile: { ui_language: "de", target_language: "zh" } });
+  await p.flush();
+  eq(p.document.documentElement.lang, "de", "html lang de");
+  eq(p.get("#ui-lang-select").value, "de", "界面语言下拉 de");
+});
+
+scenario("未加载 i18n.js 时初始化不抛异常，静态中文保留且动态文案不泄露 key", async () => {
+  let p;
+  try {
+    p = makePage({ loadI18n: false });
+    await p.flush();
+  } catch (e) {
+    throw new Error("缺少 i18n.js 时初始化抛异常: " + e.message);
+  }
+  const brand = p.i18nNodes.find((n) => n.getAttribute("data-i18n") === "brand");
+  assert(brand, "未找到 data-i18n=brand 节点");
+  eq(brand.textContent, "看菜单", "静态中文兜底保留");
+  eq(p.get("#allergen-custom").getAttribute("placeholder"), "例如：芒果、味精、乳糖", "placeholder 中文保留");
+  eq(p.get("#ui-lang-select").value, "zh", "fallback 界面语言值");
+  eq(p.get("#quota").textContent, "今日剩余 20 次", "quota 中文兜底，不显示 key");
+  eq(p.get("#allergy-hint").textContent, "还没设置过敏原 —— 去“我的”勾选，预警才准", "过敏原提示中文兜底");
+});
+
+scenario("切到 ja 后过敏原显示本地化，canonical key 与保存值不变", async () => {
+  const p = makePage({ storedLang: "ja", profile: { allergen_list: "Peanut", target_language: "zh" } });
+  await p.flush();
+  const chips = p.get("#allergen-common").children;
+  const peanut = chips.find((c) => c.dataset.key === "Peanut");
+  assert(peanut, "Peanut 胶囊缺失");
+  eq(peanut.textContent, ja.allergen_peanut, "胶囊文本日文");
+  const tag = p.get("#allergen-selected").children.find((c) => c.classList.contains("tag"));
+  eq(tag.dataset.key, "Peanut", "标签 canonical key");
+  eq(tag.children[0].textContent, ja.allergen_peanut, "标签文本日文");
+  const x = tag.children.find((c) => c.tagName === "BUTTON");
+  eq(x.getAttribute("aria-label"), ja.remove_allergen.replace("{name}", ja.allergen_peanut), "移除 aria-label");
+  // 输入中文别名仍命中 canonical
+  p.get("#allergen-custom").value = "花生";
+  p.fireClick(p.get("#allergen-custom-add"));
+  await p.flush();
+  eq(p.get("#allergen-selected").children.filter((c) => c.classList.contains("tag")).length, 1, "中文别名不重复添加");
+  assert(p.get("#allergen-custom-error").textContent.includes(ja.allergen_duplicate) ||
+    p.get("#allergen-custom-error").textContent.includes(ja.allergen_duplicate_skipped), "重复提示为日文");
+  p.fireClick(p.get("#btn-save"));
+  await p.flush();
+  const put = p.putRequests().pop();
+  eq(put.body.allergen_list, "Peanut", "保存仍是 canonical");
+});
+
+scenario("菜单报告固定文案随语言变化（安全标签、属性、过敏原、话术按钮）", async () => {
+  const report = {
+    image_type: "menu",
+    menu_report: {
+      risk_summary: "",
+      cultural_note: "note",
+      dishes: [
+        {
+          seq: 1, original_number: "1", original_name: "Tom Yum", translated_name: "Soupe",
+          safety: "caution", attributes: ["Vegan", "GF"], allergens: ["Peanut"], spice_level: 2,
+          price_original: "100 THB", price_converted: "€3", safety_reason: "contains shrimp",
+        },
+      ],
+    },
+  };
+  const p = makePage({
+    storedLang: "fr",
+    sessionDetail: { id: 5, report, result_text: "" },
+  });
+  await p.flush();
+  p.openSession(5);
+  await p.flush();
+  const body = p.get("#detail-body").innerHTML
+    .replace(/&#39;/g, "'").replace(/&quot;/g, '"').replace(/&amp;/g, "&");
+  assert(body.includes(fr.overall_risk.replace("{word}", fr.safety_caution)), "整体风险标签");
+  assert(body.includes(fr.no_obvious_risk), "空风险摘要回退");
+  assert(body.includes(fr.safety_caution), "警示 pill");
+  assert(body.includes(fr.contains_allergens), "含过敏原标题");
+  assert(body.includes(fr.allergen_peanut), "过敏原名称");
+  assert(body.includes(fr.attr_vegan) && body.includes(fr.attr_gf), "属性 chips");
+  assert(body.includes(fr.spice_medium), "辣度");
+  assert(body.includes("100 THB ≈ €3"), "价格转换保留");
+  assert(body.includes(fr.show_staff), "话术按钮");
+  assert(body.includes(fr.summary_counts.split(" · ")[0].replace("{count}", "1")), "计数行");
+  assert(body.includes(fr.result_disclaimer), "详情免责声明");
+});
+
+scenario("账单报告固定项本地化", async () => {
+  const report = {
+    image_type: "bill",
+    bill_report: {
+      items: [{ name: "", price: "10" }],
+      subtotal: "10", service_charge: "1", tax: "0.5", total: "11.5",
+      anomaly_warnings: [],
+    },
+  };
+  const p = makePage({
+    storedLang: "ja",
+    sessionDetail: { id: 6, report, result_text: "" },
+  });
+  await p.flush();
+  p.openSession(6);
+  await p.flush();
+  const body = p.get("#detail-body").innerHTML;
+  for (const key of ["unknown_item", "subtotal", "service_charge", "tax", "total"]) {
+    assert(body.includes(ja[key]), `账单缺少 ${key}`);
+  }
+});
+
+scenario("历史空态与加载失败随语言变化", async () => {
+  const p = makePage({ storedLang: "en", sessions: [] });
+  await p.flush();
+  p.clickTab("history");
+  await p.flush();
+  assert(p.get("#history-list").innerHTML.includes(en.no_history), "英文空态");
+  p.failNext("empty");
+  p.clickTab("history");
+  await p.flush();
+  assert(p.get("#history-list").innerHTML.includes(en.load_failed), "英文加载失败");
+});
+
+scenario("保存成功/失败、重置 confirm、provider toast 本地化", async () => {
+  const p = makePage({ storedLang: "en" });
+  await p.flush();
+  p.fireClick(p.get("#btn-save"));
+  await p.flush();
+  eq(p.get("#toast").textContent, en.saved, "保存成功 toast");
+  p.failNext("network");
+  p.fireClick(p.get("#btn-save"));
+  await p.flush();
+  eq(p.get("#toast").textContent, en.network_failed_retry, "保存网络失败 toast");
+  p.fireClick(p.get("#btn-reset"));
+  await p.flush();
+  eq(p.confirmCalls[0], en.reset_confirm, "重置 confirm 文案");
+  eq(p.get("#toast").textContent, en.identity_switched, "重置 toast");
+  const prov = p.get("#provider-select");
+  prov.selectedOptions = [{ textContent: "Gemini" }];
+  p.fireChange(prov, "gemini");
+  eq(p.get("#toast").textContent, en.provider_switched.replace("{name}", "Gemini"), "provider toast");
+});
+
+scenario("语言切换保留未保存过敏原勾选与 dirty 标记，不重置输入框", async () => {
+  const p = makePage({ storedLang: "en", profile: { allergen_list: "", target_language: "zh" } });
+  await p.flush();
+  // 点击 Egg 胶囊
+  const viewMe = p.get("#view-me");
+  const eggChip = p.get("#allergen-common").children.find((c) => c.dataset.key === "Egg");
+  const clickEv = { target: eggChip, preventDefault() {} };
+  eggChip.closest = (sel) => (sel === ".alg" ? eggChip : null);
+  for (const fn of viewMe.listeners.click || []) fn(clickEv);
+  await p.flush();
+  const dirtyBefore = p.get("#allergen-dirty").hidden === false;
+  assert(dirtyBefore, "改动后 dirty 应为 true");
+  p.get("#allergen-custom").value = "Type me";
+  p.fireChange(p.get("#ui-lang-select"), "ja");
+  await p.flush();
+  const selectedKeys = p.get("#allergen-selected").children
+    .filter((c) => c.classList.contains("tag")).map((c) => c.dataset.key);
+  eq(selectedKeys, ["Egg"], "切换语言保留已勾选");
+  eq(p.get("#allergen-dirty").hidden, false, "dirty 保留");
+  eq(p.get("#allergen-custom").value, "Type me", "自定义输入保留");
+  assert(p.get("#allergen-common").children.find((c) => c.dataset.key === "Egg").textContent === ja.allergen_egg,
+    "胶囊文本切换为日文");
+});
+
+scenario("今天时间模板随界面语言", async () => {
+  const p = makePage({ storedLang: "en" });
+  await p.flush();
+  // 通过创建历史记录触发 fmtTime：直接用当前时间构造 session created_at
+  const now = new Date();
+  const pad = (n) => String(n).padStart(2, "0");
+  const raw = `${now.getUTCFullYear()}-${pad(now.getUTCMonth() + 1)}-${pad(now.getUTCDate())} ${pad(now.getUTCHours())}:${pad(now.getUTCMinutes())}:00`;
+  const p2 = makePage({
+    storedLang: "en",
+    sessions: [{ id: 9, result_text: "Menu", image_type: "menu", created_at: raw }],
+  });
+  await p2.flush();
+  p2.clickTab("history");
+  await p2.flush();
+  const htmlList = p2.get("#history-list").innerHTML;
+  const expectedPrefix = en.time_today.replace("{time}", "").trim();
+  assert(htmlList.includes(expectedPrefix) && /\d{2}:\d{2}/.test(htmlList), "历史时间英文模板");
+});
+
+scenario("英文界面加载页步骤与短贴士本地化，中文界面仍用原冷知识池", async () => {
+  const p = makePage({ storedLang: "en", pendingAnalyze: true, fakeTimers: true });
+  await p.flush();
+  p.fireFile();
+  await p.flush();
+  eq(p.get("#loading-title").textContent, en.loading_title, "加载标题英文");
+  eq(p.get("#loading-steps").textContent, en.step_ocr, "初始步骤英文");
+  assert(I18N.tips.en.includes(p.get("#loading-trivia").textContent), "英文短贴士来自 tips.en");
+  assert(p.debugTimers().includes("interval:3000"), "缺少 3000 定时器: " + p.debugTimers().join(","));
+  p.fireTrivia(1);
+  assert(I18N.tips.en.includes(p.get("#loading-trivia").textContent), "第二条仍来自 tips.en");
+
+  const zhPage = makePage({ storedLang: "zh", pendingAnalyze: true, fakeTimers: true });
+  await zhPage.flush();
+  zhPage.fireFile();
+  await zhPage.flush();
+  const trivia = zhPage.get("#loading-trivia").textContent;
+  const allZh = Object.values(zhPage.trivia().data).flat();
+  assert(allZh.includes(trivia), "中文界面仍用原冷知识池");
+});
+
+scenario("非中文短贴士轮播 8 条后重洗且不连续重复", async () => {
+  const p = makePage({ storedLang: "ja", pendingAnalyze: true, fakeTimers: true });
+  await p.flush();
+  p.fireFile();
+  await p.flush();
+  const seq = [p.get("#loading-trivia").textContent];
+  for (let i = 0; i < 17; i++) {
+    p.fireTrivia(1);
+    seq.push(p.get("#loading-trivia").textContent);
+  }
+  for (let i = 0; i < seq.length; i++) {
+    assert(I18N.tips.ja.includes(seq[i]), `第 ${i + 1} 条不在 tips.ja: ${seq[i]}`);
+    if (i > 0) assert(seq[i] !== seq[i - 1], `第 ${i + 1} 条与上一条连续重复`);
+  }
+});
+
+scenario("加载层打开时切换界面语言会同步刷新标题、步骤与贴士", async () => {
+  const p = makePage({ storedLang: "en", pendingAnalyze: true, fakeTimers: true });
+  await p.flush();
+  p.fireFile();
+  await p.flush();
+  p.fireChange(p.get("#ui-lang-select"), "fr");
+  await p.flush();
+  eq(p.get("#loading-title").textContent, fr.loading_title, "标题切换为法文");
+  eq(p.get("#loading-steps").textContent, fr.step_ocr, "步骤切换为法文");
+  assert(I18N.tips.fr.includes(p.get("#loading-trivia").textContent), "贴士切换为法文");
+});
+
+const results = [];
+let failures = 0;
+for (const { name, fn } of scenarios) {
+  try {
+    await fn();
+    results.push(`PASS ${name}`);
+  } catch (e) {
+    failures++;
+    results.push(`FAIL ${name}: ${e.message}`);
+  }
+}
+
+console.log(results.join("\n"));
+console.log(failures === 0 ? "\nALL PASS" : `\n${failures} FAILED`);
+process.exit(failures === 0 ? 0 : 1);
