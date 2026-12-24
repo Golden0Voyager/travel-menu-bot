@@ -4,18 +4,14 @@
 - (none)
 
 ## Waiting
+- [ ] 2026-12-25 15:00 (+07) 提醒复测 Gemini 免费层（`3.6-flash` / `3.8-flash` vs `3-flash-preview`），决定是否迁离 Preview
 - [ ] ModelScope `DeepSeek-V4.1-Flash-1214` availability (currently 429); switch server default only after healthy
-- [ ] Real-menu-photo retest: `Qwen/Qwen3.5-397B-A17B` vs Gemini on same images (boat noodles / curry / som tum hidden allergens) — then decide if ModelScope stays debug-only
-- [ ] Live vision eval rerun from a network that can reach `generativelanguage.googleapis.com` — then decide default model/size per allergen-recall rule
+- [ ] Real-menu-photo retest (2400px / max_tokens 262144): `Qwen/Qwen3.5-397B-A17B` vs Gemini on same images
 - [ ] 检查并配置 Hoody 服务器 `CORS_ORIGINS` / `PUBLIC_BASE_URL`
 - [ ] H5 `dislike` / `like` entry + pass-through to the vision prompt (backend stores them; `routers/mobile.py` does not forward them yet)
 
-## Done
-- [x] PR #21 (feat/thai-menu-optimization) merged 2026-12-07; Thai dishes 9→120 (total 166)
-- [x] PR #22 (feat/allergen-picker) merged; H5 allergen picker + Node DOM harness
-- [x] PR #23 (feat/loading-trivia) merged; loading-screen food trivia pool
-- [x] PR #24 (feat/asia-trivia-expansion) merged; Asia trivia 12 pools × 30 + WORLD 26
-- [x] PR #25 (feat/h5-i18n) merged 2026-12-23; H5 30-language support
-- [x] PR #27 (feat/h5-trilingual-phrase) merged 2026-12-23; multilingual ordering phrases, H5 destination setting, compact tabbar
-- [x] PR #28 (docs/h5-trilingual-status) merged 2026-12-23; handoff/tasks refresh
-- [x] PR #29 (feat/deepseek-1214) merged + deployed 2026-12-24; phrase backend fallback, DeepSeek 1214 option, backups + smoke checks passed
+## Done (recent)
+- [x] PR #31 (`feat/h5-dish-lore`) merged + deployed to Hoody 2026-12-24; inline lore with failover, 30-lang i18n
+- [x] PR #32 (`feat/menu-full-recall`) merged + deployed to Hoody 2026-12-24; full-menu scan, 2400px, max_tokens 262144
+- [x] PR #29 (`feat/deepseek-1214`) merged + deployed 2026-12-24; phrase backend fallback, DeepSeek 1214 option
+- [x] PR #28 (`docs/h5-trilingual-status`) merged 2026-12-23; handoff/tasks refresh
