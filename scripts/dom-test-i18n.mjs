@@ -131,6 +131,8 @@ function makePage(options = {}) {
     initialStore: options.initialStore,
     networkDown: options.networkDown === true,
     phraseResponse: options.phraseResponse,
+    loreResponse: options.loreResponse,
+    loreResponses: options.loreResponses,
   };
   const registry = new Map();
   const get = (sel) => {
@@ -272,6 +274,13 @@ function makePage(options = {}) {
     if (detailMatch) {
       const detail = opts.sessionDetail || { id: Number(detailMatch[1]), report: null, result_text: "x" };
       return Promise.resolve(response(200, detail));
+    }
+    if (/\/api\/v1\/dishes\/\d+\/\d+\/lore/.test(u)) {
+      let spec = { status: 200, data: opts.loreResponse || { lore_text: "lore" } };
+      if (Array.isArray(opts.loreResponses) && opts.loreResponses.length) {
+        spec = opts.loreResponses.length > 1 ? opts.loreResponses.shift() : opts.loreResponses[0];
+      }
+      return Promise.resolve(response(spec.status || 200, spec.data));
     }
     if (u.includes("/api/v1/dishes/")) {
       return Promise.resolve(response(200, opts.phraseResponse || { phrase_text: "phrase" }));
@@ -942,6 +951,136 @@ scenario("识图后端下拉包含 DeepSeek 1214 与旧版 1017，默认跟随�
   const p = makePage({ storedLang: "en" });
   await p.flush();
   eq(p.get("#provider-select").value, "", "默认应跟随服务器默认");
+});
+
+function makeMenuReport() {
+  return {
+    image_type: "menu",
+    menu_report: {
+      risk_summary: "",
+      cultural_note: "",
+      dishes: [
+        {
+          seq: 1, original_number: "1", original_name: "Nasi Goreng", translated_name: "Fried Rice",
+          safety: "safe", attributes: [], allergens: [],
+        },
+      ],
+    },
+  };
+}
+
+function makeLoreFixtures(lang) {
+  const slot = new El("div");
+  slot.hidden = true;
+  const dishEl = new El("article");
+  dishEl.querySelector = (sel) => (sel === ".lore-slot" ? slot : null);
+  const btn = new El("button");
+  btn.attrs["aria-expanded"] = "false";
+  btn.dataset.lore = "1";
+  btn.textContent = "📖 " + I18N.dict[lang].dish_lore_show;
+  btn.closest = (sel) => (sel === ".dish" ? dishEl : null);
+  return { slot, dishEl, btn };
+}
+
+function clickDetail(p, matchers) {
+  const ev = {
+    target: { closest: (sel) => matchers[sel] || null },
+    preventDefault() {},
+  };
+  for (const fn of p.get("#detail-body").listeners.click || []) fn(ev);
+}
+
+scenario("菜品背景：点击展开加载、渲染粗斜体与转义、收起、缓存复用", async () => {
+  const report = makeMenuReport();
+  const loreText = "🍳 *食材与做法*：含 _terasi_ 虾酱\n<script>alert(1)</script>";
+  const p = makePage({
+    storedLang: "en",
+    sessionDetail: { id: 11, report, result_text: "" },
+    loreResponse: { lore_text: loreText },
+  });
+  await p.flush();
+  p.openSession(11);
+  await p.flush();
+  const bodyHtml = p.get("#detail-body").innerHTML;
+  assert(bodyHtml.includes("data-lore=\"1\""), "缺少菜品背景按钮");
+  assert(bodyHtml.includes(en.dish_lore_show), "按钮缺少多语言文案");
+  assert(bodyHtml.includes("aria-expanded=\"false\""), "按钮缺少 aria-expanded");
+  assert(bodyHtml.includes("id=\"lore-11-1\" hidden"), "背景槽位应默认隐藏");
+
+  const { slot, dishEl, btn } = makeLoreFixtures("en");
+  clickDetail(p, { "[data-lore]": btn });
+  assert(slot.hidden === false, "点击后应展开槽位");
+  assert(btn.getAttribute("aria-expanded") === "true", "展开后 aria-expanded 应为 true");
+  assert(btn.textContent.includes(en.dish_lore_hide), "展开后按钮应变为收起文案");
+  assert(slot.innerHTML.includes(en.dish_lore_loading), "请求期间应显示加载文案");
+  await p.flush();
+  const out = slot.innerHTML;
+  assert(out.includes("<strong>食材与做法</strong>"), "应渲染粗体标题: " + out);
+  assert(out.includes("<em>terasi</em>"), "应渲染斜体: " + out);
+  assert(!out.includes("<script>"), "模型输出不应作为 HTML 注入: " + out);
+  assert(out.includes("&lt;script&gt;alert(1)&lt;/script&gt;"), "应转义脚本标签: " + out);
+  const firstReq = p.requests.find((r) => r.url.includes("/api/v1/dishes/11/1/lore"));
+  assert(firstReq, "未发起菜品背景请求");
+  assert(firstReq.url.endsWith("/lore?lang=en"), "应按界面语言传 lang: " + firstReq.url);
+
+  clickDetail(p, { "[data-lore]": btn });
+  assert(slot.hidden === true, "再次点击应收起");
+  assert(btn.getAttribute("aria-expanded") === "false", "收起后 aria-expanded 应为 false");
+  assert(btn.textContent.includes(en.dish_lore_show), "收起后恢复按钮文案");
+
+  clickDetail(p, { "[data-lore]": btn });
+  assert(slot.hidden === false, "再次展开应显示");
+  assert(slot.innerHTML.includes("<strong>食材与做法</strong>"), "缓存应直接渲染结果");
+  eq(p.requests.filter((r) => r.url.includes("/lore")).length, 1, "缓存存在时不应重复请求");
+});
+
+scenario("菜品背景：失败显示重试按钮，重试成功后渲染并按界面语言请求", async () => {
+  const report = makeMenuReport();
+  const p = makePage({
+    storedLang: "ja",
+    sessionDetail: { id: 12, report, result_text: "" },
+    loreResponses: [
+      { status: 503, data: { detail: "⚠️ 暂时无法获取菜品背景，请稍后重试。" } },
+      { status: 200, data: { lore_text: "📜 *History*: old recipe" } },
+    ],
+  });
+  await p.flush();
+  p.openSession(12);
+  await p.flush();
+  const { slot, dishEl, btn } = makeLoreFixtures("ja");
+  clickDetail(p, { "[data-lore]": btn });
+  await p.flush();
+  assert(slot.innerHTML.includes(ja.dish_lore_failed), "失败应显示错误文案: " + slot.innerHTML);
+  assert(slot.innerHTML.includes(ja.dish_lore_retry), "失败应显示重试按钮");
+  assert(slot.innerHTML.includes("data-lore-retry=\"1\""), "重试按钮缺少菜品序号");
+
+  const retryBtn = new El("button");
+  retryBtn.dataset.loreRetry = "1";
+  retryBtn.closest = (sel) => (sel === ".dish" ? dishEl : null);
+  clickDetail(p, { "[data-lore-retry]": retryBtn });
+  assert(slot.innerHTML.includes(ja.dish_lore_loading), "重试应回到加载态");
+  await p.flush();
+  assert(slot.innerHTML.includes("<strong>History</strong>"), "重试成功应渲染结果: " + slot.innerHTML);
+  const loreReqs = p.requests.filter((r) => r.url.includes("/lore"));
+  eq(loreReqs.length, 2, "重试应再次请求");
+  assert(loreReqs[0].url.endsWith("/lore?lang=ja"), "首次请求应带 ja: " + loreReqs[0].url);
+  assert(loreReqs[1].url.endsWith("/lore?lang=ja"), "重试请求应带 ja: " + loreReqs[1].url);
+});
+
+scenario("菜品背景：菜品已删除返回 404 时展示不可用提示且不显示重试", async () => {
+  const p = makePage({
+    storedLang: "zh",
+    sessionDetail: { id: 13, report: makeMenuReport(), result_text: "" },
+    loreResponses: [{ status: 404, data: { detail: "菜品不存在" } }],
+  });
+  await p.flush();
+  p.openSession(13);
+  await p.flush();
+  const { slot, btn } = makeLoreFixtures("zh");
+  clickDetail(p, { "[data-lore]": btn });
+  await p.flush();
+  assert(slot.innerHTML.includes(zh.dish_lore_unsupported), "404 应展示不可用提示: " + slot.innerHTML);
+  assert(!slot.innerHTML.includes("data-lore-retry"), "404 不应出现重试按钮");
 });
 
 const results = [];

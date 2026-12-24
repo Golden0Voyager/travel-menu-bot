@@ -30,6 +30,7 @@ from database import (
     update_user_fcm_token,
     update_user_profile_by_id,
 )
+from dish_lore import LORE_UNAVAILABLE_TEXT, generate_dish_lore
 from models.schemas import (
     AnalyzeResponse,
     BindPhoneRequest,
@@ -57,7 +58,6 @@ from models.schemas import (
     VerifyCodeRequest,
 )
 from services.cloudinary_service import generate_upload_signature
-from services.dish_lore import generate_dish_lore
 from services.mobile_service import (
     bind_phone_to_user,
     create_analysis_task,
@@ -594,27 +594,42 @@ async def dish_order_phrase(
     )
 
 
+def _resolve_lore_lang(requested: str | None, user: dict | None) -> str:
+    """界面语言参数优先，其次 profile 的 ui_language / target_language，均不支持时回退 zh。"""
+    candidates: list[str | None] = [requested]
+    if user:
+        candidates.extend([user.get("ui_language"), user.get("target_language")])
+    for candidate in candidates:
+        code = (candidate or "").strip().lower()
+        if code in settings.supported_languages:
+            return code
+    return "zh"
+
+
 @router.get("/dishes/{session_id}/{seq}/lore", response_model=DishLoreResponse)
 async def dish_lore(
     session_id: int,
     seq: int,
     user_id: Annotated[int, Depends(get_current_user_id)],
+    lang: str | None = None,
 ) -> DishLoreResponse:
-    """获取指定菜品的背景介绍。"""
+    """获取指定菜品的背景介绍（与 WhatsApp `tell N` 共用完整 5 段式生成）。"""
     dish = get_menu_dish_by_session_and_seq(session_id, seq)
     if not dish:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="菜品不存在")
 
     user = get_user_profile_by_id(user_id)
-    target_lang = user.get("target_language", "zh") if user else "zh"
-    allergens = user.get("allergen_list", "") if user else ""
+    user_lang = _resolve_lore_lang(lang, user)
+    allergens = (user.get("allergen_list") or "") if user else ""
 
-    lore = generate_dish_lore(
+    lore = await generate_dish_lore(
         original_name=dish["original_name"],
-        translated_name=dish.get("translated_name"),
-        target_language=target_lang,
-        allergen_list=allergens,
+        translated_name=dish.get("translated_name") or dish["original_name"],
+        user_lang=user_lang,
+        allergens=allergens,
     )
+    if lore == LORE_UNAVAILABLE_TEXT:
+        raise HTTPException(status_code=status.HTTP_503_SERVICE_UNAVAILABLE, detail=lore)
     return DishLoreResponse(lore_text=lore)
 
 
