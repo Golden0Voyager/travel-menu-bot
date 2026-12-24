@@ -1682,16 +1682,17 @@ def test_mobile_analyze_rejects_unknown_vision_model(mobile_client, monkeypatch,
 
 
 def test_h5_provider_debug_option_is_served(mobile_client):
-    """H5 设置页应包含 provider 调试下拉与本机持久化键。"""
+    """H5 识图后端下拉只保留可用选项（服务器默认、1017、Gemini），移除持续不可用的 1214/397B。"""
     resp = mobile_client.get("/app")
     assert resp.status_code == 200
-    assert 'id="provider-select"' in resp.text
-    assert "tmb.provider" in resp.text
-    assert "Qwen/Qwen3.5-397B-A17B" in resp.text
-    assert "deepseek-ai/DeepSeek-V4.1-Flash-1214" in resp.text
-    assert "deepseek-ai/DeepSeek-V4.1-Flash-1017" in resp.text
-    assert resp.text.index("deepseek-ai/DeepSeek-V4.1-Flash-1214") < resp.text.index(
-        "deepseek-ai/DeepSeek-V4.1-Flash-1017"
+    html = resp.text
+    assert 'id="provider-select"' in html
+    assert "tmb.provider" in html
+    assert 'value="modelscope:deepseek-ai/DeepSeek-V4.1-Flash-1017"' in html
+    assert 'value="modelscope:Qwen/Qwen3.5-397B-A17B"' not in html
+    assert 'value="modelscope:deepseek-ai/DeepSeek-V4.1-Flash-1214"' not in html
+    assert html.index('value="modelscope:deepseek-ai/DeepSeek-V4.1-Flash-1017"') < html.index(
+        'value="gemini"'
     )
 
 
@@ -12515,23 +12516,49 @@ def test_admin_push_single_user_failed(mobile_client, jwt_secret, monkeypatch):
 
 @pytest.mark.asyncio
 async def test_run_menu_analysis_string_result(monkeypatch):
-    """analyze_visual 返回字符串时直接以字符串为结果更新任务。"""
+    """analyze_visual 返回字符串（契约上为失败提示）时标记 failed、退还配额并请求主备降级。"""
     import ai_engine as ai_mod
-    from routers.mobile import _run_menu_analysis
+    import routers.mobile as mobile_router
 
     menu_tasks: dict = {}
     mock_request = MagicMock()
     mock_request.app.state.menu_tasks = menu_tasks
     menu_tasks["t_str"] = {"status": "queued", "user_id": 42}
 
-    fake_analyze = AsyncMock(return_value="分析结果文本")
+    fake_analyze = AsyncMock(return_value="⚠️ AI 服务当前繁忙，请稍后重试。")
+    refund_mock = AsyncMock(return_value=True)
+    monkeypatch.setattr(mobile_router, "get_user_profile_by_id", lambda uid: {"allergen_list": "", "target_language": "zh"})
     monkeypatch.setattr(ai_mod, "analyze_visual", fake_analyze)
+    monkeypatch.setattr(mobile_router, "refund_usage_by_id_async", refund_mock, raising=False)
 
-    await _run_menu_analysis(mock_request, "t_str", b"fake_image", 42)
-    assert menu_tasks["t_str"]["status"] == "completed"
-    assert menu_tasks["t_str"]["result"] == "分析结果文本"
+    await mobile_router._run_menu_analysis(mock_request, "t_str", b"fake_image", 42)
+    assert menu_tasks["t_str"]["status"] == "failed"
+    assert menu_tasks["t_str"]["result"] == "⚠️ AI 服务当前繁忙，请稍后重试。"
+    refund_mock.assert_awaited_once_with(42)
+    assert fake_analyze.await_args.kwargs.get("allow_fallback") is True
 
 
+@pytest.mark.asyncio
+async def test_run_menu_analysis_refund_failure_still_marks_failed(monkeypatch):
+    """退还配额本身出 DB 异常时不能吞掉任务状态更新，任务仍应为 failed。"""
+    import ai_engine as ai_mod
+    import routers.mobile as mobile_router
+
+    menu_tasks: dict = {"t_rf": {"status": "queued", "user_id": 42}}
+    mock_request = MagicMock()
+    mock_request.app.state.menu_tasks = menu_tasks
+
+    monkeypatch.setattr(mobile_router, "get_user_profile_by_id", lambda uid: {"allergen_list": "", "target_language": "zh"})
+    monkeypatch.setattr(ai_mod, "analyze_visual", AsyncMock(return_value="⚠️ AI 解析失败，请稍后重试。"))
+    monkeypatch.setattr(
+        mobile_router, "refund_usage_by_id_async", AsyncMock(side_effect=RuntimeError("db locked")), raising=False
+    )
+
+    await mobile_router._run_menu_analysis(mock_request, "t_rf", b"fake_image", 42)
+    assert menu_tasks["t_rf"]["status"] == "failed"
+
+
+@pytest.mark.usefixtures("db")
 @pytest.mark.asyncio
 async def test_run_menu_analysis_dict_result(monkeypatch):
     """analyze_visual 返回 dict 时走持久化 + 推送路径。"""
@@ -12563,6 +12590,7 @@ async def test_run_menu_analysis_dict_result(monkeypatch):
     fake_push.assert_awaited_once()
 
 
+@pytest.mark.usefixtures("db")
 @pytest.mark.asyncio
 async def test_run_menu_analysis_persist_fails(monkeypatch):
     """持久化失败时推送仍执行（session_id 为空）。"""
@@ -12590,6 +12618,7 @@ async def test_run_menu_analysis_persist_fails(monkeypatch):
     fake_push.assert_awaited_once()
 
 
+@pytest.mark.usefixtures("db")
 @pytest.mark.asyncio
 async def test_run_menu_analysis_push_fails(monkeypatch):
     """推送失败时异常被吞掉，任务仍标记为完成。"""
@@ -12629,11 +12658,17 @@ async def test_run_menu_analysis_analyze_raises(monkeypatch):
     mock_request.app.state.menu_tasks = menu_tasks
     menu_tasks["t_fail"] = {"status": "queued", "user_id": 42}
 
+    import routers.mobile as mobile_router
+
     fake_analyze = AsyncMock(side_effect=RuntimeError("gemini error"))
+    refund_mock = AsyncMock(return_value=True)
+    monkeypatch.setattr("routers.mobile.get_user_profile_by_id", lambda uid: {"allergen_list": "", "target_language": "zh"})
     monkeypatch.setattr(ai_mod, "analyze_visual", fake_analyze)
+    monkeypatch.setattr(mobile_router, "refund_usage_by_id_async", refund_mock, raising=False)
 
     await _run_menu_analysis(mock_request, "t_fail", b"fake_image", 42)
     assert menu_tasks["t_fail"]["status"] == "failed"
+    refund_mock.assert_awaited_once_with(42)
 
 
 # ========== Admin 防御性 404 检查测试 ==========
@@ -12890,3 +12925,333 @@ if __name__ == "__main__":
         cwd=os.path.dirname(os.path.abspath(__file__)) or ".",
     )
     sys.exit(result.returncode)
+
+
+# ========== 视觉降级、配额退还、根路径图标与 ModelScope 日志 ==========
+
+
+@pytest.mark.usefixtures("db")
+def test_database_refund_usage_by_id_releases_slot():
+    """退还当日已预扣配额，计数减 1 且不会减成负数。"""
+    from uuid import uuid4
+
+    import database as db
+
+    uid = db.upsert_user_by_provider("apple", f"refund_{uuid4().hex}")
+    assert db.check_and_reserve_usage_by_id(uid, 10)[0] is True
+    assert db.check_and_reserve_usage_by_id(uid, 10)[0] is True
+    assert db.get_user_profile_by_id(uid)["daily_usage_count"] == 2
+
+    assert db.refund_usage_by_id(uid) is True
+    assert db.get_user_profile_by_id(uid)["daily_usage_count"] == 1
+    assert db.refund_usage_by_id(uid) is True
+    assert db.get_user_profile_by_id(uid)["daily_usage_count"] == 0
+    assert db.refund_usage_by_id(uid) is False
+    assert db.get_user_profile_by_id(uid)["daily_usage_count"] == 0
+
+
+@pytest.mark.asyncio
+@pytest.mark.usefixtures("db")
+async def test_database_refund_usage_by_id_async_and_cross_day():
+    """异步退还只退当日配额，跨天后（或用户不存在）不误扣/不错误加次数。"""
+    from uuid import uuid4
+
+    import database as db
+
+    uid = db.upsert_user_by_provider("apple", f"refund_day_{uuid4().hex}")
+    assert db.check_and_reserve_usage_by_id(uid, 10)[0] is True
+    assert await db.refund_usage_by_id_async(uid) is True
+    assert db.get_user_profile_by_id(uid)["daily_usage_count"] == 0
+    assert await db.refund_usage_by_id_async(999999999) is False
+
+    # 模拟跨天后用户已有新一天计数：昨天的失败不应冲销今天的额度
+    assert db.check_and_reserve_usage_by_id(uid, 10)[0] is True
+    with db._connect() as conn:
+        conn.execute(
+            "UPDATE user_profiles SET last_reset_date = '2000-01-01', daily_usage_count = 3 WHERE id = ?",
+            (uid,),
+        )
+        conn.commit()
+        conn.close()
+    assert await db.refund_usage_by_id_async(uid) is False
+    assert db.get_user_profile_by_id(uid)["daily_usage_count"] == 3
+
+
+_VALID_VISUAL_JSON_FOR_FALLBACK = """
+{
+  "image_type": "menu",
+  "menu_report": {
+    "risk_summary": "ok",
+    "dishes": [
+      {"seq": 1, "original_name": "Pad Thai", "translated_name": "泰式炒河粉", "safety": "safe"}
+    ],
+    "top3_reasons": []
+  }
+}
+"""
+
+
+@pytest.mark.asyncio
+async def test_analyze_visual_allow_fallback_1214_fails_over_to_1017(monkeypatch):
+    """选了过载的 1214（甚至服务器默认也配成 1214）时，自动降级到可用的 1017。"""
+    import ai_engine
+    from config import settings
+
+    monkeypatch.setattr(settings, "vision_provider", "modelscope")
+    monkeypatch.setattr(settings, "modelscope_api_key", "ms-key")
+    monkeypatch.setattr(settings, "modelscope_model", "deepseek-ai/DeepSeek-V4.1-Flash-1214")
+    monkeypatch.setattr(settings, "gemini_api_key", "g-key")
+
+    called_models: list[str] = []
+
+    async def fake_chat(messages, model):
+        called_models.append(model)
+        if model == "deepseek-ai/DeepSeek-V4.1-Flash-1214":
+            raise RuntimeError("Throttling.ServiceOverloaded")
+        return _VALID_VISUAL_JSON_FOR_FALLBACK
+
+    async def no_gemini(*_a, **_k):  # pragma: no cover
+        raise AssertionError("1017 可用时不应调用 Gemini")
+
+    monkeypatch.setattr(ai_engine, "_call_modelscope_chat", fake_chat)
+    monkeypatch.setattr(ai_engine._client.aio.models, "generate_content", no_gemini)
+
+    result = await ai_engine.analyze_visual(
+        image_bytes=_make_valid_jpeg(),
+        allergens="",
+        target_lang="zh",
+        provider="modelscope",
+        model="deepseek-ai/DeepSeek-V4.1-Flash-1214",
+        allow_fallback=True,
+    )
+    assert isinstance(result, ai_engine.VisualReport)
+    assert result.menu_report.dishes[0].original_name == "Pad Thai"
+    assert called_models == ["deepseek-ai/DeepSeek-V4.1-Flash-1214", "deepseek-ai/DeepSeek-V4.1-Flash-1017"]
+
+
+@pytest.mark.asyncio
+async def test_analyze_visual_allow_fallback_gemini_429_falls_back_to_modelscope(monkeypatch):
+    """用户在浏览器里选了 Gemini 遇到 429 时，自动切到 ModelScope 1017 完成解析。"""
+    from google.genai import errors as genai_errors
+
+    import ai_engine
+    from config import settings
+
+    monkeypatch.setattr(settings, "vision_provider", "modelscope")
+    monkeypatch.setattr(settings, "modelscope_api_key", "ms-key")
+    monkeypatch.setattr(settings, "modelscope_model", "deepseek-ai/DeepSeek-V4.1-Flash-1017")
+    monkeypatch.setattr(settings, "gemini_api_key", "g-key")
+    monkeypatch.setattr(settings, "gemini_model", "gemini-3-flash-preview")
+
+    gemini_calls = 0
+
+    async def gemini_429(*_a, **_k):
+        nonlocal gemini_calls
+        gemini_calls += 1
+        raise genai_errors.APIError(
+            429, {"error": {"message": "Generate content requests per day limit exceeded on Free Tier"}}
+        )
+
+    ms_models: list[str] = []
+
+    async def fake_ms(messages, model):
+        ms_models.append(model)
+        return _VALID_VISUAL_JSON_FOR_FALLBACK
+
+    monkeypatch.setattr(ai_engine._client.aio.models, "generate_content", gemini_429)
+    monkeypatch.setattr(ai_engine, "_call_modelscope_chat", fake_ms)
+
+    result = await ai_engine.analyze_visual(
+        image_bytes=_make_valid_jpeg(),
+        allergens="",
+        target_lang="zh",
+        provider="gemini",
+        allow_fallback=True,
+    )
+    assert isinstance(result, ai_engine.VisualReport)
+    assert gemini_calls == 1
+    assert ms_models == ["deepseek-ai/DeepSeek-V4.1-Flash-1017"]
+
+
+@pytest.mark.asyncio
+async def test_analyze_visual_allow_fallback_all_fail_returns_error_str(monkeypatch):
+    """所有降级候选都失败时返回友好错误字符串（仍不抛异常）。"""
+    from google.genai import errors as genai_errors
+
+    import ai_engine
+    from config import settings
+
+    monkeypatch.setattr(settings, "modelscope_api_key", "ms-key")
+    monkeypatch.setattr(settings, "modelscope_model", "deepseek-ai/DeepSeek-V4.1-Flash-1017")
+    monkeypatch.setattr(settings, "gemini_api_key", "g-key")
+
+    async def ms_fail(messages, model):
+        raise RuntimeError("ms down")
+
+    async def gemini_fail(*_a, **_k):
+        raise genai_errors.APIError(503, {"error": {"message": "unavailable"}})
+
+    monkeypatch.setattr(ai_engine, "_call_modelscope_chat", ms_fail)
+    monkeypatch.setattr(ai_engine._client.aio.models, "generate_content", gemini_fail)
+
+    result = await ai_engine.analyze_visual(
+        image_bytes=_make_valid_jpeg(), allergens="", target_lang="zh", provider="modelscope", allow_fallback=True
+    )
+    assert isinstance(result, str)
+    assert result.startswith("⚠️")
+
+
+@pytest.mark.asyncio
+async def test_analyze_visual_default_does_not_fallback(monkeypatch):
+    """不传 allow_fallback（默认）时保持单后端行为，不意外多调备用模型消耗配额。"""
+    from google.genai import errors as genai_errors
+
+    import ai_engine
+
+
+    async def gemini_429(*_a, **_k):
+        raise genai_errors.APIError(429, {"error": {"message": "rate limit"}})
+
+    async def ms_should_not_run(*_a, **_k):  # pragma: no cover
+        raise AssertionError("default allow_fallback=False must not call ModelScope")
+
+    monkeypatch.setattr(ai_engine._client.aio.models, "generate_content", gemini_429)
+    monkeypatch.setattr(ai_engine, "_call_modelscope_chat", ms_should_not_run)
+
+    result = await ai_engine.analyze_visual(
+        image_bytes=_make_valid_jpeg(), allergens="", target_lang="zh", provider="gemini"
+    )
+    assert isinstance(result, str) and result.startswith("⚠️")
+
+
+@pytest.mark.asyncio
+async def test_analyze_visual_gemini_daily_quota_message_not_1min(monkeypatch):
+    """Gemini 日配额 429 时提示今日额度用完，不再误导用户 1 分钟后重试。"""
+    from google.genai import errors as genai_errors
+
+    import ai_engine
+
+
+    async def gemini_429_day(*_a, **_k):
+        raise genai_errors.APIError(
+            429,
+            {
+                "error": {
+                    "message": (
+                        "Quota exceeded for metric: generativelanguage.googleapis.com/generate_content_free_tier_requests, "
+                        "limit: 20, model: gemini-3-flash, description: Generate content requests per day limit exceeded "
+                        "on Free Tier. Please retry in 18h54m."
+                    )
+                }
+            },
+        )
+
+    monkeypatch.setattr(ai_engine._client.aio.models, "generate_content", gemini_429_day)
+
+    result = await ai_engine.analyze_visual(
+        image_bytes=_make_valid_jpeg(), allergens="", target_lang="zh", provider="gemini"
+    )
+    assert isinstance(result, str)
+    assert "额度已用完" in result
+    assert "1 分钟" not in result
+
+
+@pytest.mark.asyncio
+async def test_call_modelscope_chat_logs_timeout_and_model_on_final_429(monkeypatch, caplog):
+    """首次超时重试要有 warning 日志；最终 429 要记录模型名与响应体摘要，便于定位限流。"""
+    import logging
+
+    import httpx
+
+    import ai_engine
+    from config import settings
+
+    monkeypatch.setattr(settings, "modelscope_api_key", "ms-key")
+    monkeypatch.setattr("ai_engine.asyncio.sleep", AsyncMock(return_value=None))
+
+    calls = 0
+
+    class FakeAsyncClient:
+        def __init__(self, **_kwargs):
+            pass
+
+        async def __aenter__(self):
+            return self
+
+        async def __aexit__(self, *_a):
+            return False
+
+        async def post(self, *_a, **_k):
+            nonlocal calls
+            calls += 1
+            if calls == 1:
+                raise httpx.ReadTimeout("read timed out")
+            return httpx.Response(
+                429,
+                json={"error": {"message": "Too many requests", "code": "Throttling.ServiceOverloaded"}},
+                request=httpx.Request("POST", "https://api-inference.modelscope.cn/v1/chat/completions"),
+            )
+
+    monkeypatch.setattr(ai_engine.httpx, "AsyncClient", FakeAsyncClient)
+
+    with caplog.at_level(logging.WARNING, logger="ai_engine"):
+        result = await ai_engine.analyze_visual(
+            image_bytes=_make_valid_jpeg(),
+            allergens="",
+            target_lang="zh",
+            provider="modelscope",
+            model="deepseek-ai/DeepSeek-V4.1-Flash-1017",
+        )
+    assert isinstance(result, str) and result.startswith("⚠️")
+    log_text = caplog.text
+    assert "deepseek-ai/DeepSeek-V4.1-Flash-1017" in log_text
+    assert "ReadTimeout" in log_text or "超时" in log_text or "timeout" in log_text.lower()
+    assert "Throttling.ServiceOverloaded" in log_text
+
+
+def test_root_apple_touch_icon_fallback(mobile_client):
+    """Safari WebClip 默认探测的根路径 touch icon 不再 404，返回正式图标内容。"""
+    from pathlib import Path
+
+    expected = Path("web/icons/apple-touch-icon.png").read_bytes()
+    for path in (
+        "/apple-touch-icon.png",
+        "/apple-touch-icon-precomposed.png",
+        "/apple-touch-icon-240x240.png",
+        "/apple-touch-icon-240x240-precomposed.png",
+    ):
+        resp = mobile_client.get(path)
+        assert resp.status_code == 200
+        assert "image/png" in resp.headers["content-type"]
+        assert resp.content == expected
+
+
+def test_mobile_menu_analyze_failure_refunds_daily_quota_via_http(mobile_client, monkeypatch, jwt_secret):
+    """端到端：真实预扣配额 -> 引擎最终返回失败字符串 -> 任务 failed 且数据库额度退回。"""
+    from uuid import uuid4
+
+    import ai_engine
+    import database as db_mod
+
+    uid = db_mod.upsert_user_by_provider("apple", f"http_refund_{uuid4().hex}")
+    assert db_mod.get_user_profile_by_id(uid)["daily_usage_count"] == 0
+
+    monkeypatch.setattr(
+        ai_engine, "analyze_visual", AsyncMock(return_value="⚠️ ModelScope 当前繁忙，请稍后重试。")
+    )
+    resp = mobile_client.post(
+        "/api/v1/menu/analyze",
+        headers=_mobile_auth_header(uid),
+        files={"image": ("menu.jpg", b"\xff\xd8\xff\xe0\x00\x10JFIF\x00\x01\xff\xd9", "image/jpeg")},
+    )
+    assert resp.status_code == 200
+    task_id = resp.json()["task_id"]
+
+    status_resp = mobile_client.get(
+        f"/api/v1/menu/analyze/{task_id}", headers=_mobile_auth_header(uid)
+    )
+    assert status_resp.status_code == 200
+    body = status_resp.json()
+    assert body["status"] == "failed"
+    assert body["result"].startswith("⚠️")
+    assert db_mod.get_user_profile_by_id(uid)["daily_usage_count"] == 0

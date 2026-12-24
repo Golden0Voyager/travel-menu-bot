@@ -577,6 +577,40 @@ def check_and_reserve_usage_by_id(user_id: int, limit: int) -> tuple[bool, int]:
             raise
 
 
+def refund_usage_by_id(user_id: int) -> bool:
+    """解析失败时退还一次当日已预扣配额。仅在 last_reset_date 为今天且计数 > 0 时扣减，返回是否退还。"""
+    today = datetime.date.today()
+    now = datetime.datetime.now()
+    with _connect() as conn:
+        conn.execute("BEGIN IMMEDIATE")
+        try:
+            row = conn.execute(
+                "SELECT daily_usage_count, last_reset_date FROM user_profiles WHERE id = ?",
+                (user_id,),
+            ).fetchone()
+            if row is None:
+                conn.execute("ROLLBACK")
+                return False
+
+            last_reset = row["last_reset_date"]
+            if isinstance(last_reset, str):
+                last_reset = datetime.date.fromisoformat(last_reset)
+            count = row["daily_usage_count"] or 0
+            if last_reset != today or count <= 0:
+                conn.execute("COMMIT")
+                return False
+
+            conn.execute(
+                "UPDATE user_profiles SET daily_usage_count = ?, last_interaction = ? WHERE id = ?",
+                (count - 1, now, user_id),
+            )
+            conn.execute("COMMIT")
+            return True
+        except Exception:
+            conn.execute("ROLLBACK")
+            raise
+
+
 def delete_user_profile(whatsapp_id: str) -> None:
     """彻底删除用户的所有档案数据。GDPR/PDP 合规用。"""
     with _connect() as conn:
@@ -1140,6 +1174,10 @@ async def get_user_profile_by_id_async(user_id: int) -> dict[str, Any] | None:
 
 async def check_and_reserve_usage_by_id_async(user_id: int, limit: int) -> tuple[bool, int]:
     return await _to_thread(check_and_reserve_usage_by_id, user_id, limit)
+
+
+async def refund_usage_by_id_async(user_id: int) -> bool:
+    return await _to_thread(refund_usage_by_id, user_id)
 
 
 def _main_cli() -> None:

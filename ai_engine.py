@@ -277,7 +277,10 @@ async def _call_modelscope_chat(messages: list[dict[str, Any]], model: str) -> s
             async with httpx.AsyncClient(timeout=120.0, headers=headers) as client:
                 resp = await client.post(url, json=payload)
             if resp.status_code in (429, 503) and attempt == 0:
-                logger.warning("modelscope throttled status=%s, retrying once", resp.status_code)
+                logger.warning(
+                    "modelscope throttled status=%s model=%s body=%s, retrying once",
+                    resp.status_code, model, resp.text[:200],
+                )
                 await asyncio.sleep(2.0)
                 continue
             resp.raise_for_status()
@@ -296,6 +299,9 @@ async def _call_modelscope_chat(messages: list[dict[str, Any]], model: str) -> s
         except Exception as exc:  # noqa: BLE001 - 与上层统一降级为友好提示
             last_exc = exc
             if attempt == 0 and isinstance(exc, (httpx.TimeoutException, httpx.ConnectError)):
+                logger.warning(
+                    "modelscope %s model=%s on first attempt, retrying once", type(exc).__name__, model
+                )
                 await asyncio.sleep(2.0)
                 continue
             raise
@@ -339,14 +345,16 @@ async def _analyze_via_modelscope[ReportT: BaseModel](
         raw = await _call_modelscope_chat(messages, effective_model)
     except httpx.HTTPStatusError as exc:
         code = exc.response.status_code
-        logger.exception("modelscope api error code=%s", code)
+        logger.exception(
+            "modelscope api error code=%s model=%s body=%s", code, effective_model, exc.response.text[:300]
+        )
         if code == 429 or code == 503:
             return "⚠️ AI 服务当前繁忙，请 1 分钟后重试。"
         if code in (401, 403, 404):
             return "⚠️ AI 模型配置错误，请联系开发者。"
         return "⚠️ AI 解析失败，请稍后重试。"
     except Exception:
-        logger.exception("modelscope unexpected error")
+        logger.exception("modelscope unexpected error model=%s", effective_model)
         return "⚠️ AI 解析异常，请稍后重试。"
     try:
         return schema.model_validate_json(_extract_json_object(raw))
@@ -623,52 +631,19 @@ def _build_visual_prompt(
     )
 
 
-async def analyze_visual(
-    image_bytes: bytes,
-    allergens: str,
-    target_lang: str = "zh",
-    home_currency: str | None = None,
-    exchange_rate: float | None = None,
-    grounding_context: str | None = None,
-    destination_country: str | None = None,
-    phone_country_hint: str | None = None,
-    disliked_ingredients: str | None = None,
-    liked_flavors: str | None = None,
-    model: str | None = None,
-    max_dim: int | None = None,
-    provider: str | None = None,
+_MODELSCOPE_FALLBACK_MODEL = "deepseek-ai/DeepSeek-V4.1-Flash-1017"
+
+
+async def _analyze_visual_once(
+    compressed: bytes,
+    prompt: str,
+    model: str | None,
+    provider: str | None,
 ) -> VisualReport | str:
-    """统一图片入口：自动判别 menu / dish / bill / unknown，填对应子报告。
-
-    location 三层信号（bill OCR > destination_country > phone_country_hint）+
-    用户偏好（disliked_ingredients / liked_flavors 软约束）通过 _build_visual_prompt
-    注入到 system prompt 顶部。
-
-    失败路径返回 str（面向用户的友好提示），调用方据 isinstance 区分。
-    """
-    try:
-        compressed = _compress_image(image_bytes) if max_dim is None else _compress_image(image_bytes, max_dim=max_dim)
-    except Exception:
-        logger.exception("image preprocess failed")
-        return "⚠️ 图片格式无法识别，请重新拍摄一张清晰的照片。"
-
+    """在单一后端上执行一次视觉分析并解析为 VisualReport，失败返回友好字符串。"""
     if _use_modelscope(model, provider):
         return await _analyze_via_modelscope(
-            compressed,
-            _build_visual_prompt(
-                allergens,
-                target_lang,
-                home_currency,
-                exchange_rate,
-                grounding_context,
-                destination_country=destination_country,
-                phone_country_hint=phone_country_hint,
-                disliked_ingredients=disliked_ingredients,
-                liked_flavors=liked_flavors,
-            ),
-            VisualReport,
-            "请分析这张图片。",
-            model,
+            compressed, prompt, VisualReport, "请分析这张图片。", model
         )
 
     try:
@@ -679,17 +654,7 @@ async def analyze_visual(
                 types.Part.from_bytes(data=compressed, mime_type="image/jpeg"),
             ],  # type: ignore[arg-type]
             config=types.GenerateContentConfig(
-                system_instruction=_build_visual_prompt(
-                    allergens,
-                    target_lang,
-                    home_currency,
-                    exchange_rate,
-                    grounding_context,
-                    destination_country=destination_country,
-                    phone_country_hint=phone_country_hint,
-                    disliked_ingredients=disliked_ingredients,
-                    liked_flavors=liked_flavors,
-                ),
+                system_instruction=prompt,
                 response_mime_type="application/json",
                 response_schema=VisualReport,
                 temperature=0.3,
@@ -699,7 +664,10 @@ async def analyze_visual(
         logger.exception("gemini visual api error code=%s message=%s", getattr(e, "code", "?"), str(e))
         code = getattr(e, "code", None)
         if code == 429:
-            return "⚠️ AI 服务当前繁忙，请 1 分钟后重试。"
+            msg = (str(getattr(e, "message", "") or "") + str(e)).lower()
+            if "per day" in msg or "perday" in msg:
+                return "⚠️ Gemini 今日免费额度已用完，请切换识图后端或明天再试。"
+            return "⚠️ AI 服务当前繁忙，请稍后重试。"
         if code == 404:
             return "⚠️ AI 模型配置错误，请联系开发者。"
         if code == 400:
@@ -719,6 +687,97 @@ async def analyze_visual(
     except Exception:
         logger.exception("gemini visual malformed json: %s", text[:500])
         return "⚠️ AI 输出格式异常，请稍后重试。"
+
+
+def _visual_fallback_candidates(model: str | None, provider: str | None) -> list[tuple[str, str]]:
+    """生成视觉识图降级候选链 [(backend, resolved_model)]，按 (backend, model) 去重。
+
+    顺序：用户/服务器主选 → 服务器配置的 ModelScope 模型 → 稳定 ModelScope 1017 → Gemini。
+    """
+    if _use_modelscope(model, provider):
+        ms_primary = model if (model and "/" in model) else settings.modelscope_model
+        primary = ("modelscope", ms_primary)
+    else:
+        gem_primary = model if (model and "/" not in model) else settings.gemini_model
+        primary = ("gemini", gem_primary)
+
+    raw: list[tuple[str, str]] = [primary]
+    if settings.modelscope_api_key:
+        raw.append(("modelscope", settings.modelscope_model))
+        raw.append(("modelscope", _MODELSCOPE_FALLBACK_MODEL))
+    if settings.gemini_api_key:
+        raw.append(("gemini", settings.gemini_model))
+
+    ordered: list[tuple[str, str]] = []
+    seen: set[tuple[str, str]] = set()
+    for item in raw:
+        if item[1] and item not in seen:
+            seen.add(item)
+            ordered.append(item)
+    return ordered
+
+
+async def analyze_visual(
+    image_bytes: bytes,
+    allergens: str,
+    target_lang: str = "zh",
+    home_currency: str | None = None,
+    exchange_rate: float | None = None,
+    grounding_context: str | None = None,
+    destination_country: str | None = None,
+    phone_country_hint: str | None = None,
+    disliked_ingredients: str | None = None,
+    liked_flavors: str | None = None,
+    model: str | None = None,
+    max_dim: int | None = None,
+    provider: str | None = None,
+    allow_fallback: bool = False,
+) -> VisualReport | str:
+    """统一图片入口：自动判别 menu / dish / bill / unknown，填对应子报告。
+
+    location 三层信号（bill OCR > destination_country > phone_country_hint）+
+    用户偏好（disliked_ingredients / liked_flavors 软约束）通过 _build_visual_prompt
+    注入到 system prompt 顶部。
+
+    allow_fallback=True 时，当前选中的后端/模型失败（含 429/503/超时/解析失败）会自动尝试备用模型与后端。
+    失败路径返回 str（面向用户的友好提示），调用方据 isinstance 区分。
+    """
+    try:
+        compressed = _compress_image(image_bytes) if max_dim is None else _compress_image(image_bytes, max_dim=max_dim)
+    except Exception:
+        logger.exception("image preprocess failed")
+        return "⚠️ 图片格式无法识别，请重新拍摄一张清晰的照片。"
+
+    prompt = _build_visual_prompt(
+        allergens,
+        target_lang,
+        home_currency,
+        exchange_rate,
+        grounding_context,
+        destination_country=destination_country,
+        phone_country_hint=phone_country_hint,
+        disliked_ingredients=disliked_ingredients,
+        liked_flavors=liked_flavors,
+    )
+
+    if not allow_fallback:
+        return await _analyze_visual_once(compressed, prompt, model, provider)
+
+    last_error = "⚠️ AI 解析失败，请稍后重试。"
+    for cand_provider, cand_model in _visual_fallback_candidates(model, provider):
+        try:
+            result = await _analyze_visual_once(compressed, prompt, cand_model, cand_provider)
+        except Exception:
+            logger.exception("visual candidate raised backend=%s model=%s", cand_provider, cand_model)
+            continue
+        if not isinstance(result, str):
+            logger.info("visual analysis succeeded backend=%s model=%s", cand_provider, cand_model)
+            return result
+        logger.warning(
+            "visual candidate failed backend=%s model=%s reason=%s", cand_provider, cand_model, result
+        )
+        last_error = result
+    return last_error
 
 
 def _main_cli() -> None:

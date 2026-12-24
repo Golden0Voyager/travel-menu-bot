@@ -173,6 +173,17 @@ async def root_favicon() -> FileResponse:
     return FileResponse(favicon, media_type="image/x-icon")
 
 
+@app.get("/apple-touch-icon.png", include_in_schema=False)
+@app.get("/apple-touch-icon{rest}.png", include_in_schema=False)
+async def root_apple_touch_icon(rest: str | None = None) -> FileResponse:
+    """兼容 Safari 默认探测根路径 apple-touch-icon*.png，统一返回正式 180x180 图标。"""
+    _ = rest  # 路径后缀不参与文件名拼接，固定返回正式图标，杜绝目录穿越
+    icon = _WEB_ICONS_DIR / "apple-touch-icon.png"
+    if not icon.exists():
+        raise HTTPException(status_code=404, detail="apple-touch-icon not found")
+    return FileResponse(icon, media_type="image/png")
+
+
 @app.get("/", include_in_schema=False)
 async def h5_root() -> RedirectResponse:
     return RedirectResponse(url="/app")
