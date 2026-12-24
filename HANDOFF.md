@@ -17,6 +17,18 @@
   - Smoke: service RUNNING, `/app` and all icon routes 200 with correct MIME types; public URL hashes match `main`.
   - Note for users: existing iOS Home Screen bookmarks keep the cached 🍽 icon until deleted and re-added via
     Safari Share -> Add to Home Screen; browser tab favicon updates on hard refresh.
+- Merged PR #36 (`fix/vision-failover-quota`) and deployed runtime fix to Hoody on 2026-12-24.
+  - Root causes fixed: H5 dropdown offered broken `1214` (429) and `397B` (400) plus persisted `localStorage`
+    overrides; vision path lacked failover; failed analyses were stored as `completed` and kept the reserved quota.
+  - Changes: `analyze_visual(..., allow_fallback=True)` (primary → server ModelScope model → stable `1017` → Gemini,
+    deduplicated); H5 tasks on error now set `status="failed"` and atomically refund daily quota
+    (`refund_usage_by_id[_async]`); dropdown only offers default / `1017` / Gemini and clears stale `localStorage`;
+    Gemini per-day 429 message no longer says retry in 1 min; ModelScope logs include model ID/body/timeout retries;
+    root `/apple-touch-icon*.png` serves official icon (no more Safari probe 404).
+  - Backups: `/home/user/backups/travel_menu_bot-code.20261224-160546.tar.gz`,
+    `/home/user/backups/profiles.db.20261224-160546.bak` (integrity_check ok).
+  - Verified live: service RUNNING, public `/app` updated, root touch icon 200, and real `analyze_visual` on server
+    returned a 2-dish `menu` report via ModelScope in 13.7s (2400px, max_tokens 262144).
 - Earlier PR #29 (phrase ModelScope/Gemini failover + `1017`/`1214` dropdown) also live on Hoody.
 - Hoody `/home/user/travel_menu_bot` is not a git repo; deployed via staged file copy after sha256 check.
   - Latest backups: `/home/user/backups/travel_menu_bot-code.20261224-093920.tar.gz`,
@@ -32,8 +44,12 @@
 - Gemini free tier is 20 RPD per model; on 2026-12-24 `3.6-flash`/`3.8-flash`/`flash-latest` hit 429.
   One-shot reminder scheduled for 2026-12-25 15:00 (+07, Asia/Bangkok) in the originating OpenCode session
   to retest `3.6-flash` / `3.8-flash` vs `gemini-3-flash-preview` (id `aut_2a75fd817001l2dCL7S5QmQUvE`).
-- Real-menu-photo retest of `Qwen/Qwen3.5-397B-A17B` vs Gemini pending (user collecting photos; 397B also
-  returned `400 ... has no provider supported` earlier).
+- `Qwen/Qwen3.5-397B-A17B` returns 400 `has no provider supported` and `1214` 429; both hidden from H5 dropdown.
+- Gemini free tier (20 RPD on `gemini-3-flash`) exhausted again on 2026-12-24 13:05 UTC (live H5 `provider=gemini`
+  calls + local probes share the same key); retry-after puts reset around 2026-12-25 08:00 UTC (15:00 +07),
+  matching the scheduled 15:00 +07 retest reminder.
+- In-memory `app.state.menu_tasks` clears on container/app restart (Hoody VM rebooted 2026-12-24 11:39 UTC);
+  tasks in flight during a restart disappear (clients get 404 and stop polling).
 
 ## Disproven Paths
 - `gemini-3-flash-preview` is NOT shut down (still in `models.list`, 200 OK, no shutdown date announced;
