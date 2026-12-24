@@ -127,6 +127,7 @@ function makePage(options = {}) {
     sessionDetail: options.sessionDetail,
     confirmResult: options.confirmResult,
     pendingAnalyze: options.pendingAnalyze === true,
+    analyzeTask: options.analyzeTask,
     fakeTimers: options.fakeTimers === true,
     initialStore: options.initialStore,
     networkDown: options.networkDown === true,
@@ -191,6 +192,10 @@ function makePage(options = {}) {
       else if (a[1] !== "id") el.setAttribute(a[1], a[2]);
     }
   }
+  const provBlock = html.match(/<select[^>]*id="provider-select"[^>]*>([\s\S]*?)<\/select>/);
+  get("#provider-select").options = provBlock
+    ? [...provBlock[1].matchAll(/<option[^>]*value="([^"]*)"[^>]*>/g)].map((m) => ({ value: m[1] }))
+    : [];
   // Seed data-i18n / placeholder / aria nodes from the real HTML so applyStaticI18n is truly exercised.
   for (const m of html.matchAll(/<([a-zA-Z0-9]+)([^>]*)>/g)) {
     const tagName = m[1];
@@ -284,6 +289,12 @@ function makePage(options = {}) {
     }
     if (u.includes("/api/v1/dishes/")) {
       return Promise.resolve(response(200, opts.phraseResponse || { phrase_text: "phrase" }));
+    }
+    if (u === "/api/v1/menu/analyze" && opts.analyzeTask) {
+      return Promise.resolve(response(200, { task_id: "t-1", status: "queued" }));
+    }
+    if (u === "/api/v1/menu/analyze/t-1" && opts.analyzeTask) {
+      return Promise.resolve(response(200, opts.analyzeTask));
     }
     if (u.includes("/api/v1/menu/analyze") && opts.pendingAnalyze) {
       return new Promise(() => {});
@@ -393,6 +404,13 @@ function makePage(options = {}) {
       const input = get("#file-album");
       const ev = { target: { files: [{}], value: "x" }, preventDefault() {} };
       for (const fn of input.listeners.change || []) fn(ev);
+    },
+    fireTimeout: (ms) => {
+      const hit = [...timers.entries()].find(([, t]) => t.type === "timeout" && t.ms === ms);
+      if (hit) {
+        timers.delete(hit[0]);
+        hit[1].fn();
+      }
     },
     fireTrivia: (times = 1) => {
       for (let i = 0; i < times; i++) {
@@ -941,16 +959,59 @@ scenario("界面语言为日语时话术第三行使用日语而非固定中文"
   assert(!out.includes("简体中文"), "不应固定显示中文标签");
 });
 
-scenario("识图后端下拉包含 DeepSeek 1214 与旧版 1017，默认跟随服务器默认", async () => {
-  const newIdx = html.indexOf('value="modelscope:deepseek-ai/DeepSeek-V4.1-Flash-1214"');
+scenario("识图后端下拉只保留可用候选（默认、1017、Gemini），不含过载的 1214 与无供应商的 397B", async () => {
+  const defIdx = html.indexOf('value="" data-i18n="provider_default"');
   const oldIdx = html.indexOf('value="modelscope:deepseek-ai/DeepSeek-V4.1-Flash-1017"');
-  assert(newIdx > 0, "缺少 1214 下拉候选");
-  assert(oldIdx > 0, "缺少旧版 1017 下拉候选");
-  assert(newIdx < oldIdx, "1214 应排在 1017 之前");
-  assert(html.includes('data-i18n="provider_deepseek"'), "1214 候选沿用 DeepSeek 多语言标签");
+  const gemIdx = html.indexOf('value="gemini"');
+  assert(defIdx > 0 && oldIdx > 0 && gemIdx > 0, "缺少默认/1017/Gemini 下拉候选");
+  assert(defIdx < oldIdx && oldIdx < gemIdx, "候选顺序应为：服务器默认 -> 1017 -> Gemini");
+  assert(!html.includes('value="modelscope:deepseek-ai/DeepSeek-V4.1-Flash-1214"'), "不应再提供持续 429 的 1214");
+  assert(!html.includes('value="modelscope:Qwen/Qwen3.5-397B-A17B"'), "不应再提供无供应商的 397B");
   const p = makePage({ storedLang: "en" });
   await p.flush();
   eq(p.get("#provider-select").value, "", "默认应跟随服务器默认");
+});
+
+scenario("已下线识图后端的 localStorage 缓存自动清理，合法缓存保留", async () => {
+  const stale = makePage({
+    storedLang: "en",
+    initialStore: { "tmb.provider": "modelscope:deepseek-ai/DeepSeek-V4.1-Flash-1214" },
+  });
+  await stale.flush();
+  assert(!stale.store.has("tmb.provider"), "失效的 1214 localStorage 应被清除");
+  eq(stale.get("#provider-select").value, "", "失效缓存清除后应回到服务器默认");
+
+  const staleQwen = makePage({
+    storedLang: "en",
+    initialStore: { "tmb.provider": "modelscope:Qwen/Qwen3.5-397B-A17B" },
+  });
+  await staleQwen.flush();
+  assert(!staleQwen.store.has("tmb.provider"), "失效的 397B localStorage 应被清除");
+
+  const valid = makePage({ storedLang: "en", initialStore: { "tmb.provider": "gemini" } });
+  await valid.flush();
+  eq(valid.store.get("tmb.provider"), "gemini", "合法的 gemini 本地选择应保留");
+});
+
+scenario("后端返回 failed 任务时前端展示错误且不渲染详情、不增加用量", async () => {
+  const prof = { allergen_list: "", target_language: "zh", daily_usage_count: 5 };
+  const p = makePage({
+    storedLang: "en",
+    profile: prof,
+    analyzeTask: { status: "failed", result: "⚠️ daily quota exhausted" },
+    fakeTimers: true,
+  });
+  await p.flush();
+  p.fireFile();
+  for (let i = 0; i < 8; i++) {
+    await p.flush();
+    p.fireTimeout(1200);
+  }
+  await p.flush();
+  assert(p.get("#error-box").hidden === false, "失败时应显示错误框");
+  assert(p.get("#error-box").textContent.includes("daily quota exhausted"), "错误框应包含后端错误信息");
+  assert(!p.get("#detail-body").innerHTML.includes("daily quota exhausted"), "失败提示不应作为详情渲染");
+  eq(prof.daily_usage_count, 5, "失败任务不应增加前端用量计数");
 });
 
 function makeMenuReport() {
