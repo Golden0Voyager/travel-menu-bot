@@ -2,11 +2,13 @@
 
 import json
 import logging
+from typing import Any
 
+import httpx
 from google.genai import errors, types
 from pydantic import BaseModel, Field
 
-from ai_engine import _client
+from ai_engine import _call_modelscope_chat, _client
 from config import settings
 
 logger = logging.getLogger(__name__)
@@ -179,52 +181,51 @@ def _is_invalid_key_error(exc: errors.APIError) -> bool:
     return "api key" in detail or "api_key_invalid" in detail
 
 
-async def generate_ordering_phrases(
-    dish_names: list[str],
-    allergens: str | None,
-    user_lang: str = "zh",
-    dish_translations: list[str] | None = None,
-    destination_country: str | None = None,
-) -> PhraseResult:
-    """调用 Gemini 生成三语点餐话术与过敏提醒卡。失败返回带友好提示的 PhraseResult。"""
-    if not dish_names:
-        return _failure("⚠️ 未识别到要点的菜，请重新选择菜品。")
+async def _generate_via_gemini(prompt: str) -> str:
+    response = await _client.aio.models.generate_content(
+        model=settings.gemini_model,
+        contents=[prompt],  # type: ignore[arg-type]
+        config=types.GenerateContentConfig(
+            response_mime_type="application/json",
+            response_schema=PhraseLLMOutput,
+            temperature=0.3,
+        ),
+    )
+    return response.text or ""
 
-    user_code = (user_lang or "zh").strip().lower()
-    user_name = _LANGUAGE_NAMES.get(user_code, user_code.upper() or "English")
-    prompt = _build_phrase_prompt(dish_names, allergens, user_code, dish_translations, destination_country)
-    try:
-        response = await _client.aio.models.generate_content(
-            model=settings.gemini_model,
-            contents=[prompt],  # type: ignore[arg-type]
-            config=types.GenerateContentConfig(
-                response_mime_type="application/json",
-                response_schema=PhraseLLMOutput,
-                temperature=0.3,
+
+def _build_modelscope_messages(prompt: str) -> list[dict[str, Any]]:
+    schema_json = json.dumps(PhraseLLMOutput.model_json_schema(), ensure_ascii=False)
+    return [
+        {
+            "role": "system",
+            "content": (
+                prompt
+                + "\n\nOutput ONLY a valid JSON object conforming to this JSON Schema "
+                "(no markdown fences, no commentary):\n"
+                + schema_json
             ),
-        )
-    except errors.APIError as exc:
-        logger.exception("phrase gemini api error code=%s", getattr(exc, "code", "?"))
-        code = getattr(exc, "code", None)
-        if code == 429:
-            return _failure("⚠️ AI 服务当前繁忙，请 1 分钟后重试。")
-        if code == 400 and _is_invalid_key_error(exc):
-            return _failure("⚠️ 话术生成服务配置异常，请联系管理员。")
-        return _failure("⚠️ 话术生成失败，请稍后重试。")
-    except Exception:
-        logger.exception("phrase generation unexpected error")
-        return _failure("⚠️ 话术生成异常，请稍后重试。")
+        },
+        {"role": "user", "content": "Generate the ordering phrases now."},
+    ]
 
-    text = response.text
+
+async def _generate_via_modelscope(prompt: str) -> str:
+    if not settings.modelscope_api_key:
+        raise RuntimeError("modelscope api key missing")
+    return await _call_modelscope_chat(_build_modelscope_messages(prompt), settings.modelscope_model)
+
+
+def _parse_phrase_result(text: str, user_code: str, user_name: str) -> PhraseResult | None:
     if not text:
-        return _failure("⚠️ 未能生成话术，请稍后重试。")
+        return None
     try:
         parsed = _parse_phrase_output(text)
     except Exception:
         logger.warning("phrase generation parse failed text=%s", text[:200])
-        return _failure("⚠️ 未能生成话术，请稍后重试。")
+        return None
     if not parsed.items:
-        return _failure("⚠️ 未能生成话术，请稍后重试。")
+        return None
     result = PhraseResult(
         **parsed.model_dump(),
         user_language_code=user_code,
@@ -232,3 +233,66 @@ async def generate_ordering_phrases(
     )
     result.phrase_text = _render_phrase_text(result)
     return result
+
+
+def _phrase_backends() -> list[str]:
+    """按服务器主后端排序；保留另一后端作为配额/限流时的兜底。"""
+    if settings.vision_provider == "modelscope" and settings.modelscope_api_key:
+        backends = ["modelscope", "gemini"]
+    else:
+        backends = ["gemini"]
+        if settings.modelscope_api_key:
+            backends.append("modelscope")
+    return backends
+
+
+async def generate_ordering_phrases(
+    dish_names: list[str],
+    allergens: str | None,
+    user_lang: str = "zh",
+    dish_translations: list[str] | None = None,
+    destination_country: str | None = None,
+) -> PhraseResult:
+    """生成三语点餐话术与过敏提醒卡；主后端失败时自动切换另一后端。"""
+    if not dish_names:
+        return _failure("⚠️ 未识别到要点的菜，请重新选择菜品。")
+
+    user_code = (user_lang or "zh").strip().lower()
+    user_name = _LANGUAGE_NAMES.get(user_code, user_code.upper() or "English")
+    prompt = _build_phrase_prompt(dish_names, allergens, user_code, dish_translations, destination_country)
+    failure = _failure("⚠️ 话术生成失败，请稍后重试。")
+
+    for backend in _phrase_backends():
+        try:
+            text = await (_generate_via_modelscope if backend == "modelscope" else _generate_via_gemini)(prompt)
+        except errors.APIError as exc:
+            logger.exception("phrase %s api error code=%s", backend, getattr(exc, "code", "?"))
+            code = getattr(exc, "code", None)
+            if code == 429:
+                failure = _failure("⚠️ AI 服务当前繁忙，请 1 分钟后重试。")
+            elif code == 400 and _is_invalid_key_error(exc):
+                failure = _failure("⚠️ 话术生成服务配置异常，请联系管理员。")
+            else:
+                failure = _failure("⚠️ 话术生成失败，请稍后重试。")
+            continue
+        except httpx.HTTPStatusError as exc:
+            status = exc.response.status_code
+            logger.exception("phrase %s api error code=%s", backend, status)
+            if status in (429, 503):
+                failure = _failure("⚠️ AI 服务当前繁忙，请 1 分钟后重试。")
+            elif status in (401, 403, 404):
+                failure = _failure("⚠️ 话术生成服务配置异常，请联系管理员。")
+            else:
+                failure = _failure("⚠️ 话术生成失败，请稍后重试。")
+            continue
+        except Exception:
+            logger.exception("phrase %s unexpected error", backend)
+            failure = _failure("⚠️ 话术生成异常，请稍后重试。")
+            continue
+
+        result = _parse_phrase_result(text, user_code, user_name)
+        if result:
+            return result
+        failure = _failure("⚠️ 未能生成话术，请稍后重试。")
+
+    return failure
