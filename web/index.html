@@ -198,10 +198,8 @@ html[dir="rtl"] .back span[aria-hidden="true"]{display:inline-block;transform:sc
       <label class="section-title" for="provider-select" style="margin-top:0">Provider</label>
       <select id="provider-select" aria-label="Provider">
         <option value="" data-i18n="provider_default">跟随服务器默认</option>
-        <option value="gemini" data-i18n="provider_gemini">Gemini（需可访问 Google）</option>
-        <option value="modelscope:Qwen/Qwen3.5-397B-A17B" data-i18n="provider_qwen">Qwen3.5-397B · 质量优先（较慢）</option>
-        <option value="modelscope:deepseek-ai/DeepSeek-V4.1-Flash-1214" data-i18n="provider_deepseek">DeepSeek-V4.1-Flash-1214 · 速度优先</option>
         <option value="modelscope:deepseek-ai/DeepSeek-V4.1-Flash-1017">DeepSeek-V4.1-Flash-1017</option>
+        <option value="gemini" data-i18n="provider_gemini">Gemini（需可访问 Google）</option>
       </select>
       <p class="hint" style="text-align:start" data-i18n="provider_hint">仅对本设备生效，切换后下一次拍照解析时生效。ModelScope 选项较慢（约 10–70 秒）。</p>
       <h2 class="section-title" data-i18n="account">账号</h2>
@@ -1954,7 +1952,15 @@ html[dir="rtl"] .back span[aria-hidden="true"]{display:inline-block;transform:sc
   });
   $("#btn-back").addEventListener("click", function () { switchTab(lastTab || "home"); });
   var providerSelect = $("#provider-select");
-  providerSelect.value = localStorage.getItem(PROVIDER_KEY) || "";
+  var savedProvider = localStorage.getItem(PROVIDER_KEY) || "";
+  var validProviders = [];
+  var providerOpts = providerSelect.options || [];
+  for (var oi = 0; oi < providerOpts.length; oi++) validProviders.push(providerOpts[oi].value);
+  if (savedProvider && validProviders.length && validProviders.indexOf(savedProvider) === -1) {
+    localStorage.removeItem(PROVIDER_KEY);
+    savedProvider = "";
+  }
+  providerSelect.value = savedProvider;
   providerSelect.addEventListener("change", function () {
     if (providerSelect.value) localStorage.setItem(PROVIDER_KEY, providerSelect.value);
     else localStorage.removeItem(PROVIDER_KEY);
