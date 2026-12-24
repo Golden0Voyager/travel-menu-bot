@@ -1637,6 +1637,29 @@ def test_mobile_analyze_passes_vision_model(mobile_client, monkeypatch, jwt_secr
     assert seen.get("provider") == "modelscope"
 
 
+def test_mobile_analyze_passes_deepseek_1214_vision_model(mobile_client, monkeypatch, jwt_secret):
+    """新版 DeepSeek-V4.1-Flash-1214 在白名单内，应透传并固定走 ModelScope。"""
+    import routers.mobile as mobile_router
+
+    seen: dict = {}
+
+    async def fake_run(request, task_id, image_bytes, user_id, vision_provider=None, vision_model=None):
+        seen["provider"] = vision_provider
+        seen["model"] = vision_model
+
+    monkeypatch.setattr(mobile_router, "_run_menu_analysis", fake_run)
+    monkeypatch.setattr(mobile_router, "check_and_reserve_usage_by_id_async", AsyncMock(return_value=(True, 19)))
+    resp = mobile_client.post(
+        "/api/v1/menu/analyze",
+        headers=_mobile_auth_header(42),
+        files={"image": ("menu.jpg", b"\xff\xd8\xff fake_image", "image/jpeg")},
+        data={"vision_model": "deepseek-ai/DeepSeek-V4.1-Flash-1214"},
+    )
+    assert resp.status_code == 200
+    assert seen.get("model") == "deepseek-ai/DeepSeek-V4.1-Flash-1214"
+    assert seen.get("provider") == "modelscope"
+
+
 def test_mobile_analyze_rejects_unknown_vision_model(mobile_client, monkeypatch, jwt_secret):
     """未列入白名单的模型 ID 应被忽略，避免任意模型被公网请求选中。"""
     import routers.mobile as mobile_router
@@ -1665,7 +1688,18 @@ def test_h5_provider_debug_option_is_served(mobile_client):
     assert 'id="provider-select"' in resp.text
     assert "tmb.provider" in resp.text
     assert "Qwen/Qwen3.5-397B-A17B" in resp.text
+    assert "deepseek-ai/DeepSeek-V4.1-Flash-1214" in resp.text
     assert "deepseek-ai/DeepSeek-V4.1-Flash-1017" in resp.text
+    assert resp.text.index("deepseek-ai/DeepSeek-V4.1-Flash-1214") < resp.text.index(
+        "deepseek-ai/DeepSeek-V4.1-Flash-1017"
+    )
+
+
+def test_settings_default_modelscope_model_is_deepseek_1214():
+    """未配置环境变量时，默认 ModelScope 视觉模型为新版 1214。"""
+    from config import Settings
+
+    assert Settings.model_fields["modelscope_model"].default == "deepseek-ai/DeepSeek-V4.1-Flash-1214"
 
 
 def test_h5_allergen_picker_progressive_disclosure(mobile_client):
@@ -6221,6 +6255,8 @@ def test_services_phrase_generator_errors(monkeypatch):
 
     from services import phrase_generator as sv_phrase
 
+    monkeypatch.setattr(sv_phrase.settings, "modelscope_api_key", None)
+
     async def raise_429(**kwargs):
         raise errors.APIError(code=429, response_json={"error": {"message": "rate"}})
 
@@ -6253,6 +6289,118 @@ def test_services_phrase_generator_errors(monkeypatch):
 
     r = asyncio.run(sv_phrase.generate_ordering_phrases([], "peanut"))
     assert "未识别" in r.phrase_text
+
+
+def test_services_phrase_generator_falls_back_to_modelscope_on_gemini_429(monkeypatch):
+    """Gemini 免费配额 429 时自动切换到 ModelScope 生成话术。"""
+    import json
+
+    from google.genai import errors
+
+    from services import phrase_generator as sv_phrase
+
+    payload = {
+        "local_language_code": "th",
+        "local_language_name": "Thai",
+        "items": [
+            {
+                "original_name": "ต้มยำกุ้ง",
+                "local_text": "ขอสั่งต้มยำกุ้ง ไม่ใส่ถั่วลิสง",
+                "transliteration": "kho sang tom yam kung",
+                "english_text": "Tom yum kung, no peanuts.",
+                "user_text": "冬阴功汤，不要花生。",
+            }
+        ],
+        "allergy_card": {
+            "local_text": "ฉันแพ้ถั่วลิสง",
+            "transliteration": "chan phae thua lisong",
+            "english_text": "I am allergic to peanuts.",
+            "user_text": "我对花生过敏。",
+        },
+    }
+    seen: dict = {}
+
+    async def raise_429(**kwargs):
+        raise errors.APIError(code=429, response_json={"error": {"message": "quota"}})
+
+    async def fake_modelscope(messages, model):
+        seen["messages"] = messages
+        seen["model"] = model
+        return json.dumps(payload, ensure_ascii=False)
+
+    monkeypatch.setattr(sv_phrase.settings, "vision_provider", "gemini")
+    monkeypatch.setattr(sv_phrase.settings, "modelscope_api_key", "test-key")
+    monkeypatch.setattr(sv_phrase.settings, "modelscope_model", "deepseek-ai/DeepSeek-V4.1-Flash-1017")
+    monkeypatch.setattr(sv_phrase._client.aio.models, "generate_content", raise_429)
+    monkeypatch.setattr(sv_phrase, "_call_modelscope_chat", fake_modelscope)
+    result = asyncio.run(
+        sv_phrase.generate_ordering_phrases(
+            ["ต้มยำกุ้ง"], "peanut", user_lang="zh", dish_translations=["冬阴功汤"], destination_country="Thailand"
+        )
+    )
+    assert result.items[0].local_text == "ขอสั่งต้มยำกุ้ง ไม่ใส่ถั่วลิสง"
+    assert result.allergy_card is not None
+    assert seen["model"] == "deepseek-ai/DeepSeek-V4.1-Flash-1017"
+    system_prompt = seen["messages"][0]["content"]
+    assert "local_text" in system_prompt and "JSON Schema" in system_prompt
+
+
+def test_services_phrase_generator_prefers_modelscope_when_server_configured(monkeypatch):
+    """服务器 VISION_PROVIDER=modelscope 时话术优先走 ModelScope，不再消耗 Gemini 配额。"""
+    import json
+
+    from services import phrase_generator as sv_phrase
+
+    payload = {
+        "local_language_code": "id",
+        "local_language_name": "Indonesian",
+        "items": [
+            {
+                "original_name": "Nasi Goreng",
+                "local_text": "Saya mau pesan Nasi Goreng, tanpa kacang.",
+                "transliteration": "saya mau pesan nasi goreng",
+                "english_text": "I want fried rice, no peanuts.",
+                "user_text": "我想点炒饭，不要花生。",
+            }
+        ],
+        "allergy_card": None,
+    }
+
+    async def unexpected_gemini(**kwargs):
+        raise AssertionError("Gemini should not be called when ModelScope is primary")
+
+    async def fake_modelscope(messages, model):
+        return json.dumps(payload, ensure_ascii=False)
+
+    monkeypatch.setattr(sv_phrase.settings, "vision_provider", "modelscope")
+    monkeypatch.setattr(sv_phrase.settings, "modelscope_api_key", "test-key")
+    monkeypatch.setattr(sv_phrase._client.aio.models, "generate_content", unexpected_gemini)
+    monkeypatch.setattr(sv_phrase, "_call_modelscope_chat", fake_modelscope)
+    result = asyncio.run(sv_phrase.generate_ordering_phrases(["Nasi Goreng"], "peanut", user_lang="zh"))
+    assert result.items[0].english_text == "I want fried rice, no peanuts."
+
+
+def test_services_phrase_generator_both_backends_fail(monkeypatch):
+    """主备后端都失败时返回友好繁忙提示，不抛异常。"""
+    import httpx
+    from google.genai import errors
+
+    from services import phrase_generator as sv_phrase
+
+    async def raise_429(**kwargs):
+        raise errors.APIError(code=429, response_json={"error": {"message": "quota"}})
+
+    async def fake_modelscope(messages, model):
+        request = httpx.Request("POST", "https://api-inference.modelscope.cn/v1/chat/completions")
+        response = httpx.Response(429, request=request)
+        raise httpx.HTTPStatusError("throttled", request=request, response=response)
+
+    monkeypatch.setattr(sv_phrase.settings, "vision_provider", "gemini")
+    monkeypatch.setattr(sv_phrase.settings, "modelscope_api_key", "test-key")
+    monkeypatch.setattr(sv_phrase._client.aio.models, "generate_content", raise_429)
+    monkeypatch.setattr(sv_phrase, "_call_modelscope_chat", fake_modelscope)
+    result = asyncio.run(sv_phrase.generate_ordering_phrases(["Nasi"], "peanut"))
+    assert "繁忙" in result.phrase_text and result.items == []
 
 
 def test_dish_lore_toplevel_api_error(monkeypatch):
