@@ -3643,6 +3643,7 @@ async def test_dish_lore_returns_friendly_on_api_error(monkeypatch):
 
     import dish_lore
 
+    monkeypatch.setattr(settings, "modelscope_api_key", None)
     async def fake_generate(*_a, **_kw):
         raise genai_errors.APIError(429, {"error": {"message": "rate"}})
 
@@ -4131,6 +4132,15 @@ def test_h5_i18n_bundle_covers_all_supported_languages():
     key_sets = {code: set(bundle["dict"][code]) for code in codes}
     assert len({frozenset(keys) for keys in key_sets.values()}) == 1
     assert "doc_title" in key_sets["en"]
+    for lore_key in (
+        "dish_lore_show",
+        "dish_lore_hide",
+        "dish_lore_loading",
+        "dish_lore_failed",
+        "dish_lore_retry",
+        "dish_lore_unsupported",
+    ):
+        assert lore_key in key_sets["en"], lore_key
     assert set(bundle["tips"]) == set(codes) - {"zh", "zh-tw"}
     for code in codes:
         for key, value in bundle["dict"][code].items():
@@ -5020,18 +5030,75 @@ def test_dish_lore(mobile_client, jwt_secret, monkeypatch):
     import database as db
     import routers.mobile as mobile_router
 
-    monkeypatch.setattr(
-        mobile_router,
-        "generate_dish_lore",
-        lambda original_name, translated_name, target_language, allergen_list: f"Lore: {original_name}",
+    mock_lore = AsyncMock(return_value="Lore: Rendang")
+    monkeypatch.setattr(mobile_router, "generate_dish_lore", mock_lore)
+    uid = db.upsert_user_by_provider(
+        "apple", "lore_test", target_language="zh", ui_language="zh", allergen_list="peanut"
     )
-    uid = db.upsert_user_by_provider("apple", "lore_test", target_language="zh")
     sid = db.create_menu_session(user_id=uid, image_type="menu", status="completed", result_text="r", report_json=None)
     db.create_menu_dish(sid, 1, "1", "Rendang", "巴东牛肉", "safe", None, None)
 
     resp = mobile_client.get(f"/api/v1/dishes/{sid}/1/lore", headers=_mobile_auth_header(uid))
     assert resp.status_code == 200
     assert resp.json()["lore_text"] == "Lore: Rendang"
+    mock_lore.assert_awaited_once()
+    kwargs = mock_lore.await_args.kwargs
+    assert kwargs["original_name"] == "Rendang"
+    assert kwargs["translated_name"] == "巴东牛肉"
+    assert kwargs["user_lang"] == "zh"
+    assert kwargs["allergens"] == "peanut"
+
+
+def test_dish_lore_uses_lang_then_ui_language_then_target(mobile_client, jwt_secret, monkeypatch):
+    import database as db
+    import routers.mobile as mobile_router
+
+    mock_lore = AsyncMock(return_value="Lore")
+    monkeypatch.setattr(mobile_router, "generate_dish_lore", mock_lore)
+    uid = db.upsert_user_by_provider("apple", "lore_lang", target_language="zh", ui_language="ja")
+    sid = db.create_menu_session(user_id=uid, image_type="menu", status="completed", result_text="r", report_json=None)
+    db.create_menu_dish(sid, 1, "1", "Rendang", "バンドン牛肉", "safe", None, None)
+
+    resp = mobile_client.get(f"/api/v1/dishes/{sid}/1/lore?lang=fr", headers=_mobile_auth_header(uid))
+    assert resp.status_code == 200
+    assert mock_lore.await_args.kwargs["user_lang"] == "fr"
+
+    resp = mobile_client.get(f"/api/v1/dishes/{sid}/1/lore?lang=xx", headers=_mobile_auth_header(uid))
+    assert resp.status_code == 200
+    assert mock_lore.await_args.kwargs["user_lang"] == "ja"
+
+    uid2 = db.upsert_user_by_provider("apple", "lore_lang_fallback", target_language="es", ui_language="")
+    sid2 = db.create_menu_session(user_id=uid2, image_type="menu", status="completed", result_text="r", report_json=None)
+    db.create_menu_dish(sid2, 1, "1", "Pho", "Pho", "safe", None, None)
+    resp = mobile_client.get(f"/api/v1/dishes/{sid2}/1/lore", headers=_mobile_auth_header(uid2))
+    assert resp.status_code == 200
+    assert mock_lore.await_args.kwargs["user_lang"] == "es"
+
+    uid3 = db.upsert_user_by_provider("apple", "lore_lang_invalid", target_language="ko", ui_language="xx")
+    sid3 = db.create_menu_session(user_id=uid3, image_type="menu", status="completed", result_text="r", report_json=None)
+    db.create_menu_dish(sid3, 1, "1", "Pho", "Pho", "safe", None, None)
+    resp = mobile_client.get(f"/api/v1/dishes/{sid3}/1/lore", headers=_mobile_auth_header(uid3))
+    assert resp.status_code == 200
+    assert mock_lore.await_args.kwargs["user_lang"] == "ko"
+
+
+def test_dish_lore_backend_failure_returns_503(mobile_client, jwt_secret, monkeypatch):
+    import database as db
+    import dish_lore as dl_mod
+    import routers.mobile as mobile_router
+
+    monkeypatch.setattr(
+        mobile_router,
+        "generate_dish_lore",
+        AsyncMock(return_value=dl_mod.LORE_UNAVAILABLE_TEXT),
+    )
+    uid = db.upsert_user_by_provider("apple", "lore_fail", target_language="zh", ui_language="zh")
+    sid = db.create_menu_session(user_id=uid, image_type="menu", status="completed", result_text="r", report_json=None)
+    db.create_menu_dish(sid, 1, "1", "Rendang", "巴东牛肉", "safe", None, None)
+
+    resp = mobile_client.get(f"/api/v1/dishes/{sid}/1/lore", headers=_mobile_auth_header(uid))
+    assert resp.status_code == 503
+    assert "暂时无法" in resp.json()["detail"]
 
 
 def test_dish_lore_not_found(mobile_client, jwt_secret):
@@ -6128,13 +6195,54 @@ def test_phrase_generator_unsupported_destination(monkeypatch):
     assert "Indonesian" in prompt
 
 
-def test_dish_lore_service():
-    """services.dish_lore 模板渲染。"""
-    from services import dish_lore as sv_dish_lore
+def test_dish_lore_backends_order(monkeypatch):
+    """主后端按 vision_provider 排序，配置了 key 才追加另一后端。"""
+    import dish_lore
 
-    text = sv_dish_lore.generate_dish_lore("Nasi Goreng", "Fried Rice", "en", "nuts")
-    assert "Fried Rice" in text
-    assert "nuts" in text
+    monkeypatch.setattr(settings, "modelscope_api_key", None)
+    monkeypatch.setattr(settings, "vision_provider", "gemini")
+    assert dish_lore._lore_backends() == ["gemini"]
+
+    monkeypatch.setattr(settings, "modelscope_api_key", "ms-key")
+    monkeypatch.setattr(settings, "vision_provider", "gemini")
+    assert dish_lore._lore_backends() == ["gemini", "modelscope"]
+
+    monkeypatch.setattr(settings, "vision_provider", "modelscope")
+    assert dish_lore._lore_backends() == ["modelscope", "gemini"]
+
+
+def test_dish_lore_failover_to_second_backend(monkeypatch):
+    """主后端失败时自动切换另一后端。"""
+    import dish_lore
+
+    monkeypatch.setattr(settings, "modelscope_api_key", "ms-key")
+    monkeypatch.setattr(settings, "vision_provider", "modelscope")
+    ms = AsyncMock(side_effect=RuntimeError("throttled"))
+    gem = AsyncMock(return_value="🍳 *食材与做法* ...")
+    monkeypatch.setattr(dish_lore, "_generate_via_modelscope", ms)
+    monkeypatch.setattr(dish_lore, "_generate_via_gemini", gem)
+
+    result = asyncio.run(dish_lore.generate_dish_lore("Nasi", "Fried Rice", "en", "nuts"))
+    assert result == "🍳 *食材与做法* ..."
+    ms.assert_awaited_once()
+    gem.assert_awaited_once()
+
+
+def test_dish_lore_all_backends_fail(monkeypatch):
+    """两个后端都失败时返回友好提示。"""
+    import dish_lore
+
+    monkeypatch.setattr(settings, "modelscope_api_key", "ms-key")
+    monkeypatch.setattr(settings, "vision_provider", "gemini")
+    gem = AsyncMock(side_effect=RuntimeError("gemini down"))
+    ms = AsyncMock(return_value="")
+    monkeypatch.setattr(dish_lore, "_generate_via_gemini", gem)
+    monkeypatch.setattr(dish_lore, "_generate_via_modelscope", ms)
+
+    result = asyncio.run(dish_lore.generate_dish_lore("Nasi", "Fried Rice", "en", "nuts"))
+    assert result == dish_lore.LORE_UNAVAILABLE_TEXT
+    gem.assert_awaited_once()
+    ms.assert_awaited_once()
 
 
 def test_services_phrase_generator_prompt():
@@ -6409,6 +6517,7 @@ def test_dish_lore_toplevel_api_error(monkeypatch):
 
     import dish_lore
 
+    monkeypatch.setattr(settings, "modelscope_api_key", None)
     exc = errors.APIError(code=500, response_json={"message": "boom"})
     monkeypatch.setattr("dish_lore._client.aio.models.generate_content", AsyncMock(side_effect=exc))
     result = asyncio.run(dish_lore.generate_dish_lore("Nasi", "Rice", "en", "nuts"))
@@ -7486,6 +7595,7 @@ def test_dish_lore_api_error(monkeypatch):
 
     import dish_lore as dl_mod
 
+    monkeypatch.setattr(settings, "modelscope_api_key", None)
     monkeypatch.setattr(dl_mod._client.aio.models, "generate_content", mock_generate)
 
     result = asyncio.run(generate_dish_lore("Nasi Goreng", " Fried Rice", "en", "peanut"))
@@ -7501,10 +7611,11 @@ def test_dish_lore_unexpected_error(monkeypatch):
 
     import dish_lore as dl_mod
 
+    monkeypatch.setattr(settings, "modelscope_api_key", None)
     monkeypatch.setattr(dl_mod._client.aio.models, "generate_content", mock_generate)
 
     result = asyncio.run(generate_dish_lore("Nasi Goreng", " Fried Rice", "en", "peanut"))
-    assert "异常" in result
+    assert "⚠️" in result and "暂时无法" in result
 
 
 def test_dish_lore_empty_response(monkeypatch):
@@ -7518,10 +7629,11 @@ def test_dish_lore_empty_response(monkeypatch):
 
     import dish_lore as dl_mod
 
+    monkeypatch.setattr(settings, "modelscope_api_key", None)
     monkeypatch.setattr(dl_mod._client.aio.models, "generate_content", mock_generate)
 
     result = asyncio.run(generate_dish_lore("Nasi Goreng", " Fried Rice", "en", "peanut"))
-    assert "未能生成" in result
+    assert "⚠️" in result and "暂时无法" in result
 
 
 # ========== menu_qa.py 补充测试 ==========

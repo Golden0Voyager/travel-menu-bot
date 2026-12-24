@@ -67,6 +67,15 @@ main{flex:1;padding:0 18px 78px}
 .chips{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px;font-size:12px;color:var(--muted)}
 .chips span{background:var(--soft);padding:2px 8px;border-radius:999px}
 .mini{margin-top:10px;border:1px solid var(--line);background:var(--surface);color:var(--brand);font-size:12.5px;padding:10px 14px;border-radius:999px;font-weight:600;min-height:44px}
+.dish-actions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-top:10px}
+.dish-actions .mini{margin-top:0;width:100%;padding:10px 12px;line-height:1.3;overflow-wrap:anywhere}
+.lore-slot{margin-top:8px;scroll-margin-bottom:96px;scroll-margin-top:12px}
+.lore-panel{font-size:13.5px;line-height:1.6;color:var(--ink);background:var(--soft);border-radius:12px;padding:12px 14px;overflow-wrap:anywhere;white-space:pre-wrap}
+.lore-panel strong{font-weight:700;color:var(--brand)}
+.lore-panel em{font-style:italic}
+.lore-loading{color:var(--muted);font-size:13px}
+.lore-error{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;color:var(--muted);font-size:13px}
+.lore-error .mini{margin-top:0;width:auto}
 .phrase{margin-top:10px;font-size:13px;background:var(--brand-soft);color:var(--brand);padding:10px 12px;border-radius:10px;line-height:1.45;overflow-wrap:anywhere;white-space:pre-wrap}
  .phrase-card{display:flex;flex-direction:column;gap:8px;color:var(--ink)}
  .phrase-row{display:flex;flex-direction:column;gap:2px}
@@ -754,6 +763,9 @@ html[dir="rtl"] .back span[aria-hidden="true"]{display:inline-block;transform:sc
     overall_risk: "整体风险 · {word}", no_obvious_risk: "未发现明显风险",
     summary_counts: "共 {count} 道 · 安全 {safe} / 注意 {caution} / 慎点 {unsafe}",
     contains_allergens: "含过敏原", show_staff: "给服务员看这句话",
+    dish_lore_show: "菜品背景", dish_lore_hide: "收起背景",
+    dish_lore_loading: "正在了解这道菜…", dish_lore_failed: "菜品背景加载失败，请重试",
+    dish_lore_retry: "重试", dish_lore_unsupported: "这条记录不支持查看菜品背景",
     authentic_diff: "看起来和这道菜的标准做法有差异",
     portion_note: "份量：{note}", hygiene_note: "卫生提示：{note}",
     unknown_item: "未识别条目", subtotal: "小计", service_charge: "服务费", tax: "税", total: "合计",
@@ -970,6 +982,8 @@ html[dir="rtl"] .back span[aria-hidden="true"]{display:inline-block;transform:sc
   var offlineError = null;
   var selected = [];
   var currentSessionId = null;
+  var loreCache = Object.create(null);
+  var lorePending = Object.create(null);
   var lastTab = "home";
   var loadingTimer = null;
   var toastTimer = null;
@@ -1074,7 +1088,9 @@ html[dir="rtl"] .back span[aria-hidden="true"]{display:inline-block;transform:sc
         if (!resp.ok) {
           var msg = t("request_failed_status", { status: resp.status });
           if (data && data.detail) msg = typeof data.detail === "string" ? data.detail : t("bad_params");
-          throw new Error(msg);
+          var err = new Error(msg);
+          err.status = resp.status;
+          throw err;
         }
         return data;
       });
@@ -1636,7 +1652,10 @@ html[dir="rtl"] .back span[aria-hidden="true"]{display:inline-block;transform:sc
       html += "</div>";
     }
     if (sessionId) {
-      html += '<button class="mini" data-phrase="' + d.seq + '">' + esc(t("show_staff")) + '</button><div class="phrase-slot"></div>';
+      html += '<div class="dish-actions"><button type="button" class="mini" data-phrase="' + d.seq + '">' + esc(t("show_staff")) + '</button>';
+      html += '<button type="button" class="mini" data-lore="' + d.seq + '" aria-expanded="false" aria-controls="lore-' + sessionId + "-" + d.seq + '" aria-label="' + esc(t("dish_lore_show")) + '">📖 ' + esc(t("dish_lore_show")) + "</button></div>";
+      html += '<div class="phrase-slot"></div>';
+      html += '<div class="lore-slot" id="lore-' + sessionId + "-" + d.seq + '" hidden></div>';
     }
     html += "</article>";
     return html;
@@ -1766,6 +1785,102 @@ html[dir="rtl"] .back span[aria-hidden="true"]{display:inline-block;transform:sc
     return html + "</div>";
   }
 
+  function loreKey(sessionId, seq) {
+    return sessionId + ":" + seq + ":" + uiLang;
+  }
+
+  function loreMarkup(text) {
+    var safe = esc(text);
+    safe = safe.replace(/\*\*([^*\n]+)\*\*/g, "<strong>$1</strong>");
+    safe = safe.replace(/\*([^*\n]+)\*/g, "<strong>$1</strong>");
+    safe = safe.replace(/(^|[\s(])_([^_\n]+)_(?=[\s).,;:!?…]|$)/g, "$1<em>$2</em>");
+    return safe;
+  }
+
+  function paintLore(panel, text) {
+    panel.innerHTML = '<div class="lore-panel" role="region" aria-label="' + esc(t("dish_lore_show")) + '">' +
+      loreMarkup(text) + "</div>";
+  }
+
+  function scrollLoreIntoView(panel) {
+    if (!panel || typeof panel.scrollIntoView !== "function") return;
+    var reduce = false;
+    try {
+      reduce = !!(window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches);
+    } catch (e) {
+      reduce = false;
+    }
+    try {
+      panel.scrollIntoView({ block: "nearest", behavior: reduce ? "auto" : "smooth" });
+    } catch (e) {
+      panel.scrollIntoView();
+    }
+  }
+
+  function loadDishLore(dishEl, seq) {
+    var slot = dishEl && dishEl.querySelector ? dishEl.querySelector(".lore-slot") : null;
+    if (!slot) return;
+    var sessionId = currentSessionId;
+    if (!sessionId) {
+      slot.innerHTML = '<div class="lore-panel lore-error" role="alert">' + esc(t("dish_lore_unsupported")) + "</div>";
+      return;
+    }
+    var reqKey = loreKey(sessionId, seq);
+    if (loreCache[reqKey]) {
+      paintLore(slot, loreCache[reqKey]);
+      scrollLoreIntoView(slot);
+      return;
+    }
+    if (lorePending[reqKey]) return;
+    lorePending[reqKey] = true;
+    slot.innerHTML = '<div class="lore-panel lore-loading" role="status">' + esc(t("dish_lore_loading")) + "</div>";
+    scrollLoreIntoView(slot);
+    var ctrl = typeof AbortController === "function" ? new AbortController() : null;
+    var timer = ctrl ? setTimeout(function () { ctrl.abort(); }, 45000) : null;
+    var finish = function () {
+      if (timer) clearTimeout(timer);
+      delete lorePending[reqKey];
+    };
+    api("/api/v1/dishes/" + sessionId + "/" + seq + "/lore?lang=" + encodeURIComponent(uiLang),
+      ctrl ? { signal: ctrl.signal } : undefined).then(function (data) {
+      var text = data && data.lore_text ? String(data.lore_text) : "";
+      if (!text) throw new Error(t("dish_lore_failed"));
+      finish();
+      loreCache[reqKey] = text;
+      if (slot.hidden) return;
+      paintLore(slot, text);
+      scrollLoreIntoView(slot);
+    }).catch(function (err) {
+      finish();
+      if (slot.hidden) return;
+      if (err && err.status === 404) {
+        slot.innerHTML = '<div class="lore-panel lore-error" role="alert">' + esc(t("dish_lore_unsupported")) + "</div>";
+        return;
+      }
+      slot.innerHTML = '<div class="lore-panel lore-error" role="alert"><span>' + esc(t("dish_lore_failed")) +
+        '</span><button type="button" class="mini" data-lore-retry="' + esc(seq) + '">' + esc(t("dish_lore_retry")) + "</button></div>";
+    });
+  }
+
+  function toggleDishLore(btn) {
+    var dishEl = btn.closest(".dish");
+    var slot = dishEl && dishEl.querySelector ? dishEl.querySelector(".lore-slot") : null;
+    if (!slot) return;
+    var expanded = btn.getAttribute("aria-expanded") === "true";
+    if (expanded) {
+      slot.hidden = true;
+      btn.setAttribute("aria-expanded", "false");
+      btn.setAttribute("aria-label", t("dish_lore_show"));
+      btn.textContent = "📖 " + t("dish_lore_show");
+      return;
+    }
+    slot.hidden = false;
+    btn.setAttribute("aria-expanded", "true");
+    btn.setAttribute("aria-label", t("dish_lore_hide"));
+    btn.textContent = "📖 " + t("dish_lore_hide");
+    loadDishLore(dishEl, btn.dataset.lore);
+  }
+
   function loadPhrase(dishEl, seq) {
     var slot = dishEl.querySelector(".phrase-slot");
     if (!currentSessionId) { toast(t("phrase_unsupported")); return; }
@@ -1888,7 +2003,11 @@ html[dir="rtl"] .back span[aria-hidden="true"]{display:inline-block;transform:sc
 
   $("#detail-body").addEventListener("click", function (e) {
     var b = e.target.closest("[data-phrase]");
-    if (b) loadPhrase(b.closest(".dish"), b.dataset.phrase);
+    if (b) { loadPhrase(b.closest(".dish"), b.dataset.phrase); return; }
+    var loreBtn = e.target.closest("[data-lore]");
+    if (loreBtn) { toggleDishLore(loreBtn); return; }
+    var retry = e.target.closest("[data-lore-retry]");
+    if (retry) { loadDishLore(retry.closest(".dish"), retry.dataset.loreRetry); }
   });
 
   applyLanguageState(getStoredLang() || detectBrowserLang() || "zh", { persist: false });
