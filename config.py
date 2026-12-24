@@ -24,7 +24,9 @@ class Settings(BaseSettings):
     modelscope_base_url: str = Field(
         "https://api-inference.modelscope.cn/v1", description="ModelScope OpenAI 兼容端点"
     )
-    modelscope_model: str = Field("Qwen/Qwen4-35B-A3B", description="ModelScope 视觉模型 ID")
+    modelscope_model: str = Field(
+        "deepseek-ai/DeepSeek-V4.1-Flash-1214", description="ModelScope 视觉模型 ID"
+    )
 
     # Twilio 签名校验在本地调试时可临时关闭；生产环境必须为 True
     validate_twilio_signature: bool = Field(True, description="是否校验 Twilio Webhook 签名")
