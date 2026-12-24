@@ -198,8 +198,17 @@ def _build_http_options() -> types.HttpOptions | None:
 
 _client = genai.Client(api_key=settings.gemini_api_key, http_options=_build_http_options())
 
-_MAX_IMAGE_DIM = 1024  # 最长边像素，超过则等比缩放
+_MAX_IMAGE_DIM = 2400  # 最长边像素，超过则等比缩放
 _JPEG_QUALITY = 85
+# 各选型模型的最大输出上限：
+# - DeepSeek-V4.1-Flash 官方模型卡：context_window=1M，推荐 max_tokens ≥ 256K
+# - Qwen3.5-397B-A17B 官方模型卡：原生 context_length=262144
+_MODELSCOPE_MAX_TOKENS = 262144
+
+
+def _modelscope_max_tokens(model: str) -> int:
+    """按选型模型上限返回 max_tokens（统一 262144），不再用保守 16384 限制。"""
+    return _MODELSCOPE_MAX_TOKENS
 
 
 def _compress_image(image_bytes: bytes, max_dim: int | None = None) -> bytes:
@@ -254,7 +263,12 @@ async def _call_modelscope_chat(messages: list[dict[str, Any]], model: str) -> s
     api_key = settings.modelscope_api_key
     if not api_key:
         raise RuntimeError("modelscope api key missing")
-    payload = {"model": model, "messages": messages, "temperature": 0.3, "max_tokens": 8192}
+    payload = {
+        "model": model,
+        "messages": messages,
+        "temperature": 0.3,
+        "max_tokens": _modelscope_max_tokens(model),
+    }
     headers = {"Content-Type": "application/json", "Authorization": f"Bearer {api_key}"}
     url = f"{settings.modelscope_base_url.rstrip('/')}/chat/completions"
     last_exc: Exception | None = None
@@ -413,8 +427,9 @@ def _build_system_prompt(
         f"(e.g. '今日检测到 2 道含花生、1 道含虾的菜品'). Use target_lang={target_lang}.\n\n"
         "cultural_note: optional one-line cultural framing of the entire menu in target language. "
         "Leave null when nothing notable.\n\n"
-        "If the menu is too large, only analyze the top 10 dishes (cover the most prominent / "
-        "most likely ordered)."
+        "Scan the entire menu, including all sections, columns, and pages visible in the photo. "
+        "List EVERY dish visible on the menu in the order it appears; do not summarize, skip, or cap "
+        "the number of dishes. Only skip text that is completely illegible, and never invent dishes."
     )
 
 
