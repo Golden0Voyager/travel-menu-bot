@@ -932,6 +932,18 @@ scenario("界面语言为日语时话术第三行使用日语而非固定中文"
   assert(!out.includes("简体中文"), "不应固定显示中文标签");
 });
 
+scenario("识图后端下拉包含 DeepSeek 1214 与旧版 1017，默认跟随服务器默认", async () => {
+  const newIdx = html.indexOf('value="modelscope:deepseek-ai/DeepSeek-V4.1-Flash-1214"');
+  const oldIdx = html.indexOf('value="modelscope:deepseek-ai/DeepSeek-V4.1-Flash-1017"');
+  assert(newIdx > 0, "缺少 1214 下拉候选");
+  assert(oldIdx > 0, "缺少旧版 1017 下拉候选");
+  assert(newIdx < oldIdx, "1214 应排在 1017 之前");
+  assert(html.includes('data-i18n="provider_deepseek"'), "1214 候选沿用 DeepSeek 多语言标签");
+  const p = makePage({ storedLang: "en" });
+  await p.flush();
+  eq(p.get("#provider-select").value, "", "默认应跟随服务器默认");
+});
+
 const results = [];
 let failures = 0;
 for (const { name, fn } of scenarios) {
