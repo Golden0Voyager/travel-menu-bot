@@ -2,37 +2,38 @@
 
 ## Current State
 - Date/tool: 2026-12-24, OpenCode
-- Open PR #29 (`feat/deepseek-1214`): phrase backend fallback + DeepSeek-V4.1-Flash-1214 option.
+- Merged PR #29 (`feat/deepseek-1214`) into `main` @ 303bdfc; worktree/branch cleaned.
   - Root cause of H5 ordering-phrase error: Gemini free tier limit (20 requests/day) exhausted on
     2026-12-23, returning 429 with no fallback.
-  - `services/phrase_generator.py` now uses the configured server backend first (ModelScope when
+  - `services/phrase_generator.py` now prefers the configured server backend (ModelScope when
     `VISION_PROVIDER=modelscope`) and automatically switches backends on API/quota/transport/parse failure.
   - H5 dropdown adds `DeepSeek-V4.1-Flash-1214` (keeps `1017`); mobile allowlist includes both;
     built-in config default is 1214.
-- Merged: PR #25, #27, #28 into `main` @ 38f3374; PR #27 delivered H5 trilingual phrases
-  (local + transliteration + English + 30 UI languages + allergy card), destination setting, compact tabbar.
-- H5 multilingual: `web/i18n.js` 30 languages / 135 keys; design docs under `docs/superpowers/`.
-- Last verified for PR #29: pytest 1261 passed; ruff clean; three Node DOM harnesses pass.
+- Deployed to Hoody `hoody-ca` on 2026-12-24 with changed files from main @ 303bdfc.
+  - Backups: `/home/user/backups/travel_menu_bot-code.20261224-043942.tar.gz`,
+    `/home/user/backups/profiles.db.20261224-043942.bak`.
+  - Smoke checks passed: `/healthz`, `/app`, `/app/i18n.js` all 200; `/app` serves 1214 + 1017;
+    live `generate_ordering_phrases` returned Thai/English/Chinese phrase + allergy card via
+    ModelScope 1017 with no 429.
+- Previously delivered in PR #25/#27/#28: H5 30-language support, trilingual ordering phrases,
+  destination setting, compact tabbar; `web/i18n.js` 30 languages / 135 keys.
 
 ## Deploy State
-- Hoody `hoody-ca`: `/home/user/travel_menu_bot` on main @ 03e0665 (deployed 2026-12-23),
-  supervisor `travel-menu-bot-api` on 127.0.0.1:8010.
+- Hoody `hoody-ca`: `/home/user/travel_menu_bot` is **not a git checkout**; deploy by copying changed
+  files from the repo on `main`, then restarting supervisor `travel-menu-bot-api` (127.0.0.1:8010).
 - Server `.env` remains `VISION_PROVIDER=modelscope`,
   `MODELSCOPE_MODEL=deepseek-ai/DeepSeek-V4.1-Flash-1017`,
   `GEMINI_MODEL=gemini-3-flash-preview`.
-- Backups from previous deploy: `/home/user/backups/profiles.db.20261223-150613.bak`,
-  `/home/user/backups/travel_menu_bot-code.20261223-150613.tar.gz`.
 - Reminder: `CORS_ORIGINS` unset (localhost only), `PUBLIC_BASE_URL` may be stale.
 
 ## Blockers & Waiting Chains
 - `deepseek-ai/DeepSeek-V4.1-Flash-1214` on ModelScope currently returns 429
   `Throttling.ServiceOverloaded` (live test 2026-12-24); 1017 returns 200. Keep production default
   on 1017 until 1214 is healthy.
-- PR #29 is open, not merged/deployed yet.
 - Real-menu-photo retest of `Qwen/Qwen3.5-397B-A17B` vs Gemini pending (user collecting photos).
 
 ## Disproven Paths
-- Gemini free-tier key cannot sustain phrase traffic (20 requests/day); prefer ModelScope/fallback.
+- Gemini free-tier key cannot sustain phrase traffic (20 requests/day); ModelScope/fallback is required.
 - Guessing Michelin article slugs -> 404; TAT site -> 403. Use verified pages in
   `docs/thai-dishes-sources.md`.
 - Thonburi font for Thai rendering -> dotted marks; use Ayuthaya.
@@ -43,8 +44,7 @@
   `DeepSeek-V4.1-Flash-1017` (plain `-V4.1-Flash` has no provider).
 
 ## Exact Next Step
-1. After user approval, merge PR #29 and deploy Hoody: backup -> update main ->
-   restart `travel-menu-bot-api` -> smoke `/app`, `/app/i18n.js`, `/healthz`.
-2. Smoke-test `POST /api/v1/dishes/<sid>/<seq>/order` and verify logs use ModelScope/1017 with no 429.
-3. Keep `MODELSCOPE_MODEL=deepseek-ai/DeepSeek-V4.1-Flash-1017`; switch default to 1214 only after
-   ModelScope serves 1214 reliably.
+1. Monitor ModelScope availability of `DeepSeek-V4.1-Flash-1214`; when it returns 200 reliably,
+   switch server `MODELSCOPE_MODEL` (or supervisor env override) to 1214 and smoke-test vision + phrase.
+2. Retest real Thai menu photos (397B vs Gemini) and update eval docs.
+3. Configure server `CORS_ORIGINS` / verify `PUBLIC_BASE_URL` when domains are known.
