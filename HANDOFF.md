@@ -8,6 +8,15 @@
     503 on failure, cache/retry/45s timeout/404 handling, 30-language i18n.
   - PR #32 (`feat/menu-full-recall`): removed top-10 dish cap (scan all sections/columns/pages), default
     image compression 2400px (backend + H5 pre-compression 1600→2400), ModelScope `max_tokens=262144`.
+- Merged PR #34 (`feat/h5-app-icon`) and deployed A1 cream-butter app icon to Hoody on 2026-12-24.
+  - A1 design: cream-butter yellow gradient, white menu card, coral magnifier with deep-teal check; full-bleed SVG
+    plus 180px opaque `apple-touch-icon`, 16/32/48 `favicon.ico`, 192/512 PWA + maskable icons, `manifest.webmanifest`.
+  - Routes: StaticFiles at `/app/icons` and root `/favicon.ico`; H5 `<head>` links icons/manifest and iOS standalone meta.
+  - Latest backups: `/home/user/backups/travel_menu_bot-code.20261224-100630.tar.gz`,
+    `/home/user/backups/profiles.db.20261224-100630.bak` (integrity_check ok).
+  - Smoke: service RUNNING, `/app` and all icon routes 200 with correct MIME types; public URL hashes match `main`.
+  - Note for users: existing iOS Home Screen bookmarks keep the cached 🍽 icon until deleted and re-added via
+    Safari Share -> Add to Home Screen; browser tab favicon updates on hard refresh.
 - Earlier PR #29 (phrase ModelScope/Gemini failover + `1017`/`1214` dropdown) also live on Hoody.
 - Hoody `/home/user/travel_menu_bot` is not a git repo; deployed via staged file copy after sha256 check.
   - Latest backups: `/home/user/backups/travel_menu_bot-code.20261224-093920.tar.gz`,
