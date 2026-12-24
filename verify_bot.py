@@ -4201,6 +4201,67 @@ def test_h5_i18n_markup_hooks(mobile_client):
     assert 'data-i18n="save_settings"' in html
 
 
+def test_h5_app_icon_links(mobile_client):
+    """H5 <head> 引用正式图标、manifest 与 apple-touch-icon，不再用 emoji data URI。"""
+    html = mobile_client.get("/app").text
+    assert 'rel="manifest" href="/app/icons/manifest.webmanifest"' in html
+    assert 'rel="apple-touch-icon" sizes="180x180" href="/app/icons/apple-touch-icon.png"' in html
+    assert 'rel="icon" type="image/svg+xml" href="/app/icons/icon.svg"' in html
+    assert 'rel="icon" href="/app/icons/favicon.ico"' in html
+    assert '<meta name="apple-mobile-web-app-title" content="看菜单">' in html
+    assert "font-size=%2290%22>🍽" not in html
+
+
+def test_h5_icon_assets_served(mobile_client):
+    """所有图标资源、manifest 与根路径 favicon 均可访问且尺寸/格式正确。"""
+    from io import BytesIO
+
+    from PIL import Image
+
+    expected = {
+        "/app/icons/icon.svg": "image/svg+xml",
+        "/app/icons/favicon.ico": "icon",
+        "/app/icons/apple-touch-icon.png": "image/png",
+        "/app/icons/icon-192.png": "image/png",
+        "/app/icons/icon-512.png": "image/png",
+        "/app/icons/icon-maskable-192.png": "image/png",
+        "/app/icons/icon-maskable-512.png": "image/png",
+        "/app/icons/manifest.webmanifest": "manifest",
+    }
+    for path, ctype in expected.items():
+        resp = mobile_client.get(path)
+        assert resp.status_code == 200, f"{path} -> {resp.status_code}"
+        assert ctype in resp.headers["content-type"], f"{path} content-type={resp.headers['content-type']}"
+        assert len(resp.content) > 100
+
+    assert mobile_client.get("/favicon.ico").status_code == 200
+
+    manifest = mobile_client.get("/app/icons/manifest.webmanifest").json()
+    assert manifest["start_url"] == "/app"
+    assert manifest["display"] == "standalone"
+    assert manifest["short_name"] == "看菜单"
+    for icon in manifest["icons"]:
+        assert mobile_client.get(icon["src"]).status_code == 200
+        suffix = icon["src"].rsplit("-", 1)[-1].split(".")[0]
+        size = int(suffix)
+        img = Image.open(BytesIO(mobile_client.get(icon["src"]).content))
+        assert img.size == (size, size)
+
+    touch = Image.open(BytesIO(mobile_client.get("/app/icons/apple-touch-icon.png").content))
+    assert touch.size == (180, 180)
+    assert touch.mode == "RGB"  # iOS 主屏幕图标必须不透明
+
+    maskable = Image.open(BytesIO(mobile_client.get("/app/icons/icon-maskable-512.png").content))
+    regular = Image.open(BytesIO(mobile_client.get("/app/icons/icon-512.png").content))
+    assert maskable.mode == "RGB"
+    # 背景为满版渐变（四角颜色不同），maskable 四角应与原版满版背景完全一致
+    for corner in ((5, 5), (506, 5), (5, 506), (506, 506)):
+        assert maskable.getpixel(corner) == regular.getpixel(corner)
+
+    # 目录穿越防护
+    assert mobile_client.get("/app/icons/%2e%2e/index.html").status_code in (400, 403, 404)
+
+
 def test_h5_i18n_behaviour():
     """Node DOM stub 验证 H5 多语言运行时（语言解析、RTL、持久化、guest 登录）。"""
     import shutil

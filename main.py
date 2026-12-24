@@ -12,6 +12,7 @@ import aiohttp
 from fastapi import FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse, RedirectResponse
+from fastapi.staticfiles import StaticFiles
 from twilio.rest import Client as TwilioClient
 
 from config import settings
@@ -142,6 +143,7 @@ app.include_router(public_router)
 
 _WEB_INDEX = pathlib.Path(__file__).parent / "web" / "index.html"
 _WEB_I18N = pathlib.Path(__file__).parent / "web" / "i18n.js"
+_WEB_ICONS_DIR = pathlib.Path(__file__).parent / "web" / "icons"
 
 
 @app.get("/app", include_in_schema=False)
@@ -158,6 +160,17 @@ async def h5_i18n() -> FileResponse:
     if not _WEB_I18N.exists():
         raise HTTPException(status_code=404, detail="H5 i18n not found")
     return FileResponse(_WEB_I18N, media_type="application/javascript; charset=utf-8")
+
+
+app.mount("/app/icons", StaticFiles(directory=_WEB_ICONS_DIR), name="h5_icons")
+
+
+@app.get("/favicon.ico", include_in_schema=False)
+async def root_favicon() -> FileResponse:
+    favicon = _WEB_ICONS_DIR / "favicon.ico"
+    if not favicon.exists():
+        raise HTTPException(status_code=404, detail="favicon not found")
+    return FileResponse(favicon, media_type="image/x-icon")
 
 
 @app.get("/", include_in_schema=False)
