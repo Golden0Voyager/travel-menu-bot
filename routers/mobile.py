@@ -26,6 +26,7 @@ from database import (
     get_user_profile_by_id,
     get_user_profile_by_id_async,
     is_refresh_token_revoked,
+    refund_usage_by_id_async,
     revoke_refresh_token,
     update_user_fcm_token,
     update_user_profile_by_id,
@@ -243,6 +244,14 @@ async def user_profile(user_id: Annotated[int, Depends(get_current_user_id)]) ->
     )
 
 
+async def _refund_usage_safely(user_id: int) -> None:
+    """失败退还预扣配额；DB 异常只记日志，不覆盖任务的 failed 状态。"""
+    try:
+        await refund_usage_by_id_async(user_id)
+    except Exception:
+        logger.exception("refund usage failed user_id=%s", user_id)
+
+
 async def _run_menu_analysis(
     request: Request,
     task_id: str,
@@ -251,7 +260,7 @@ async def _run_menu_analysis(
     vision_provider: str | None = None,
     vision_model: str | None = None,
 ) -> None:
-    """后台任务：调用 AI 引擎分析菜单图片。"""
+    """后台任务：调用 AI 引擎分析菜单图片（失败自动切换备用后端，失败任务退配额）。"""
     import ai_engine
 
     menu_tasks = request.app.state.menu_tasks
@@ -270,9 +279,11 @@ async def _run_menu_analysis(
             destination_country=destination_country,
             provider=vision_provider,
             model=vision_model,
+            allow_fallback=True,
         )
         if isinstance(result, str):
-            update_analysis_task(menu_tasks, task_id, "completed", result)
+            update_analysis_task(menu_tasks, task_id, "failed", result)
+            await _refund_usage_safely(user_id)
         else:
             from renderer import render_visual_report
 
@@ -309,6 +320,7 @@ async def _run_menu_analysis(
     except Exception:
         logger.exception("menu analysis failed task=%s", task_id)
         update_analysis_task(menu_tasks, task_id, "failed", "分析失败，请稍后重试")
+        await _refund_usage_safely(user_id)
 
 
 # 允许上传的图片格式（MIME 类型 + 文件头魔术字节）
