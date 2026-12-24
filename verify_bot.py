@@ -6984,15 +6984,16 @@ def test_mobile_favorite_delete_dish_not_found(mobile_client, monkeypatch, jwt_s
 
 
 def test_ai_engine_compress_image(monkeypatch):
-    """测试图片压缩功能。"""
+    """测试图片压缩功能：默认最长边 2400。"""
     from io import BytesIO
 
     from PIL import Image
 
+    import ai_engine
     from ai_engine import _compress_image
 
-    # 创建一个大图片
-    img = Image.new("RGB", (2000, 1000), color="red")
+    # 创建一张超过 2400px 的大图片
+    img = Image.new("RGB", (4000, 2000), color="red")
     buf = BytesIO()
     img.save(buf, format="JPEG")
     large_image = buf.getvalue()
@@ -7001,28 +7002,50 @@ def test_ai_engine_compress_image(monkeypatch):
     compressed = _compress_image(large_image)
     assert len(compressed) < len(large_image)
 
-    # 检查压缩后的图片尺寸
+    # 检查压缩后的图片尺寸与默认上限
     compressed_img = Image.open(BytesIO(compressed))
-    assert max(compressed_img.size) <= 1024
+    assert ai_engine._MAX_IMAGE_DIM == 2400
+    assert max(compressed_img.size) == 2400
+
+
+def test_modelscope_max_tokens_uses_model_max():
+    """所有选型模型均使用 262144 输出上限，不被保守 16384 限制。"""
+    from ai_engine import _modelscope_max_tokens
+
+    assert _modelscope_max_tokens("deepseek-ai/DeepSeek-V4.1-Flash") == 262144
+    assert _modelscope_max_tokens("deepseek-ai/DeepSeek-V4.1-Flash-1017") == 262144
+    assert _modelscope_max_tokens("deepseek-ai/DeepSeek-V4.1-Flash-1214") == 262144
+    assert _modelscope_max_tokens("Qwen/Qwen3.5-397B-A17B") == 262144
 
 
 def test_ai_engine_compress_image_png(monkeypatch):
-    """测试PNG图片压缩。"""
+    """测试 PNG 图片转为 JPEG 并压到最长边 2400。"""
     from io import BytesIO
 
     from PIL import Image
 
     from ai_engine import _compress_image
 
-    # 创建一个PNG图片
-    img = Image.new("RGBA", (1500, 800), color=(255, 0, 0, 128))
+    img = Image.new("RGBA", (3200, 1600), color=(255, 0, 0, 128))
     buf = BytesIO()
     img.save(buf, format="PNG")
     png_image = buf.getvalue()
 
-    # 压缩后应该转换为JPEG并变小
     compressed = _compress_image(png_image)
-    assert len(compressed) < len(png_image)
+    out = Image.open(BytesIO(compressed))
+    assert out.format == "JPEG"
+    assert max(out.size) == 2400
+
+
+def test_ai_engine_system_prompt_requires_all_menu_dishes():
+    """菜单提示词不得限制 10 道，应要求扫描整张菜单并列出全部菜品。"""
+    from ai_engine import _build_system_prompt
+
+    prompt = _build_system_prompt(allergens="peanut", target_lang="zh")
+    assert "top 10" not in prompt.lower()
+    assert "EVERY dish" in prompt
+    assert "do not summarize, skip, or cap" in prompt
+    assert "all sections, columns, and pages" in prompt
 
 
 def test_ai_engine_build_system_prompt_with_price():
@@ -7992,7 +8015,7 @@ def test_ai_engine_compress_image_grayscale():
     compressed = _compress_image(grayscale_image)
     assert len(compressed) > 0
     compressed_img = Image.open(BytesIO(compressed))
-    assert max(compressed_img.size) <= 1024
+    assert max(compressed_img.size) <= 2400
 
 
 def test_ai_engine_compress_image_small():
