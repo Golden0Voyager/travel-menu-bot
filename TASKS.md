@@ -11,7 +11,7 @@
 - [ ] H5 `dislike` / `like` entry + pass-through to the vision prompt (backend stores them; `routers/mobile.py` does not forward them yet)
 
 ## Done (recent)
+- [x] PR #34 (`feat/h5-app-icon`) merged + deployed to Hoody 2026-12-24; A1 cream-butter icon, favicon, iOS touch icon, PWA manifest
 - [x] PR #31 (`feat/h5-dish-lore`) merged + deployed to Hoody 2026-12-24; inline lore with failover, 30-lang i18n
 - [x] PR #32 (`feat/menu-full-recall`) merged + deployed to Hoody 2026-12-24; full-menu scan, 2400px, max_tokens 262144
 - [x] PR #29 (`feat/deepseek-1214`) merged + deployed 2026-12-24; phrase backend fallback, DeepSeek 1214 option
-- [x] PR #28 (`docs/h5-trilingual-status`) merged 2026-12-23; handoff/tasks refresh
