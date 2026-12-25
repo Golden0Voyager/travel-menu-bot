@@ -29,6 +29,21 @@
     `/home/user/backups/profiles.db.20261224-160546.bak` (integrity_check ok).
   - Verified live: service RUNNING, public `/app` updated, root touch icon 200, and real `analyze_visual` on server
     returned a 2-dish `menu` report via ModelScope in 13.7s (2400px, max_tokens 262144).
+- Merged PR #38 (`feat/ms-qwen4-fallback`) and deployed to Hoody on 2026-12-25.
+  - ModelScope evaluation: scanned 112 catalog IDs, image-tested 50 candidates (only 7 could read menus),
+    benchmarked 7 on Bangkok Noodles + Phuket Seafood (full results on server `/home/user/ms_model_eval_2026-12-25.json`).
+  - Primary stays ModelScope `deepseek-ai/DeepSeek-V4.1-Flash-1017`; `Qwen/Qwen4-35B-A3B` added to
+    `ALLOWED_VISION_MODELS`, H5 dropdown (options: default / 1017 / Qwen4 / Gemini), and failover chain
+    `primary → 1017 → Qwen/Qwen4-35B-A3B → Gemini` (free ModelScope peer tried before Gemini).
+  - `_modelscope_max_tokens` now per model: DeepSeek-V4.1/Qwen4/Qwen3.5 → 262144, Qwen3.8 → 131072 (official limit),
+    unknown → safe 32768 (prevents 400 context overflow).
+  - Backups: `/home/user/backups/travel_menu_bot-code.20261225-105517.tar.gz`,
+    `/home/user/backups/profiles.db.20261225-105517.bak` (integrity_check ok).
+  - Live verified: `1017` 2.0s OK; real Qwen4 call OK in 28s with full allergen recall on test menu; public `/app` updated.
+- Model Scout on Hoody is intentionally STOPPED and `autostart=false` (both `modelscout-backend` and
+  `modelscout-frontend`, stopped 2026-12-25). Reason: Model Scout probed all ~36 Gemini models every ~6 min using
+  the SAME `GEMINI_API_KEY` as this app, exhausting Gemini's 20 RPD free quota within ~90 min after each daily reset.
+  Do NOT restart Model Scout casually; supervisor conf backups are in `/home/user/backups/hoody-daemon-2*.bak`.
 - Earlier PR #29 (phrase ModelScope/Gemini failover + `1017`/`1214` dropdown) also live on Hoody.
 - Hoody `/home/user/travel_menu_bot` is not a git repo; deployed via staged file copy after sha256 check.
   - Latest backups: `/home/user/backups/travel_menu_bot-code.20261224-093920.tar.gz`,
@@ -52,6 +67,12 @@
   tasks in flight during a restart disappear (clients get 404 and stop polling).
 
 ## Disproven Paths
+- Uniform `max_tokens=262144` for every ModelScope model -> Qwen3.8 400 (max 131072), GLM-5.3 context overflow;
+  map per-model max_tokens instead.
+- `Qwen3.5-397B-A17B` / other Qwen3.5 sizes have no ModelScope provider (400); `:auto` returns 409 unless BYOK key
+  configured. `1214` text works via `:auto` occasionally, but 1214 vision is consistently 429 `ServiceOverloaded`.
+- GLM-5.3-Flash (low allergen recall + context overflow), Intern-S2-Preview (>40-120s), GUI-Owl-7B (GUI model,
+  max_tokens 2048), Qwen3.8-Flash-Next (unstable 9–93s latency) are unsuitable as menu vision models.
 - `gemini-3-flash-preview` is NOT shut down (still in `models.list`, 200 OK, no shutdown date announced;
   official replacement is `gemini-3.6-flash`). Previous errors were 429 quota, not 404.
 - `gemini-2.5-flash` is deprecated and auto-routes to `gemini-3.5-flash-lite`; avoid explicit use.
