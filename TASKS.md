@@ -10,7 +10,8 @@
 - [ ] 检查并配置 Hoody 服务器 `CORS_ORIGINS` / `PUBLIC_BASE_URL`
 - [ ] H5 `dislike` / `like` entry + pass-through to the vision prompt (backend stores them; `routers/mobile.py` does not forward them yet)
 
-## Done (recent)
+- [x] Hoody Model Scout (backend + frontend) stopped and autostart disabled 2026-12-25 (was draining shared Gemini free-tier 20 RPD via 6-min scans)
+- [x] PR #38 (`feat/ms-qwen4-fallback`) merged + deployed 2026-12-25; ModelScope Qwen4-35B-A3B fallback + dropdown option, model-aware max_tokens
 - [x] PR #36 (`fix/vision-failover-quota`) merged + deployed 2026-12-24; vision failover, failed status + quota refund, clean dropdown, root touch icons
 - [x] PR #34 (`feat/h5-app-icon`) merged + deployed to Hoody 2026-12-24; A1 cream-butter icon, favicon, iOS touch icon, PWA manifest
 - [x] PR #32 (`feat/menu-full-recall`) merged + deployed to Hoody 2026-12-24; full-menu scan, 2400px, max_tokens 262144
