@@ -959,12 +959,13 @@ scenario("界面语言为日语时话术第三行使用日语而非固定中文"
   assert(!out.includes("简体中文"), "不应固定显示中文标签");
 });
 
-scenario("识图后端下拉只保留可用候选（默认、1017、Gemini），不含过载的 1214 与无供应商的 397B", async () => {
+scenario("识图后端下拉保留 默认、1017、Qwen4、Gemini，不含过载的 1214 与无供应商的 397B", async () => {
   const defIdx = html.indexOf('value="" data-i18n="provider_default"');
   const oldIdx = html.indexOf('value="modelscope:deepseek-ai/DeepSeek-V4.1-Flash-1017"');
+  const q4Idx = html.indexOf('value="modelscope:Qwen/Qwen4-35B-A3B"');
   const gemIdx = html.indexOf('value="gemini"');
-  assert(defIdx > 0 && oldIdx > 0 && gemIdx > 0, "缺少默认/1017/Gemini 下拉候选");
-  assert(defIdx < oldIdx && oldIdx < gemIdx, "候选顺序应为：服务器默认 -> 1017 -> Gemini");
+  assert(defIdx > 0 && oldIdx > 0 && q4Idx > 0 && gemIdx > 0, "缺少默认/1017/Qwen4/Gemini 下拉候选");
+  assert(defIdx < oldIdx && oldIdx < q4Idx && q4Idx < gemIdx, "候选顺序应为：默认 -> 1017 -> Qwen4 -> Gemini");
   assert(!html.includes('value="modelscope:deepseek-ai/DeepSeek-V4.1-Flash-1214"'), "不应再提供持续 429 的 1214");
   assert(!html.includes('value="modelscope:Qwen/Qwen3.5-397B-A17B"'), "不应再提供无供应商的 397B");
   const p = makePage({ storedLang: "en" });
@@ -991,6 +992,14 @@ scenario("已下线识图后端的 localStorage 缓存自动清理，合法缓�
   const valid = makePage({ storedLang: "en", initialStore: { "tmb.provider": "gemini" } });
   await valid.flush();
   eq(valid.store.get("tmb.provider"), "gemini", "合法的 gemini 本地选择应保留");
+
+  const validQ4 = makePage({
+    storedLang: "en",
+    initialStore: { "tmb.provider": "modelscope:Qwen/Qwen4-35B-A3B" },
+  });
+  await validQ4.flush();
+  eq(validQ4.store.get("tmb.provider"), "modelscope:Qwen/Qwen4-35B-A3B", "合法的 Qwen4 本地选择应保留");
+  eq(validQ4.get("#provider-select").value, "modelscope:Qwen/Qwen4-35B-A3B", "下拉框应选中 Qwen4");
 });
 
 scenario("后端返回 failed 任务时前端展示错误且不渲染详情、不增加用量", async () => {
