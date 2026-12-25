@@ -200,15 +200,22 @@ _client = genai.Client(api_key=settings.gemini_api_key, http_options=_build_http
 
 _MAX_IMAGE_DIM = 2400  # 最长边像素，超过则等比缩放
 _JPEG_QUALITY = 85
-# 各选型模型的最大输出上限：
-# - DeepSeek-V4.1-Flash 官方模型卡：context_window=1M，推荐 max_tokens ≥ 256K
-# - Qwen3.5-397B-A17B 官方模型卡：原生 context_length=262144
+# 按模型真实上限设置 max_tokens（不用保守 16384，也不盲目一律 262144 导致 400 溢出）：
+# - DeepSeek-V4.1 / Qwen4 / Qwen3.5：官方支持 262144 输出上限（已实测 1017 与 Qwen4-35B-A3B 兼容 262144）
+# - Qwen3.8 系列：服务端明确范围 [1, 131072]
+# - 未列名模型：回退 32768，避免 input + max_tokens 超出模型总上下文
 _MODELSCOPE_MAX_TOKENS = 262144
+_QWEN38_MAX_TOKENS = 131072
+_MODELSCOPE_SAFE_DEFAULT_MAX_TOKENS = 32768
 
 
 def _modelscope_max_tokens(model: str) -> int:
-    """按选型模型上限返回 max_tokens（统一 262144），不再用保守 16384 限制。"""
-    return _MODELSCOPE_MAX_TOKENS
+    """按模型真实输出/上下文上限返回 max_tokens。"""
+    if "Qwen3.8" in model:
+        return _QWEN38_MAX_TOKENS
+    if "DeepSeek-V4.1" in model or "Qwen4" in model or "Qwen3.5" in model:
+        return _MODELSCOPE_MAX_TOKENS
+    return _MODELSCOPE_SAFE_DEFAULT_MAX_TOKENS
 
 
 def _compress_image(image_bytes: bytes, max_dim: int | None = None) -> bytes:
@@ -632,6 +639,7 @@ def _build_visual_prompt(
 
 
 _MODELSCOPE_FALLBACK_MODEL = "deepseek-ai/DeepSeek-V4.1-Flash-1017"
+_MODELSCOPE_SECOND_MODEL = "Qwen/Qwen4-35B-A3B"
 
 
 async def _analyze_visual_once(
@@ -692,7 +700,8 @@ async def _analyze_visual_once(
 def _visual_fallback_candidates(model: str | None, provider: str | None) -> list[tuple[str, str]]:
     """生成视觉识图降级候选链 [(backend, resolved_model)]，按 (backend, model) 去重。
 
-    顺序：用户/服务器主选 → 服务器配置的 ModelScope 模型 → 稳定 ModelScope 1017 → Gemini。
+    顺序：用户/服务器主选 → 服务器配置的 ModelScope 模型 → ModelScope 1017
+    → ModelScope Qwen4-35B-A3B（同平台免费备选，不消耗 Gemini 配额）→ Gemini。
     """
     if _use_modelscope(model, provider):
         ms_primary = model if (model and "/" in model) else settings.modelscope_model
@@ -705,6 +714,7 @@ def _visual_fallback_candidates(model: str | None, provider: str | None) -> list
     if settings.modelscope_api_key:
         raw.append(("modelscope", settings.modelscope_model))
         raw.append(("modelscope", _MODELSCOPE_FALLBACK_MODEL))
+        raw.append(("modelscope", _MODELSCOPE_SECOND_MODEL))
     if settings.gemini_api_key:
         raw.append(("gemini", settings.gemini_model))
 

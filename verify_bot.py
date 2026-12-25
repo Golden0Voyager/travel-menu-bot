@@ -1660,6 +1660,29 @@ def test_mobile_analyze_passes_deepseek_1214_vision_model(mobile_client, monkeyp
     assert seen.get("provider") == "modelscope"
 
 
+def test_mobile_analyze_passes_qwen4_vision_model(mobile_client, monkeypatch, jwt_secret):
+    """Qwen4-35B-A3B 在白名单内，选择后应透传并固定走 ModelScope。"""
+    import routers.mobile as mobile_router
+
+    seen: dict = {}
+
+    async def fake_run(request, task_id, image_bytes, user_id, vision_provider=None, vision_model=None):
+        seen["provider"] = vision_provider
+        seen["model"] = vision_model
+
+    monkeypatch.setattr(mobile_router, "_run_menu_analysis", fake_run)
+    monkeypatch.setattr(mobile_router, "check_and_reserve_usage_by_id_async", AsyncMock(return_value=(True, 19)))
+    resp = mobile_client.post(
+        "/api/v1/menu/analyze",
+        headers=_mobile_auth_header(42),
+        files={"image": ("menu.jpg", b"\xff\xd8\xff fake_image", "image/jpeg")},
+        data={"vision_model": "Qwen/Qwen4-35B-A3B"},
+    )
+    assert resp.status_code == 200
+    assert seen.get("model") == "Qwen/Qwen4-35B-A3B"
+    assert seen.get("provider") == "modelscope"
+
+
 def test_mobile_analyze_rejects_unknown_vision_model(mobile_client, monkeypatch, jwt_secret):
     """未列入白名单的模型 ID 应被忽略，避免任意模型被公网请求选中。"""
     import routers.mobile as mobile_router
@@ -1682,18 +1705,18 @@ def test_mobile_analyze_rejects_unknown_vision_model(mobile_client, monkeypatch,
 
 
 def test_h5_provider_debug_option_is_served(mobile_client):
-    """H5 识图后端下拉只保留可用选项（服务器默认、1017、Gemini），移除持续不可用的 1214/397B。"""
+    """H5 识图后端下拉为 默认 / 1017 / Qwen4 / Gemini，不含不可用的 1214 与 397B。"""
     resp = mobile_client.get("/app")
     assert resp.status_code == 200
     html = resp.text
     assert 'id="provider-select"' in html
     assert "tmb.provider" in html
-    assert 'value="modelscope:deepseek-ai/DeepSeek-V4.1-Flash-1017"' in html
+    i_1017 = html.index('value="modelscope:deepseek-ai/DeepSeek-V4.1-Flash-1017"')
+    i_qwen4 = html.index('value="modelscope:Qwen/Qwen4-35B-A3B"')
+    i_gem = html.index('value="gemini"')
+    assert i_1017 < i_qwen4 < i_gem
     assert 'value="modelscope:Qwen/Qwen3.5-397B-A17B"' not in html
     assert 'value="modelscope:deepseek-ai/DeepSeek-V4.1-Flash-1214"' not in html
-    assert html.index('value="modelscope:deepseek-ai/DeepSeek-V4.1-Flash-1017"') < html.index(
-        'value="gemini"'
-    )
 
 
 def test_settings_default_modelscope_model_is_deepseek_1214():
@@ -7180,13 +7203,17 @@ def test_ai_engine_compress_image(monkeypatch):
 
 
 def test_modelscope_max_tokens_uses_model_max():
-    """所有选型模型均使用 262144 输出上限，不被保守 16384 限制。"""
+    """max_tokens 按模型真实上限映射：支持 262144 的用 262144，Qwen3.8 用 131072，未知模型安全回退。"""
     from ai_engine import _modelscope_max_tokens
 
     assert _modelscope_max_tokens("deepseek-ai/DeepSeek-V4.1-Flash") == 262144
     assert _modelscope_max_tokens("deepseek-ai/DeepSeek-V4.1-Flash-1017") == 262144
     assert _modelscope_max_tokens("deepseek-ai/DeepSeek-V4.1-Flash-1214") == 262144
     assert _modelscope_max_tokens("Qwen/Qwen3.5-397B-A17B") == 262144
+    assert _modelscope_max_tokens("Qwen/Qwen4-35B-A3B") == 262144
+    assert _modelscope_max_tokens("Qwen/Qwen3.8-27B") == 131072
+    assert _modelscope_max_tokens("Qwen/Qwen3.8-Flash-Next") == 131072
+    assert _modelscope_max_tokens("iic/GUI-Owl-7B") == 32768
 
 
 def test_ai_engine_compress_image_png(monkeypatch):
@@ -13255,3 +13282,51 @@ def test_mobile_menu_analyze_failure_refunds_daily_quota_via_http(mobile_client,
     assert body["status"] == "failed"
     assert body["result"].startswith("⚠️")
     assert db_mod.get_user_profile_by_id(uid)["daily_usage_count"] == 0
+
+
+
+@pytest.mark.asyncio
+async def test_analyze_visual_failover_chain_1017_then_qwen4_before_gemini(monkeypatch):
+    """1017 过载失败时，降级链应先切同平台免费的 Qwen4-35B-A3B，Qwen4 成功就不再消耗 Gemini。"""
+    import ai_engine
+    from config import settings
+
+    monkeypatch.setattr(settings, "vision_provider", "modelscope")
+    monkeypatch.setattr(settings, "modelscope_api_key", "ms-key")
+    monkeypatch.setattr(settings, "modelscope_model", "deepseek-ai/DeepSeek-V4.1-Flash-1017")
+    monkeypatch.setattr(settings, "gemini_api_key", "g-key")
+    monkeypatch.setattr(settings, "gemini_model", "gemini-3-flash-preview")
+
+    called_models: list[str] = []
+
+    async def fake_chat(messages, model):
+        called_models.append(model)
+        if model == "deepseek-ai/DeepSeek-V4.1-Flash-1017":
+            raise RuntimeError("1017 overloaded")
+        if model == "Qwen/Qwen4-35B-A3B":
+            return _VALID_VISUAL_JSON_FOR_FALLBACK
+        raise AssertionError(f"unexpected model called: {model}")
+
+    async def no_gemini(*_a, **_k):  # pragma: no cover
+        raise AssertionError("Qwen4 成功时不应调用 Gemini")
+
+    monkeypatch.setattr(ai_engine, "_call_modelscope_chat", fake_chat)
+    monkeypatch.setattr(ai_engine._client.aio.models, "generate_content", no_gemini)
+
+    result = await ai_engine.analyze_visual(
+        image_bytes=_make_valid_jpeg(),
+        allergens="",
+        target_lang="zh",
+        provider="modelscope",
+        model="deepseek-ai/DeepSeek-V4.1-Flash-1017",
+        allow_fallback=True,
+    )
+    assert isinstance(result, ai_engine.VisualReport)
+    assert called_models == ["deepseek-ai/DeepSeek-V4.1-Flash-1017", "Qwen/Qwen4-35B-A3B"]
+
+    candidates = ai_engine._visual_fallback_candidates(None, "modelscope")
+    assert candidates == [
+        ("modelscope", "deepseek-ai/DeepSeek-V4.1-Flash-1017"),
+        ("modelscope", "Qwen/Qwen4-35B-A3B"),
+        ("gemini", "gemini-3-flash-preview"),
+    ]
