@@ -80,6 +80,7 @@ router = APIRouter(prefix="/api/v1")
 ALLOWED_VISION_MODELS = frozenset(
     {
         "Qwen/Qwen3.5-397B-A17B",
+        "Qwen/Qwen4-35B-A3B",
         "deepseek-ai/DeepSeek-V4.1-Flash-1214",
         "deepseek-ai/DeepSeek-V4.1-Flash-1017",
     }
