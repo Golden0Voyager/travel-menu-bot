@@ -85,6 +85,13 @@ ALLOWED_VISION_MODELS = frozenset(
         "deepseek-ai/DeepSeek-V4.1-Flash-1017",
     }
 )
+ALLOWED_SENSENOVA_MODELS = frozenset(
+    {
+        "sensenova-6.9-flash",
+        "sensenova-6.8-flash-lite",
+        "sensenova-6.8-flash",
+    }
+)
 
 
 @router.post("/auth/login", response_model=TokenResponse)
@@ -354,12 +361,14 @@ async def menu_analyze(
     vision_model: Annotated[str | None, Form()] = None,
 ) -> AnalyzeResponse:
     """上传菜单图片，启动异步分析任务。provider/model 仅调试选择，非法值按服务器默认。"""
-    if vision_provider not in ("gemini", "modelscope"):
+    if vision_provider not in ("gemini", "modelscope", "sensenova"):
         vision_provider = None
-    if vision_model not in ALLOWED_VISION_MODELS:
+    is_ms_model = vision_model in ALLOWED_VISION_MODELS
+    is_sn_model = vision_model in ALLOWED_SENSENOVA_MODELS
+    if not (is_ms_model or is_sn_model):
         vision_model = None
     if vision_model:
-        vision_provider = "modelscope"
+        vision_provider = "sensenova" if is_sn_model else "modelscope"
     allowed, remaining = await check_and_reserve_usage_by_id_async(user_id, settings.daily_limit)
     if not allowed:
         raise HTTPException(

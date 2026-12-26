@@ -238,18 +238,29 @@ def _compress_image(image_bytes: bytes, max_dim: int | None = None) -> bytes:
 
 # ========== ModelScope（OpenAI 兼容）可选后端 ==========
 
+def _resolve_vision_backend(model: str | None, provider: str | None = None) -> str:
+    """解析视觉后端：modelscope | sensenova | gemini。
+
+    显式 provider 优先；其次商汤模型前缀（sensenova-）；含 '/' 的模型名视为 ModelScope；再回退服务器配置。
+    """
+    if provider in ("modelscope", "sensenova", "gemini"):
+        return provider
+    if model:
+        if model.startswith("sensenova-"):
+            return "sensenova"
+        if "/" in model:
+            return "modelscope"
+    if settings.vision_provider in ("modelscope", "sensenova"):
+        return settings.vision_provider
+    return "gemini"
+
+
 def _use_modelscope(model: str | None, provider: str | None = None) -> bool:
     """provider 显式指定时优先（含调试开关）；其次看模型名/服务器配置。
 
     含 '/' 的模型名视为 ModelScope 模型 ID（如 Qwen/Qwen4-35B-A3B）。
     """
-    if provider == "modelscope":
-        return True
-    if provider == "gemini":
-        return False
-    if model and "/" in model:
-        return True
-    return settings.vision_provider == "modelscope"
+    return _resolve_vision_backend(model, provider) == "modelscope"
 
 
 def _extract_json_object(text: str) -> str:
@@ -370,6 +381,111 @@ async def _analyze_via_modelscope[ReportT: BaseModel](
         return "⚠️ AI 输出格式异常，请稍后重试。"
 
 
+async def _call_sensenova_chat(messages: list[dict[str, Any]], model: str) -> str:
+    """调用商汤 SenseNova OpenAI 兼容端点，返回助手消息文本。429/503 时重试一次。"""
+    api_key = settings.sensenova_api_key
+    if not api_key:
+        raise RuntimeError("sensenova api key missing")
+    payload = {
+        "model": model,
+        "messages": messages,
+        "temperature": 0.3,
+        "max_tokens": settings.sensenova_max_tokens,
+    }
+    headers = {"Content-Type": "application/json", "Authorization": f"Bearer {api_key}"}
+    url = f"{settings.sensenova_base_url.rstrip('/')}/chat/completions"
+    last_exc: Exception | None = None
+    for attempt in range(2):
+        try:
+            async with httpx.AsyncClient(timeout=120.0, headers=headers) as client:
+                resp = await client.post(url, json=payload)
+            if resp.status_code in (429, 503) and attempt == 0:
+                logger.warning(
+                    "sensenova throttled status=%s model=%s body=%s, retrying once",
+                    resp.status_code, model, resp.text[:200],
+                )
+                await asyncio.sleep(2.0)
+                continue
+            resp.raise_for_status()
+            data = resp.json()
+            content = data["choices"][0]["message"]["content"]
+            if not content:
+                raise ValueError("sensenova returned empty content")
+            logger.debug("sensenova ok model=%s usage=%s", model, data.get("usage"))
+            return str(content)
+        except httpx.HTTPStatusError as exc:
+            if exc.response.status_code in (429, 503) and attempt == 0:
+                last_exc = exc
+                await asyncio.sleep(2.0)
+                continue
+            raise
+        except Exception as exc:  # noqa: BLE001 - 与上层统一降级为友好提示
+            last_exc = exc
+            if attempt == 0 and isinstance(exc, (httpx.TimeoutException, httpx.ConnectError)):
+                logger.warning(
+                    "sensenova %s model=%s on first attempt, retrying once", type(exc).__name__, model
+                )
+                await asyncio.sleep(2.0)
+                continue
+            raise
+    raise RuntimeError("sensenova call failed") from last_exc
+
+
+async def _analyze_via_sensenova[ReportT: BaseModel](
+    compressed: bytes,
+    system_prompt: str,
+    schema: type[ReportT],
+    user_text: str,
+    model: str | None,
+) -> ReportT | str:
+    """走商汤 SenseNova 后端并解析为已有契约模型；失败返回面向用户的友好字符串。"""
+    if not settings.sensenova_api_key:
+        return "⚠️ AI 模型配置错误，请联系开发者。"
+    effective_model = model or settings.sensenova_model
+    schema_json = json.dumps(schema.model_json_schema(), ensure_ascii=False)
+    messages: list[dict[str, Any]] = [
+        {
+            "role": "system",
+            "content": (
+                system_prompt
+                + "\n\nOutput ONLY a valid JSON object conforming to this JSON Schema "
+                "(no markdown fences, no commentary):\n"
+                + schema_json
+            ),
+        },
+        {
+            "role": "user",
+            "content": [
+                {"type": "text", "text": user_text},
+                {
+                    "type": "image_url",
+                    "image_url": {"url": f"data:image/jpeg;base64,{base64.b64encode(compressed).decode()}"},
+                },
+            ],
+        },
+    ]
+    try:
+        raw = await _call_sensenova_chat(messages, effective_model)
+    except httpx.HTTPStatusError as exc:
+        code = exc.response.status_code
+        logger.exception(
+            "sensenova api error code=%s model=%s body=%s", code, effective_model, exc.response.text[:300]
+        )
+        if code == 429 or code == 503:
+            return "⚠️ AI 服务当前繁忙，请稍后重试。"
+        if code in (401, 403, 404):
+            return "⚠️ AI 模型配置错误，请联系开发者。"
+        return "⚠️ AI 解析失败，请稍后重试。"
+    except Exception:
+        logger.exception("sensenova unexpected error model=%s", effective_model)
+        return "⚠️ AI 解析异常，请稍后重试。"
+    try:
+        return schema.model_validate_json(_extract_json_object(raw))
+    except Exception:
+        logger.exception("sensenova returned malformed json: %s", raw[:500])
+        return "⚠️ AI 输出格式异常，请稍后重试。"
+
+
 def _build_system_prompt(
     allergens: str,
     target_lang: str,
@@ -470,8 +586,17 @@ async def analyze_menu_with_allergens(
         logger.exception("image preprocess failed")
         return "⚠️ 图片格式无法识别，请重新拍摄一张清晰的菜单照片。"
 
-    if _use_modelscope(model, provider):
+    backend = _resolve_vision_backend(model, provider)
+    if backend == "modelscope":
         return await _analyze_via_modelscope(
+            compressed,
+            _build_system_prompt(allergens, target_lang, home_currency, exchange_rate, grounding_context),
+            MenuReport,
+            "请分析这份菜单图片。",
+            model,
+        )
+    if backend == "sensenova":
+        return await _analyze_via_sensenova(
             compressed,
             _build_system_prompt(allergens, target_lang, home_currency, exchange_rate, grounding_context),
             MenuReport,
@@ -649,8 +774,13 @@ async def _analyze_visual_once(
     provider: str | None,
 ) -> VisualReport | str:
     """在单一后端上执行一次视觉分析并解析为 VisualReport，失败返回友好字符串。"""
-    if _use_modelscope(model, provider):
+    backend = _resolve_vision_backend(model, provider)
+    if backend == "modelscope":
         return await _analyze_via_modelscope(
+            compressed, prompt, VisualReport, "请分析这张图片。", model
+        )
+    if backend == "sensenova":
+        return await _analyze_via_sensenova(
             compressed, prompt, VisualReport, "请分析这张图片。", model
         )
 
@@ -701,11 +831,15 @@ def _visual_fallback_candidates(model: str | None, provider: str | None) -> list
     """生成视觉识图降级候选链 [(backend, resolved_model)]，按 (backend, model) 去重。
 
     顺序：用户/服务器主选 → 服务器配置的 ModelScope 模型 → ModelScope 1017
-    → ModelScope Qwen4-35B-A3B（同平台免费备选，不消耗 Gemini 配额）→ Gemini。
+    → ModelScope Qwen4-35B-A3B → 商汤 SenseNova（若配置 Key）→ Gemini。
     """
-    if _use_modelscope(model, provider):
+    primary_backend = _resolve_vision_backend(model, provider)
+    if primary_backend == "modelscope":
         ms_primary = model if (model and "/" in model) else settings.modelscope_model
         primary = ("modelscope", ms_primary)
+    elif primary_backend == "sensenova":
+        sn_primary = model if (model and model.startswith("sensenova-")) else settings.sensenova_model
+        primary = ("sensenova", sn_primary)
     else:
         gem_primary = model if (model and "/" not in model) else settings.gemini_model
         primary = ("gemini", gem_primary)
@@ -715,6 +849,8 @@ def _visual_fallback_candidates(model: str | None, provider: str | None) -> list
         raw.append(("modelscope", settings.modelscope_model))
         raw.append(("modelscope", _MODELSCOPE_FALLBACK_MODEL))
         raw.append(("modelscope", _MODELSCOPE_SECOND_MODEL))
+    if settings.sensenova_api_key and settings.sensenova_model:
+        raw.append(("sensenova", settings.sensenova_model))
     if settings.gemini_api_key:
         raw.append(("gemini", settings.gemini_model))
 

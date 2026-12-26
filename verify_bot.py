@@ -25,6 +25,8 @@ os.environ.setdefault("TWILIO_ACCOUNT_SID", "AC" + "0" * 32)
 os.environ.setdefault("TWILIO_AUTH_TOKEN", "test_token")
 os.environ.setdefault("TWILIO_NUMBER", "whatsapp:+14155238886")
 os.environ["VALIDATE_TWILIO_SIGNATURE"] = "False"
+# 强制置空商汤 Key，避免本地 .env / shell 里的真实 Key 泄漏进测试或触发真实外部调用（测试中显式 monkeypatch）
+os.environ["SENSENOVA_API_KEY"] = ""
 
 import pytest
 from fastapi.testclient import TestClient
@@ -1683,6 +1685,50 @@ def test_mobile_analyze_passes_qwen4_vision_model(mobile_client, monkeypatch, jw
     assert seen.get("provider") == "modelscope"
 
 
+def test_mobile_analyze_passes_sensenova_vision_model(mobile_client, monkeypatch, jwt_secret):
+    """商汤模型在白名单内，选择后应透传并指定 provider=sensenova。"""
+    import routers.mobile as mobile_router
+
+    seen: dict = {}
+
+    async def fake_run(request, task_id, image_bytes, user_id, vision_provider=None, vision_model=None):
+        seen["provider"] = vision_provider
+        seen["model"] = vision_model
+
+    monkeypatch.setattr(mobile_router, "_run_menu_analysis", fake_run)
+    monkeypatch.setattr(mobile_router, "check_and_reserve_usage_by_id_async", AsyncMock(return_value=(True, 19)))
+    resp = mobile_client.post(
+        "/api/v1/menu/analyze",
+        headers=_mobile_auth_header(42),
+        files={"image": ("menu.jpg", b"\xff\xd8\xff fake_image", "image/jpeg")},
+        data={"vision_provider": "sensenova", "vision_model": "sensenova-6.9-flash"},
+    )
+    assert resp.status_code == 200
+    assert seen.get("model") == "sensenova-6.9-flash"
+    assert seen.get("provider") == "sensenova"
+
+
+def test_mobile_analyze_passes_sensenova_provider_only(mobile_client, monkeypatch, jwt_secret):
+    """只指定 vision_provider=sensenova（不带 model）时也应允许透传。"""
+    import routers.mobile as mobile_router
+
+    seen: dict = {}
+
+    async def fake_run(request, task_id, image_bytes, user_id, vision_provider=None, vision_model=None):
+        seen["provider"] = vision_provider
+
+    monkeypatch.setattr(mobile_router, "_run_menu_analysis", fake_run)
+    monkeypatch.setattr(mobile_router, "check_and_reserve_usage_by_id_async", AsyncMock(return_value=(True, 19)))
+    resp = mobile_client.post(
+        "/api/v1/menu/analyze",
+        headers=_mobile_auth_header(42),
+        files={"image": ("menu.jpg", b"\xff\xd8\xff fake_image", "image/jpeg")},
+        data={"vision_provider": "sensenova"},
+    )
+    assert resp.status_code == 200
+    assert seen.get("provider") == "sensenova"
+
+
 def test_mobile_analyze_rejects_unknown_vision_model(mobile_client, monkeypatch, jwt_secret):
     """未列入白名单的模型 ID 应被忽略，避免任意模型被公网请求选中。"""
     import routers.mobile as mobile_router
@@ -1705,7 +1751,7 @@ def test_mobile_analyze_rejects_unknown_vision_model(mobile_client, monkeypatch,
 
 
 def test_h5_provider_debug_option_is_served(mobile_client):
-    """H5 识图后端下拉为 默认 / 1017 / Qwen4 / Gemini，不含不可用的 1214 与 397B。"""
+    """H5 识图后端下拉为 默认 / 1017 / Qwen4 / SenseNova / Gemini，不含不可用的 1214 与 397B。"""
     resp = mobile_client.get("/app")
     assert resp.status_code == 200
     html = resp.text
@@ -1713,8 +1759,9 @@ def test_h5_provider_debug_option_is_served(mobile_client):
     assert "tmb.provider" in html
     i_1017 = html.index('value="modelscope:deepseek-ai/DeepSeek-V4.1-Flash-1017"')
     i_qwen4 = html.index('value="modelscope:Qwen/Qwen4-35B-A3B"')
+    i_sn = html.index('value="sensenova:sensenova-6.9-flash"')
     i_gem = html.index('value="gemini"')
-    assert i_1017 < i_qwen4 < i_gem
+    assert i_1017 < i_qwen4 < i_sn < i_gem
     assert 'value="modelscope:Qwen/Qwen3.5-397B-A17B"' not in html
     assert 'value="modelscope:deepseek-ai/DeepSeek-V4.1-Flash-1214"' not in html
 
@@ -13330,3 +13377,191 @@ async def test_analyze_visual_failover_chain_1017_then_qwen4_before_gemini(monke
         ("modelscope", "Qwen/Qwen4-35B-A3B"),
         ("gemini", "gemini-3-flash-preview"),
     ]
+
+
+
+# ========== 商汤 SenseNova 视觉后端 ==========
+
+
+def test_settings_sensenova_defaults():
+    from config import Settings
+
+    assert Settings.model_fields["sensenova_base_url"].default == "https://token.sensenova.cn/v1"
+    assert Settings.model_fields["sensenova_model"].default == "sensenova-6.9-flash"
+    assert Settings.model_fields["sensenova_max_tokens"].default == 32768
+    assert Settings.model_fields["sensenova_api_key"].default is None
+
+
+def test_resolve_vision_backend_supports_sensenova(monkeypatch):
+    import ai_engine
+
+    monkeypatch.setattr("ai_engine.settings.vision_provider", "gemini")
+    assert ai_engine._resolve_vision_backend("sensenova-6.9-flash", "sensenova") == "sensenova"
+    assert ai_engine._resolve_vision_backend("sensenova-6.9-flash", None) == "sensenova"
+    assert ai_engine._resolve_vision_backend(None, "sensenova") == "sensenova"
+    assert ai_engine._use_modelscope("sensenova-6.9-flash", "sensenova") is False
+    # 原有 ModelScope 与 Gemini 规则不变
+    assert ai_engine._use_modelscope("Qwen/Qwen4-35B-A3B", None) is True
+    assert ai_engine._use_modelscope(None, "gemini") is False
+
+    monkeypatch.setattr("ai_engine.settings.vision_provider", "sensenova")
+    assert ai_engine._resolve_vision_backend(None, None) == "sensenova"
+    assert ai_engine._use_modelscope(None, None) is False
+
+
+@pytest.mark.asyncio
+async def test_call_sensenova_chat_uses_own_credentials_and_max_tokens(monkeypatch):
+    """_call_sensenova_chat 请求商汤 base_url，使用自己的 key 和 sensenova_max_tokens。"""
+    import ai_engine
+    from config import settings
+
+    monkeypatch.setattr(settings, "sensenova_api_key", "sn-test-key-123", raising=False)
+    monkeypatch.setattr(settings, "sensenova_base_url", "https://token.sensenova.cn/v1", raising=False)
+    monkeypatch.setattr(settings, "sensenova_max_tokens", 32768, raising=False)
+    monkeypatch.setattr(settings, "modelscope_api_key", "ms-other-key")
+    monkeypatch.setattr("ai_engine.asyncio.sleep", AsyncMock(return_value=None))
+
+    captured: dict = {}
+
+    class FakeClient:
+        def __init__(self, **kwargs):
+            captured["init_headers"] = kwargs.get("headers")
+
+        async def __aenter__(self):
+            return self
+
+        async def __aexit__(self, *_a):
+            return False
+
+        async def post(self, url, json=None, **kwargs):
+            captured["url"] = url
+            captured["payload"] = json
+            return httpx.Response(
+                200,
+                json={"choices": [{"message": {"content": "ok-json"}}], "usage": {}},
+                request=httpx.Request("POST", url),
+            )
+
+    import httpx
+
+    monkeypatch.setattr(ai_engine.httpx, "AsyncClient", FakeClient)
+
+    out = await ai_engine._call_sensenova_chat([{"role": "user", "content": "hi"}], "sensenova-6.9-flash")
+    assert out == "ok-json"
+    assert captured["url"] == "https://token.sensenova.cn/v1/chat/completions"
+    auth = captured["init_headers"]["Authorization"]
+    assert auth == "Bearer sn-test-key-123"
+    assert captured["payload"]["model"] == "sensenova-6.9-flash"
+    assert captured["payload"]["max_tokens"] == 32768
+
+
+@pytest.mark.asyncio
+async def test_analyze_visual_sensenova_branch_and_default_model(monkeypatch):
+    """provider=sensenova 时应调用商汤生成函数并使用默认 sensenova-6.9-flash。"""
+    import ai_engine
+
+    monkeypatch.setattr("ai_engine.settings.vision_provider", "gemini")
+    monkeypatch.setattr("ai_engine.settings.sensenova_api_key", "sn-key", raising=False)
+    monkeypatch.setattr("ai_engine.settings.sensenova_model", "sensenova-6.9-flash", raising=False)
+    seen: dict = {}
+
+    valid_json = (
+        '{"image_type":"menu","menu_report":{"risk_summary":"ok","dishes":['
+        '{"seq":1,"original_name":"Pad Thai","translated_name":"泰式炒河粉","safety":"safe"}],"top3_reasons":[]}}'
+    )
+
+    async def fake_sn(messages, model):
+        seen["model"] = model
+        seen["system"] = messages[0]["content"]
+        return valid_json
+
+    async def no_gemini(*_a, **_k):  # pragma: no cover
+        raise AssertionError("sensenova selected, must not call Gemini")
+
+    async def no_ms(*_a, **_k):  # pragma: no cover
+        raise AssertionError("sensenova selected, must not call ModelScope")
+
+    monkeypatch.setattr(ai_engine, "_call_sensenova_chat", fake_sn, raising=False)
+    monkeypatch.setattr(ai_engine._client.aio.models, "generate_content", no_gemini)
+    monkeypatch.setattr(ai_engine, "_call_modelscope_chat", no_ms)
+
+    result = await ai_engine.analyze_visual(
+        image_bytes=_make_valid_jpeg(),
+        allergens="peanut",
+        target_lang="zh",
+        provider="sensenova",
+        model=None,
+        allow_fallback=False,
+    )
+    assert isinstance(result, ai_engine.VisualReport)
+    assert result.menu_report.dishes[0].original_name == "Pad Thai"
+    assert seen["model"] == "sensenova-6.9-flash"
+    assert "Output ONLY a valid JSON object" in seen["system"]
+
+
+@pytest.mark.asyncio
+async def test_analyze_visual_sensenova_failover_to_modelscope(monkeypatch):
+    """商汤主选失败时，降级链先回 ModelScope 1017，不直接消耗 Gemini。"""
+    import ai_engine
+
+    monkeypatch.setattr("ai_engine.settings.vision_provider", "modelscope")
+    monkeypatch.setattr("ai_engine.settings.modelscope_api_key", "ms-key")
+    monkeypatch.setattr("ai_engine.settings.modelscope_model", "deepseek-ai/DeepSeek-V4.1-Flash-1017")
+    monkeypatch.setattr("ai_engine.settings.sensenova_api_key", "sn-key", raising=False)
+    monkeypatch.setattr("ai_engine.settings.sensenova_model", "sensenova-6.9-flash", raising=False)
+    monkeypatch.setattr("ai_engine.settings.gemini_api_key", "g-key")
+
+    called_ms: list[str] = []
+    called_sn: list[str] = []
+
+    async def fail_sn(messages, model):
+        called_sn.append(model)
+        raise RuntimeError("sensenova 429")
+
+    async def ok_ms(messages, model):
+        called_ms.append(model)
+        return _VALID_VISUAL_JSON_FOR_FALLBACK
+
+    async def no_gemini(*_a, **_k):  # pragma: no cover
+        raise AssertionError("ModelScope succeeded, must not call Gemini")
+
+    monkeypatch.setattr(ai_engine, "_call_sensenova_chat", fail_sn, raising=False)
+    monkeypatch.setattr(ai_engine, "_call_modelscope_chat", ok_ms)
+    monkeypatch.setattr(ai_engine._client.aio.models, "generate_content", no_gemini)
+
+    result = await ai_engine.analyze_visual(
+        image_bytes=_make_valid_jpeg(),
+        allergens="",
+        target_lang="zh",
+        provider="sensenova",
+        model="sensenova-6.9-flash",
+        allow_fallback=True,
+    )
+    assert isinstance(result, ai_engine.VisualReport)
+    assert called_sn == ["sensenova-6.9-flash"]
+    assert called_ms == ["deepseek-ai/DeepSeek-V4.1-Flash-1017"]
+
+
+def test_visual_fallback_candidates_sensenova_order_and_key_gate(monkeypatch):
+    """默认链插入商汤于 ModelScope 之后、Gemini 之前；未配置商汤 Key 时自动跳过。"""
+    import ai_engine
+
+    monkeypatch.setattr("ai_engine.settings.vision_provider", "modelscope")
+    monkeypatch.setattr("ai_engine.settings.modelscope_api_key", "ms-key")
+    monkeypatch.setattr("ai_engine.settings.modelscope_model", "deepseek-ai/DeepSeek-V4.1-Flash-1017")
+    monkeypatch.setattr("ai_engine.settings.gemini_api_key", "g-key")
+    monkeypatch.setattr("ai_engine.settings.gemini_model", "gemini-3-flash-preview")
+    monkeypatch.setattr("ai_engine.settings.sensenova_model", "sensenova-6.9-flash", raising=False)
+
+    monkeypatch.setattr("ai_engine.settings.sensenova_api_key", "sn-key", raising=False)
+    cands = ai_engine._visual_fallback_candidates(None, "modelscope")
+    assert cands == [
+        ("modelscope", "deepseek-ai/DeepSeek-V4.1-Flash-1017"),
+        ("modelscope", "Qwen/Qwen4-35B-A3B"),
+        ("sensenova", "sensenova-6.9-flash"),
+        ("gemini", "gemini-3-flash-preview"),
+    ]
+
+    monkeypatch.setattr("ai_engine.settings.sensenova_api_key", None, raising=False)
+    cands_no_key = ai_engine._visual_fallback_candidates(None, "modelscope")
+    assert all(b != "sensenova" for b, _ in cands_no_key)
