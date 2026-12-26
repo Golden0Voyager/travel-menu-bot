@@ -830,8 +830,8 @@ async def _analyze_visual_once(
 def _visual_fallback_candidates(model: str | None, provider: str | None) -> list[tuple[str, str]]:
     """生成视觉识图降级候选链 [(backend, resolved_model)]，按 (backend, model) 去重。
 
-    顺序：用户/服务器主选 → 服务器配置的 ModelScope 模型 → ModelScope 1017
-    → ModelScope Qwen4-35B-A3B → 商汤 SenseNova（若配置 Key）→ Gemini。
+    顺序：用户/服务器主选 → 服务器配置的 ModelScope 模型（1017）→ 商汤 SenseNova（若配置 Key）
+    → ModelScope Qwen4-35B-A3B → Gemini。
     """
     primary_backend = _resolve_vision_backend(model, provider)
     if primary_backend == "modelscope":
@@ -848,9 +848,10 @@ def _visual_fallback_candidates(model: str | None, provider: str | None) -> list
     if settings.modelscope_api_key:
         raw.append(("modelscope", settings.modelscope_model))
         raw.append(("modelscope", _MODELSCOPE_FALLBACK_MODEL))
-        raw.append(("modelscope", _MODELSCOPE_SECOND_MODEL))
     if settings.sensenova_api_key and settings.sensenova_model:
         raw.append(("sensenova", settings.sensenova_model))
+    if settings.modelscope_api_key:
+        raw.append(("modelscope", _MODELSCOPE_SECOND_MODEL))
     if settings.gemini_api_key:
         raw.append(("gemini", settings.gemini_model))
 
