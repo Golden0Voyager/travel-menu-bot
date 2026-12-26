@@ -44,6 +44,22 @@
   `modelscout-frontend`, stopped 2026-12-25). Reason: Model Scout probed all ~36 Gemini models every ~6 min using
   the SAME `GEMINI_API_KEY` as this app, exhausting Gemini's 20 RPD free quota within ~90 min after each daily reset.
   Do NOT restart Model Scout casually; supervisor conf backups are in `/home/user/backups/hoody-daemon-2*.bak`.
+- Merged PR #40 (`feat/sensenova-provider`) and deployed to Hoody on 2026-12-26, fully live.
+  - Config: `SENSENOVA_BASE_URL=https://token.sensenova.cn/v1`, `SENSENOVA_MODEL=sensenova-6.9-flash`,
+    `SENSENOVA_MAX_TOKENS=32768`, `SENSENOVA_API_KEY` now set in Hoody `.env` (user added via Option A, len 35 verified).
+  - `ai_engine` supports three vision backends (`modelscope | sensenova | gemini`) via `_resolve_vision_backend`;
+    `_call_sensenova_chat` + `_analyze_via_sensenova` wired into `analyze_visual` and `analyze_menu_with_allergens`.
+    Failover chain (with all keys set): `1017 → Qwen/Qwen4-35B-A3B → sensenova-6.9-flash → gemini-3-flash-preview`
+    (auto-skips SenseNova when key missing).
+  - `ALLOWED_SENSENOVA_MODELS` (`sensenova-6.9-flash`, `sensenova-6.8-flash-lite`, `sensenova-6.8-flash`);
+    H5 dropdown now 5 options: default / 1017 / Qwen4 / SenseNova 6.9 Flash / Gemini.
+  - Backups: `/home/user/backups/travel_menu_bot-code.20261226-153303.tar.gz`,
+    `/home/user/backups/profiles.db.20261226-153303.bak` (integrity_check ok).
+  - Live verified on Hoody: real `analyze_visual(provider="sensenova", allow_fallback=False)` returned 3-dish menu
+    report with translations/allergens in 13.2s; `/healthz` 200 local & public.
+- Gemini fallback model evaluation (2026-12-26 15:05 after clean reset, Model Scout stayed stopped):
+  - Keep `gemini-3-flash-preview` as Gemini fallback: 2/2 parsed, allergen recall 83.3%, hidden miss 1/2, avg **8.48s**
+    (3.6-flash also 83.3% but hidden miss 2/2 and avg 19.7s; 3.8-flash 0/2 503 high demand; 4-hydrogen 0/2 90s timeout).
 - Earlier PR #29 (phrase ModelScope/Gemini failover + `1017`/`1214` dropdown) also live on Hoody.
 - Hoody `/home/user/travel_menu_bot` is not a git repo; deployed via staged file copy after sha256 check.
   - Latest backups: `/home/user/backups/travel_menu_bot-code.20261224-093920.tar.gz`,
