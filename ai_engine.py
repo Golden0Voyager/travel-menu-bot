@@ -9,6 +9,7 @@ import io
 import json
 import logging
 import os
+import time
 from enum import StrEnum
 from typing import Any
 
@@ -222,10 +223,12 @@ def _compress_image(image_bytes: bytes, max_dim: int | None = None) -> bytes:
     """等比压缩到最长边 <=max_dim（缺省 _MAX_IMAGE_DIM），转 JPEG 降低 token 消耗。"""
     cap = max_dim if max_dim is not None else _MAX_IMAGE_DIM
     img: Image.Image = Image.open(io.BytesIO(image_bytes))
-    if img.mode not in ("RGB", "L"):
-        img = img.convert("RGB")
     w, h = img.size
     longest = max(w, h)
+    if img.format == "JPEG" and longest <= cap:
+        return image_bytes
+    if img.mode not in ("RGB", "L"):
+        img = img.convert("RGB")
     if longest > cap:
         scale = cap / longest
         img = img.resize((int(w * scale), int(h * scale)), Image.Resampling.LANCZOS)
@@ -263,6 +266,38 @@ def _use_modelscope(model: str | None, provider: str | None = None) -> bool:
     return _resolve_vision_backend(model, provider) == "modelscope"
 
 
+_ALLERGEN_CHECK_SUFFIX = (
+    "\n\n【强制过敏原排查】不要省略推断：逐道菜先列出可见食材与泰式/东南亚常见隐藏调料"
+    "（鱼露 nam pla、虾酱 kapi、虾米、花生、鸡蛋、小麦酱油、椰浆等），再将用户过敏原列表中的每一项"
+    "与它们对照，把命中的过敏原全部填入 allergens（不要只填最明显的一种；甲壳类请用 Shellfish 标签，"
+    "不要写成 Mollusk）。即使使用非思考模式也必须完整填写 allergens 与 safety_reason。"
+)
+
+
+def _prompt_schema_json(schema: type[BaseModel]) -> str:
+    """生成喂给模型的紧凑 JSON Schema（去掉冗余 title/default，保留 description 与结构）。"""
+    def _clean(node: Any) -> Any:
+        if isinstance(node, dict):
+            return {
+                k: _clean(v)
+                for k, v in node.items()
+                if k not in ("title", "default", "additionalProperties")
+            }
+        if isinstance(node, list):
+            return [_clean(x) for x in node]
+        return node
+
+    return json.dumps(_clean(schema.model_json_schema()), ensure_ascii=False)
+
+
+def _is_hard_quota_429(resp: httpx.Response) -> bool:
+    """日配额/日额度耗尽的 429 原地重试无意义，应立即切换候选模型。"""
+    if resp.status_code != 429:
+        return False
+    text = resp.text.lower()
+    return "per day" in text or "perday" in text or "requests per day" in text
+
+
 def _extract_json_object(text: str) -> str:
     """从模型输出中抽取第一个 JSON 对象（兼容 markdown 围栏与前后说明文字）。"""
     cleaned = text.strip()
@@ -276,31 +311,46 @@ def _extract_json_object(text: str) -> str:
     return cleaned[start : end + 1]
 
 
-async def _call_modelscope_chat(messages: list[dict[str, Any]], model: str) -> str:
-    """调用 ModelScope OpenAI 兼容端点，返回助手消息文本。429/503 时重试一次。"""
+async def _call_modelscope_chat(
+    messages: list[dict[str, Any]],
+    model: str,
+    thinking: bool | None = None,
+) -> str:
+    """调用 ModelScope OpenAI 兼容端点，返回助手消息文本。
+
+    thinking=False 时使用 chat_template_kwargs 关闭思考链并采用快速参数；
+    临时 429/503 与超时时短暂重试一次；日配额耗尽的 429 不原地重试直接抛出供上层切换。
+    """
     api_key = settings.modelscope_api_key
     if not api_key:
         raise RuntimeError("modelscope api key missing")
-    payload = {
+    enable_thinking = settings.modelscope_enable_thinking if thinking is None else thinking
+    payload: dict[str, Any] = {
         "model": model,
         "messages": messages,
-        "temperature": 0.3,
-        "max_tokens": _modelscope_max_tokens(model),
+        "temperature": 0.3 if enable_thinking else 0.2,
+        "max_tokens": _modelscope_max_tokens(model) if enable_thinking else 32768,
     }
+    if not enable_thinking:
+        payload["chat_template_kwargs"] = {"enable_thinking": False}
     headers = {"Content-Type": "application/json", "Authorization": f"Bearer {api_key}"}
     url = f"{settings.modelscope_base_url.rstrip('/')}/chat/completions"
+    timeout_s = settings.modelscope_request_timeout
     last_exc: Exception | None = None
     for attempt in range(2):
         try:
-            async with httpx.AsyncClient(timeout=120.0, headers=headers) as client:
+            async with httpx.AsyncClient(timeout=timeout_s, headers=headers) as client:
                 resp = await client.post(url, json=payload)
-            if resp.status_code in (429, 503) and attempt == 0:
+            hard_quota = _is_hard_quota_429(resp)
+            if resp.status_code in (429, 503) and attempt == 0 and not hard_quota:
                 logger.warning(
                     "modelscope throttled status=%s model=%s body=%s, retrying once",
                     resp.status_code, model, resp.text[:200],
                 )
-                await asyncio.sleep(2.0)
+                await asyncio.sleep(1.0)
                 continue
+            if hard_quota:
+                logger.warning("modelscope daily quota 429 model=%s, skip in-place retry", model)
             resp.raise_for_status()
             data = resp.json()
             content = data["choices"][0]["message"]["content"]
@@ -309,9 +359,13 @@ async def _call_modelscope_chat(messages: list[dict[str, Any]], model: str) -> s
             logger.debug("modelscope ok model=%s usage=%s", model, data.get("usage"))
             return str(content)
         except httpx.HTTPStatusError as exc:
-            if exc.response.status_code in (429, 503) and attempt == 0:
+            if (
+                exc.response.status_code in (429, 503)
+                and attempt == 0
+                and not _is_hard_quota_429(exc.response)
+            ):
                 last_exc = exc
-                await asyncio.sleep(2.0)
+                await asyncio.sleep(1.0)
                 continue
             raise
         except Exception as exc:  # noqa: BLE001 - 与上层统一降级为友好提示
@@ -320,7 +374,7 @@ async def _call_modelscope_chat(messages: list[dict[str, Any]], model: str) -> s
                 logger.warning(
                     "modelscope %s model=%s on first attempt, retrying once", type(exc).__name__, model
                 )
-                await asyncio.sleep(2.0)
+                await asyncio.sleep(1.0)
                 continue
             raise
     raise RuntimeError("modelscope call failed") from last_exc
@@ -332,17 +386,19 @@ async def _analyze_via_modelscope[ReportT: BaseModel](
     schema: type[ReportT],
     user_text: str,
     model: str | None,
+    thinking: bool | None = None,
 ) -> ReportT | str:
     """走 ModelScope 后端并解析为已有契约模型；失败返回面向用户的友好字符串（与 Gemini 路径一致）。"""
     if not settings.modelscope_api_key:
         return "⚠️ AI 模型配置错误，请联系开发者。"
     effective_model = model if (model and "/" in model) else settings.modelscope_model
-    schema_json = json.dumps(schema.model_json_schema(), ensure_ascii=False)
+    schema_json = _prompt_schema_json(schema)
     messages: list[dict[str, Any]] = [
         {
             "role": "system",
             "content": (
                 system_prompt
+                + _ALLERGEN_CHECK_SUFFIX
                 + "\n\nOutput ONLY a valid JSON object conforming to this JSON Schema "
                 "(no markdown fences, no commentary):\n"
                 + schema_json
@@ -360,7 +416,10 @@ async def _analyze_via_modelscope[ReportT: BaseModel](
         },
     ]
     try:
-        raw = await _call_modelscope_chat(messages, effective_model)
+        if thinking is not None:
+            raw = await _call_modelscope_chat(messages, effective_model, thinking=thinking)
+        else:
+            raw = await _call_modelscope_chat(messages, effective_model)
     except httpx.HTTPStatusError as exc:
         code = exc.response.status_code
         logger.exception(
@@ -442,7 +501,7 @@ async def _analyze_via_sensenova[ReportT: BaseModel](
     if not settings.sensenova_api_key:
         return "⚠️ AI 模型配置错误，请联系开发者。"
     effective_model = model or settings.sensenova_model
-    schema_json = json.dumps(schema.model_json_schema(), ensure_ascii=False)
+    schema_json = _prompt_schema_json(schema)
     messages: list[dict[str, Any]] = [
         {
             "role": "system",
@@ -574,6 +633,7 @@ async def analyze_menu_with_allergens(
     model: str | None = None,
     max_dim: int | None = None,
     provider: str | None = None,
+    thinking: bool | None = None,
 ) -> MenuReport | str:
     """分析菜单图片，返回结构化 MenuReport 对象。
 
@@ -588,12 +648,13 @@ async def analyze_menu_with_allergens(
 
     backend = _resolve_vision_backend(model, provider)
     if backend == "modelscope":
+        prompt_ms = _build_system_prompt(allergens, target_lang, home_currency, exchange_rate, grounding_context)
+        if thinking is not None:
+            return await _analyze_via_modelscope(
+                compressed, prompt_ms, MenuReport, "请分析这份菜单图片。", model, thinking=thinking
+            )
         return await _analyze_via_modelscope(
-            compressed,
-            _build_system_prompt(allergens, target_lang, home_currency, exchange_rate, grounding_context),
-            MenuReport,
-            "请分析这份菜单图片。",
-            model,
+            compressed, prompt_ms, MenuReport, "请分析这份菜单图片。", model
         )
     if backend == "sensenova":
         return await _analyze_via_sensenova(
@@ -772,10 +833,15 @@ async def _analyze_visual_once(
     prompt: str,
     model: str | None,
     provider: str | None,
+    thinking: bool | None = None,
 ) -> VisualReport | str:
     """在单一后端上执行一次视觉分析并解析为 VisualReport，失败返回友好字符串。"""
     backend = _resolve_vision_backend(model, provider)
     if backend == "modelscope":
+        if thinking is not None:
+            return await _analyze_via_modelscope(
+                compressed, prompt, VisualReport, "请分析这张图片。", model, thinking=thinking
+            )
         return await _analyze_via_modelscope(
             compressed, prompt, VisualReport, "请分析这张图片。", model
         )
@@ -879,6 +945,8 @@ async def analyze_visual(
     max_dim: int | None = None,
     provider: str | None = None,
     allow_fallback: bool = False,
+    thinking: bool | None = None,
+    fallback_budget_s: float = 100.0,
 ) -> VisualReport | str:
     """统一图片入口：自动判别 menu / dish / bill / unknown，填对应子报告。
 
@@ -908,12 +976,28 @@ async def analyze_visual(
     )
 
     if not allow_fallback:
+        if thinking is not None:
+            return await _analyze_visual_once(compressed, prompt, model, provider, thinking=thinking)
         return await _analyze_visual_once(compressed, prompt, model, provider)
 
+    start_t = time.monotonic()
     last_error = "⚠️ AI 解析失败，请稍后重试。"
     for cand_provider, cand_model in _visual_fallback_candidates(model, provider):
+        remaining = fallback_budget_s - (time.monotonic() - start_t)
+        if remaining <= 0:
+            logger.warning("visual fallback budget exhausted after %.1fs, stop chain", fallback_budget_s)
+            break
         try:
-            result = await _analyze_visual_once(compressed, prompt, cand_model, cand_provider)
+            coro = (
+                _analyze_visual_once(compressed, prompt, cand_model, cand_provider, thinking=thinking)
+                if thinking is not None
+                else _analyze_visual_once(compressed, prompt, cand_model, cand_provider)
+            )
+            result = await asyncio.wait_for(coro, timeout=min(remaining, 60.0))
+        except TimeoutError:
+            logger.warning("visual candidate timeout backend=%s model=%s", cand_provider, cand_model)
+            last_error = "⚠️ AI 服务响应超时，请稍后重试。"
+            continue
         except Exception:
             logger.exception("visual candidate raised backend=%s model=%s", cand_provider, cand_model)
             continue

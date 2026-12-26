@@ -267,6 +267,7 @@ async def _run_menu_analysis(
     user_id: int,
     vision_provider: str | None = None,
     vision_model: str | None = None,
+    thinking: bool | None = None,
 ) -> None:
     """后台任务：调用 AI 引擎分析菜单图片（失败自动切换备用后端，失败任务退配额）。"""
     import ai_engine
@@ -288,6 +289,7 @@ async def _run_menu_analysis(
             provider=vision_provider,
             model=vision_model,
             allow_fallback=True,
+            thinking=thinking,
         )
         if isinstance(result, str):
             update_analysis_task(menu_tasks, task_id, "failed", result)
@@ -359,6 +361,7 @@ async def menu_analyze(
     image: Annotated[UploadFile, File(...)],
     vision_provider: Annotated[str | None, Form()] = None,
     vision_model: Annotated[str | None, Form()] = None,
+    thinking: Annotated[str | None, Form()] = None,
 ) -> AnalyzeResponse:
     """上传菜单图片，启动异步分析任务。provider/model 仅调试选择，非法值按服务器默认。"""
     if vision_provider not in ("gemini", "modelscope", "sensenova"):
@@ -400,9 +403,22 @@ async def menu_analyze(
         )
 
     task_id = create_analysis_task(request.app.state.menu_tasks, user_id)
-    background_tasks.add_task(
-        _run_menu_analysis, request, task_id, image_bytes, user_id, vision_provider, vision_model
-    )
+    thinking_flag = True if thinking == "on" else (False if thinking == "off" else None)
+    if thinking_flag is not None:
+        background_tasks.add_task(
+            _run_menu_analysis,
+            request,
+            task_id,
+            image_bytes,
+            user_id,
+            vision_provider,
+            vision_model,
+            thinking=thinking_flag,
+        )
+    else:
+        background_tasks.add_task(
+            _run_menu_analysis, request, task_id, image_bytes, user_id, vision_provider, vision_model
+        )
 
     return AnalyzeResponse(task_id=task_id, status="queued")
 

@@ -196,6 +196,10 @@ function makePage(options = {}) {
   get("#provider-select").options = provBlock
     ? [...provBlock[1].matchAll(/<option[^>]*value="([^"]*)"[^>]*>/g)].map((m) => ({ value: m[1] }))
     : [];
+  const thinkBlock = html.match(/<select[^>]*id="thinking-select"[^>]*>([\s\S]*?)<\/select>/);
+  get("#thinking-select").options = thinkBlock
+    ? [...thinkBlock[1].matchAll(/<option[^>]*value="([^"]*)"[^>]*>/g)].map((m) => ({ value: m[1] }))
+    : [];
   // Seed data-i18n / placeholder / aria nodes from the real HTML so applyStaticI18n is truly exercised.
   for (const m of html.matchAll(/<([a-zA-Z0-9]+)([^>]*)>/g)) {
     const tagName = m[1];
@@ -1041,7 +1045,7 @@ scenario("后端返回 failed 任务时前端展示错误且不渲染详情、�
   p.fireFile();
   for (let i = 0; i < 8; i++) {
     await p.flush();
-    p.fireTimeout(1200);
+    p.fireTimeout(800);
   }
   await p.flush();
   assert(p.get("#error-box").hidden === false, "失败时应显示错误框");
@@ -1178,6 +1182,71 @@ scenario("菜品背景：菜品已删除返回 404 时展示不可用提示且�
   await p.flush();
   assert(slot.innerHTML.includes(zh.dish_lore_unsupported), "404 应展示不可用提示: " + slot.innerHTML);
   assert(!slot.innerHTML.includes("data-lore-retry"), "404 不应出现重试按钮");
+});
+
+scenario("思考模式开关：三态选项、本地持久化与失效缓存清理", async () => {
+  const p = makePage({ storedLang: "en" });
+  await p.flush();
+  const sel = p.get("#thinking-select");
+  assert(sel.options.length === 3, "思考开关应为 3 个选项");
+  assert(sel.options.map((o) => o.value).join(",") === ",off,on", "选项值应为 '', off, on");
+  const offOpt = p.i18nNodes.find((n) => n.getAttribute("data-i18n") === "thinking_off");
+  assert(offOpt && offOpt.textContent === en.thinking_off, "思考关闭文案应随语言渲染");
+
+  p.fireChange(sel, "off");
+  eq(p.store.get("tmb.thinking"), "off", "选 off 应写入 localStorage");
+  p.fireChange(sel, "on");
+  eq(p.store.get("tmb.thinking"), "on", "选 on 应写入 localStorage");
+  p.fireChange(sel, "");
+  assert(!p.store.has("tmb.thinking"), "选默认应移除 localStorage 项");
+
+  const persisted = makePage({ storedLang: "en", initialStore: { "tmb.thinking": "off" } });
+  await persisted.flush();
+  eq(persisted.get("#thinking-select").value, "off", "重开页面应恢复 off 选择");
+
+  const bad = makePage({ storedLang: "en", initialStore: { "tmb.thinking": "weird" } });
+  await bad.flush();
+  assert(!bad.store.has("tmb.thinking"), "非法本地思考选项应清除");
+  eq(bad.get("#thinking-select").value, "", "非法值清除后回到默认");
+});
+
+scenario("点餐话术前端缓存：二次展开秒出不重发请求，切语言换 key 后重新生成", async () => {
+  const report = makeMenuReport();
+  const p = makePage({
+    storedLang: "zh",
+    profile: { allergen_list: "Peanut", target_language: "zh" },
+    sessionDetail: { id: 21, report, result_text: "" },
+    phraseResponse: {
+      phrase_text: "fb",
+      local_language_code: "th",
+      local_language_name: "Thai",
+      user_language_code: "zh",
+      items: [{ original_name: "ต้มยำกุ้ง", local_text: "ขอต้มยำ", transliteration: "", english_text: "Tom yum please", user_text: "请给我冬阴功" }],
+      allergy_card: null,
+    },
+  });
+  await p.flush();
+  p.openSession(21);
+  await p.flush();
+  const slot = new El("div");
+  const phraseBtn = { dataset: { phrase: "1" }, closest: (sel) => (sel === ".dish" ? { querySelector: () => slot } : null) };
+  const orderCount = () => p.requests.filter((r) => r.url === "/api/v1/dishes/21/1/order" && r.method === "POST").length;
+
+  clickDetail(p, { "[data-phrase]": phraseBtn });
+  await p.flush();
+  eq(orderCount(), 1, "首次展开应请求一次接口");
+  assert(slot.innerHTML.includes("请给我冬阴功"), "首次结果应渲染");
+
+  slot.innerHTML = "cleared";
+  clickDetail(p, { "[data-phrase]": phraseBtn });
+  assert(slot.innerHTML.includes("请给我冬阴功"), "第二次展开应从缓存同步渲染");
+  eq(orderCount(), 1, "第二次展开不应重复请求接口");
+
+  p.fireChange(p.get("#ui-lang-select"), "en");
+  await p.flush();
+  clickDetail(p, { "[data-phrase]": phraseBtn });
+  await p.flush();
+  eq(orderCount(), 2, "界面语言变更导致缓存 key 变化后应重新生成");
 });
 
 const results = [];

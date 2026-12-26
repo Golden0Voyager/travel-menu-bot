@@ -57,6 +57,22 @@
     `/home/user/backups/profiles.db.20261226-153303.bak` (integrity_check ok).
   - Live verified on Hoody: real `analyze_visual(provider="sensenova", allow_fallback=False)` returned 3-dish menu
     report with translations/allergens in 13.2s; `/healthz` 200 local & public.
+- Merged and deployed PR #42 (`feat/fallback-order-sn`) to Hoody: live default fallback chain verified as
+  `ModelScope 1017 → SenseNova sensenova-6.9-flash → ModelScope Qwen4-35B-A3B → Gemini 3-flash-preview`.
+  Backups `/home/user/backups/travel_menu_bot-code.20261226-154950.tar.gz` and matching `.bak` DB backup.
+- Merged and deployed PR #43 (`feat/h5-sep-allergy`) to Hoody: H5 `local_text` is now a pure short ordering phrase
+  (no allergens forced in); `allergy_card` sits in a collapsible toggle (`phrase_allergy_toggle` in 30 langs),
+  default collapsed and omitted when null. Live check: item `ขอผัดไทยหนึ่งจานครับ` pure, allergy in separate card.
+- Vision speed & thinking control (`feat/vision-speed`, delivered in PR with this note):
+  - `MODELSCOPE_ENABLE_THINKING` (default `False` = fast non-thinking via `chat_template_kwargs.enable_thinking=False`,
+    `max_tokens=32768`, `temperature=0.2`) + allergen checklist boost (`_ALLERGEN_CHECK_SUFFIX`) on ModelScope prompts
+    (2-sample probe: ~8.7s → ~4.5s, allergen recall 83.3% → 100%). `MODELSCOPE_REQUEST_TIMEOUT` default 50s.
+  - Clean prompt JSON schema (`_prompt_schema_json` drops redundant title/default, keeps descriptions).
+  - Hard daily-quota 429 (`per day`) no longer retries in place; H5 fallback chain has `fallback_budget_s` (100s)
+    budget with `asyncio.wait_for` so chain finishes before H5 polling ceiling (180 × 0.8s = 144s).
+  - Small JPEG within `max_dim` skips re-encoding. H5 debug section adds `#thinking-select` (`""`/`off`/`on`,
+    persisted in `localStorage["tmb.thinking"]`, sent as form `thinking`, ModelScope-only), 5 i18n keys × 30 langs;
+    phrase results cached in memory (`phraseCache` keyed by session/seq/uiLang/allergens).
 - Gemini fallback model evaluation (2026-12-26 15:05 after clean reset, Model Scout stayed stopped):
   - Keep `gemini-3-flash-preview` as Gemini fallback: 2/2 parsed, allergen recall 83.3%, hidden miss 1/2, avg **8.48s**
     (3.6-flash also 83.3% but hidden miss 2/2 and avg 19.7s; 3.8-flash 0/2 503 high demand; 4-hydrogen 0/2 90s timeout).

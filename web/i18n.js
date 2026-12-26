@@ -294,7 +294,12 @@ window.TMB_I18N = {
       "destination": "Destination",
       "destination_placeholder": "e.g. Thailand, Bali, Tokyo",
       "destination_hint": "Used to infer the local language for ordering phrases and local tips.",
-      "phrase_allergy_toggle": "Allergy phrase for staff"
+      "phrase_allergy_toggle": "Allergy phrase for staff",
+      "thinking_mode_label": "Thinking mode",
+      "thinking_auto": "Use server default",
+      "thinking_off": "Off · Fast",
+      "thinking_on": "On · Detailed",
+      "thinking_hint": "Applies to ModelScope vision only. Fast mode adds an extra allergen-check prompt."
     },
     "zh": {
       "doc_title": "看菜单 · 旅行翻译",
@@ -438,7 +443,12 @@ window.TMB_I18N = {
       "destination": "旅游目的地",
       "destination_placeholder": "例如：泰国、巴厘岛、东京",
       "destination_hint": "用于推断点餐话术的当地语言与本地贴士。",
-      "phrase_allergy_toggle": "过敏原规避话术"
+      "phrase_allergy_toggle": "过敏原规避话术",
+      "thinking_mode_label": "思考模式",
+      "thinking_auto": "跟随服务器默认",
+      "thinking_off": "关闭思考 · 快速（推荐）",
+      "thinking_on": "开启思考 · 更细致",
+      "thinking_hint": "仅对 ModelScope 识图生效；关闭思考时使用快速模式并叠加强化过敏原提示。"
     },
     "zh-tw": {
       "doc_title": "看菜單 · 旅行翻譯",
@@ -582,7 +592,12 @@ window.TMB_I18N = {
       "destination": "旅遊目的地",
       "destination_placeholder": "例如：泰國、峇里島、東京",
       "destination_hint": "用於推斷點餐話術的當地語言與在地貼士。",
-      "phrase_allergy_toggle": "過敏原規避話術"
+      "phrase_allergy_toggle": "過敏原規避話術",
+      "thinking_mode_label": "思考模式",
+      "thinking_auto": "沿用伺服器預設",
+      "thinking_off": "關閉思考 · 快速（推薦）",
+      "thinking_on": "開啟思考 · 更細緻",
+      "thinking_hint": "僅對 ModelScope 識圖生效；關閉思考時使用快速模式並疊加強化過敏原提示。"
     },
     "ja": {
       "doc_title": "メニューを読む · 旅行翻訳",
@@ -726,7 +741,12 @@ window.TMB_I18N = {
       "destination": "旅行先",
       "destination_placeholder": "例：タイ、バリ島、東京",
       "destination_hint": "注文フレーズの現地語と現地のヒントの推定に使用します。",
-      "phrase_allergy_toggle": "アレルギー回避の言葉"
+      "phrase_allergy_toggle": "アレルギー回避の言葉",
+      "thinking_mode_label": "思考モード",
+      "thinking_auto": "サーバーの既定値を使う",
+      "thinking_off": "オフ · 高速（おすすめ）",
+      "thinking_on": "オン · 詳細分析",
+      "thinking_hint": "ModelScope 画像認識のみ対象。高速モードではアレルギー確認を強化します。"
     },
     "ko": {
       "doc_title": "메뉴 보기 · 여행 번역",
@@ -870,7 +890,12 @@ window.TMB_I18N = {
       "destination": "여행지",
       "destination_placeholder": "예: 태국, 발리, 도쿄",
       "destination_hint": "주문 문구의 현지 언어와 현지 팁을 추론하는 데 사용됩니다.",
-      "phrase_allergy_toggle": "알레르기 회피 문구"
+      "phrase_allergy_toggle": "알레르기 회피 문구",
+      "thinking_mode_label": "사고 모드",
+      "thinking_auto": "서버 기본값 사용",
+      "thinking_off": "끄기 · 빠름(추천)",
+      "thinking_on": "켜기 · 정밀 분석",
+      "thinking_hint": "ModelScope 이미지 인식에만 적용됩니다. 빠른 모드에서는 알레르기 확인을 강화합니다."
     },
     "es": {
       "doc_title": "Ver menú · Traducción de viaje",
@@ -1014,7 +1039,12 @@ window.TMB_I18N = {
       "destination": "Destino",
       "destination_placeholder": "p. ej., Tailandia, Bali, Tokio",
       "destination_hint": "Se usa para inferir el idioma local de las frases de pedido y consejos locales.",
-      "phrase_allergy_toggle": "Frase para evitar alérgenos"
+      "phrase_allergy_toggle": "Frase para evitar alérgenos",
+      "thinking_mode_label": "Modo de razonamiento",
+      "thinking_auto": "Usar el predeterminado del servidor",
+      "thinking_off": "Desactivado · Rápido",
+      "thinking_on": "Activado · Detallado",
+      "thinking_hint": "Solo para visión ModelScope. El modo rápido refuerza la detección de alérgenos."
     },
     "de": {
       "doc_title": "View Menu · Speisekarte übersetzen",
@@ -1158,7 +1188,12 @@ window.TMB_I18N = {
       "destination": "Reiseziel",
       "destination_placeholder": "z. B. Thailand, Bali, Tokio",
       "destination_hint": "Wird verwendet, um die Landessprache für Bestellformulierungen und lokale Tipps abzuleiten.",
-      "phrase_allergy_toggle": "Allergen-Hinweis für Personal"
+      "phrase_allergy_toggle": "Allergen-Hinweis für Personal",
+      "thinking_mode_label": "Denkmodus",
+      "thinking_auto": "Server-Standard verwenden",
+      "thinking_off": "Aus · Schnell (empfohlen)",
+      "thinking_on": "An · Gründlich",
+      "thinking_hint": "Nur für ModelScope-Bilderkennung. Schnellmodus prüft Allergene gezielt."
     },
     "fr": {
       "doc_title": "View Menu · Traduction de menu en voyage",
@@ -1302,7 +1337,12 @@ window.TMB_I18N = {
       "destination": "Destination",
       "destination_placeholder": "ex. : Thaïlande, Bali, Tokyo",
       "destination_hint": "Sert à déduire la langue locale des phrases de commande et des conseils locaux.",
-      "phrase_allergy_toggle": "Phrase allergies à éviter"
+      "phrase_allergy_toggle": "Phrase allergies à éviter",
+      "thinking_mode_label": "Mode réflexion",
+      "thinking_auto": "Utiliser le serveur par défaut",
+      "thinking_off": "Désactivé · Rapide",
+      "thinking_on": "Activé · Détaillé",
+      "thinking_hint": "S'applique à la vision ModelScope uniquement. Mode rapide avec contrôle allergène renforcé."
     },
     "ru": {
       "doc_title": "Меню · Перевод для путешествий",
@@ -1446,7 +1486,12 @@ window.TMB_I18N = {
       "destination": "Направление",
       "destination_placeholder": "напр. Таиланд, Бали, Токио",
       "destination_hint": "Используется для определения местного языка фраз заказа и местных подсказок.",
-      "phrase_allergy_toggle": "Фраза об аллергенах"
+      "phrase_allergy_toggle": "Фраза об аллергенах",
+      "thinking_mode_label": "Режим размышления",
+      "thinking_auto": "Сервер по умолчанию",
+      "thinking_off": "Выкл · Быстро",
+      "thinking_on": "Вкл · Подробнее",
+      "thinking_hint": "Только для зрения ModelScope. В быстром режиме усилена проверка аллергенов."
     },
     "it": {
       "doc_title": "Vedi menu · Traduzione da viaggio",
@@ -1590,7 +1635,12 @@ window.TMB_I18N = {
       "destination": "Destinazione",
       "destination_placeholder": "es. Thailandia, Bali, Tokyo",
       "destination_hint": "Usato per dedurre la lingua locale per le frasi d'ordine e i consigli locali.",
-      "phrase_allergy_toggle": "Frase allergeni da evitare"
+      "phrase_allergy_toggle": "Frase allergeni da evitare",
+      "thinking_mode_label": "Modalità ragionamento",
+      "thinking_auto": "Usa il predefinito del server",
+      "thinking_off": "Off · Veloce",
+      "thinking_on": "On · Dettagliato",
+      "thinking_hint": "Solo per visione ModelScope. Modalità veloce con controllo allergeni rafforzato."
     },
     "pt": {
       "doc_title": "Ver menu · Tradução de viagem",
@@ -1734,7 +1784,12 @@ window.TMB_I18N = {
       "destination": "Destino",
       "destination_placeholder": "ex.: Tailândia, Bali, Tóquio",
       "destination_hint": "Usado para inferir o idioma local das frases de pedido e dicas locais.",
-      "phrase_allergy_toggle": "Frase sobre alérgenos"
+      "phrase_allergy_toggle": "Frase sobre alérgenos",
+      "thinking_mode_label": "Modo de raciocínio",
+      "thinking_auto": "Usar o padrão do servidor",
+      "thinking_off": "Desativado · Rápido",
+      "thinking_on": "Ativado · Detalhado",
+      "thinking_hint": "Aplica-se apenas à visão ModelScope. Modo rápido com verificação extra de alérgenos."
     },
     "nl": {
       "doc_title": "View Menu · Menukaart vertalen",
@@ -1878,7 +1933,12 @@ window.TMB_I18N = {
       "destination": "Bestemming",
       "destination_placeholder": "bijv. Thailand, Bali, Tokio",
       "destination_hint": "Gebruikt om de lokale taal voor bestelzinnen en lokale tips af te leiden.",
-      "phrase_allergy_toggle": "Allergie-zin voor personeel"
+      "phrase_allergy_toggle": "Allergie-zin voor personeel",
+      "thinking_mode_label": "Denkmodus",
+      "thinking_auto": "Serverstandaard gebruiken",
+      "thinking_off": "Uit · Snel (aanbevolen)",
+      "thinking_on": "Aan · Grondig",
+      "thinking_hint": "Alleen voor ModelScope-beeldherkenning. Snelle modus controleert allergenen extra."
     },
     "pl": {
       "doc_title": "Zobacz menu · Tłumacz podróżny",
@@ -2022,7 +2082,12 @@ window.TMB_I18N = {
       "destination": "Cel podróży",
       "destination_placeholder": "np. Tajlandia, Bali, Tokio",
       "destination_hint": "Używane do rozpoznania lokalnego języka fraz zamówień i lokalnych wskazówek.",
-      "phrase_allergy_toggle": "Komunikat o alergenach"
+      "phrase_allergy_toggle": "Komunikat o alergenach",
+      "thinking_mode_label": "Tryb rozumowania",
+      "thinking_auto": "Użyj domyślnego serwera",
+      "thinking_off": "Wył. · Szybki",
+      "thinking_on": "Wł. · Dokładny",
+      "thinking_hint": "Dotyczy tylko ModelScope. Szybki tryb wzmacnia sprawdzanie alergenów."
     },
     "sv": {
       "doc_title": "View Menu · Översätt menyn",
@@ -2166,7 +2231,12 @@ window.TMB_I18N = {
       "destination": "Resmål",
       "destination_placeholder": "t.ex. Thailand, Bali, Tokyo",
       "destination_hint": "Används för att avgöra lokalt språk för beställningsfraser och lokala tips.",
-      "phrase_allergy_toggle": "Allergiformulering"
+      "phrase_allergy_toggle": "Allergiformulering",
+      "thinking_mode_label": "Tänkläge",
+      "thinking_auto": "Använd serverns standard",
+      "thinking_off": "Av · Snabbt läge",
+      "thinking_on": "På · Noggrant",
+      "thinking_hint": "Gäller endast ModelScope-bildigenkänning. Snabbläge förstärker allergenkontrollen."
     },
     "da": {
       "doc_title": "View Menu · Oversæt menukortet",
@@ -2310,7 +2380,12 @@ window.TMB_I18N = {
       "destination": "Rejsemål",
       "destination_placeholder": "f.eks. Thailand, Bali, Tokyo",
       "destination_hint": "Bruges til at udlede det lokale sprog til bestillingsfraser og lokale tips.",
-      "phrase_allergy_toggle": "Allergi-besked"
+      "phrase_allergy_toggle": "Allergi-besked",
+      "thinking_mode_label": "Tænketilstand",
+      "thinking_auto": "Brug serverens standard",
+      "thinking_off": "Fra · Hurtig",
+      "thinking_on": "Til · Grundig",
+      "thinking_hint": "Kun for ModelScope billedgenkendelse. Hurtig tilstand forstærker allergen-tjek."
     },
     "no": {
       "doc_title": "View Menu · Oversett menyen",
@@ -2454,7 +2529,12 @@ window.TMB_I18N = {
       "destination": "Reisedestinasjon",
       "destination_placeholder": "f.eks. Thailand, Bali, Tokyo",
       "destination_hint": "Brukes til å utlede lokalt språk for bestillingsfraser og lokale tips.",
-      "phrase_allergy_toggle": "Allerginotat"
+      "phrase_allergy_toggle": "Allerginotat",
+      "thinking_mode_label": "Tenkemodus",
+      "thinking_auto": "Bruk serverens standard",
+      "thinking_off": "Av · Rask",
+      "thinking_on": "På · Grundig",
+      "thinking_hint": "Gjelder kun ModelScope bildegjenkjenning. Rask modus forsterker allergenkontroll."
     },
     "fi": {
       "doc_title": "Näytä menu · Matkakääntäjä",
@@ -2598,7 +2678,12 @@ window.TMB_I18N = {
       "destination": "Matkakohde",
       "destination_placeholder": "esim. Thaimaa, Bali, Tokio",
       "destination_hint": "Käytetään tilauslauseiden paikallisen kielen ja paikallisten vinkkien päättelemiseen.",
-      "phrase_allergy_toggle": "Allergiahuomautus"
+      "phrase_allergy_toggle": "Allergiahuomautus",
+      "thinking_mode_label": "Päättelytila",
+      "thinking_auto": "Käytä palvelimen oletusta",
+      "thinking_off": "Pois · Nopea",
+      "thinking_on": "Päällä · Tarkka",
+      "thinking_hint": "Koskee vain ModelScope-kuvantunnistusta. Nopea tila vahvistaa allergioiden tarkistusta."
     },
     "cs": {
       "doc_title": "Zobrazit menu · Cestovní překladač",
@@ -2742,7 +2827,12 @@ window.TMB_I18N = {
       "destination": "Cíl cesty",
       "destination_placeholder": "např. Thajsko, Bali, Tokio",
       "destination_hint": "Slouží k určení místního jazyka objednávacích frází a místních tipů.",
-      "phrase_allergy_toggle": "Upozornění na alergeny"
+      "phrase_allergy_toggle": "Upozornění na alergeny",
+      "thinking_mode_label": "Režim uvažování",
+      "thinking_auto": "Použít výchozí serveru",
+      "thinking_off": "Vyp · Rychlý",
+      "thinking_on": "Zap · Důkladný",
+      "thinking_hint": "Platí jen pro ModelScope. Rychlý režim zesiluje kontrolu alergenů."
     },
     "hu": {
       "doc_title": "Menü megtekintése · Utazási fordító",
@@ -2886,7 +2976,12 @@ window.TMB_I18N = {
       "destination": "Úti cél",
       "destination_placeholder": "pl. Thaiföld, Bali, Tokió",
       "destination_hint": "Az ételrendelési mondatok helyi nyelvének és helyi tippeknek a meghatározásához.",
-      "phrase_allergy_toggle": "Allergia-figyelmeztetés"
+      "phrase_allergy_toggle": "Allergia-figyelmeztetés",
+      "thinking_mode_label": "Gondolkodási mód",
+      "thinking_auto": "A kiszolgáló alapértelmezése",
+      "thinking_off": "Ki · Gyors mód",
+      "thinking_on": "Be · Alapos mód",
+      "thinking_hint": "Csak ModelScope képfelismerésre. Gyors módban erősebb allergén-ellenőrzés."
     },
     "el": {
       "doc_title": "Δες μενού · Μεταφραστής ταξιδιού",
@@ -3030,7 +3125,12 @@ window.TMB_I18N = {
       "destination": "Προορισμός",
       "destination_placeholder": "π.χ. Ταϊλάνδη, Μπαλί, Τόκιο",
       "destination_hint": "Χρησιμοποιείται για τον προσδιορισμό της τοπικής γλώσσας των φράσεων παραγγελίας και τοπικών συμβουλών.",
-      "phrase_allergy_toggle": "Αποφυγή αλλεργιογόνων"
+      "phrase_allergy_toggle": "Αποφυγή αλλεργιογόνων",
+      "thinking_mode_label": "Λειτουργία σκέψης",
+      "thinking_auto": "Προεπιλογή διακομιστή",
+      "thinking_off": "Ανενεργό · Γρήγορα",
+      "thinking_on": "Ενεργό · Αναλυτικά",
+      "thinking_hint": "Μόνο για όραση ModelScope. Η γρήγορη λειτουργία ενισχύει τον έλεγχο αλλεργιογόνων."
     },
     "tr": {
       "doc_title": "Menüyü gör · Seyahat çevirmeni",
@@ -3174,7 +3274,12 @@ window.TMB_I18N = {
       "destination": "Varış noktası",
       "destination_placeholder": "örn. Tayland, Bali, Tokyo",
       "destination_hint": "Sipariş ifadelerinin yerel dilini ve yerel ipuçlarını çıkarmak için kullanılır.",
-      "phrase_allergy_toggle": "Alerjen kaçınma ifadesi"
+      "phrase_allergy_toggle": "Alerjen kaçınma ifadesi",
+      "thinking_mode_label": "Düşünme modu",
+      "thinking_auto": "Sunucu varsayılanını kullan",
+      "thinking_off": "Kapalı · Hızlı",
+      "thinking_on": "Açık · Detaylı",
+      "thinking_hint": "Yalnızca ModelScope görüntü için geçerlidir. Hızlı mod alerjen kontrolünü güçlendirir."
     },
     "uk": {
       "doc_title": "Меню · Переклад для подорожей",
@@ -3318,7 +3423,12 @@ window.TMB_I18N = {
       "destination": "Напрямок",
       "destination_placeholder": "напр. Таїланд, Балі, Токіо",
       "destination_hint": "Використовується для визначення місцевої мови фраз замовлення та місцевих порад.",
-      "phrase_allergy_toggle": "Фраза про алергени"
+      "phrase_allergy_toggle": "Фраза про алергени",
+      "thinking_mode_label": "Режим мислення",
+      "thinking_auto": "Сервер за замовчуванням",
+      "thinking_off": "Вимк · Швидко",
+      "thinking_on": "Увімк · Детально",
+      "thinking_hint": "Лише для ModelScope. Швидкий режим підсилює перевірку алергенів."
     },
     "ar": {
       "doc_title": "قائمة الطعام · ترجمة للسفر",
@@ -3462,7 +3572,12 @@ window.TMB_I18N = {
       "destination": "الوجهة",
       "destination_placeholder": "مثل: تايلاند، بالي، طوكيو",
       "destination_hint": "يُستخدم لاستنتاج اللغة المحلية لعبارات الطلب والنصائح المحلية.",
-      "phrase_allergy_toggle": "عبارة تجنب الحساسية"
+      "phrase_allergy_toggle": "عبارة تجنب الحساسية",
+      "thinking_mode_label": "وضع التفكير",
+      "thinking_auto": "استخدام خادم النظام الافتراضي",
+      "thinking_off": "إيقاف · سريع",
+      "thinking_on": "تشغيل · تفصيلي",
+      "thinking_hint": "ينطبق فقط على ModelScope. الوضع السريع يعزز فحص مسببات الحساسية."
     },
     "he": {
       "doc_title": "תפריט · תרגום לטיולים",
@@ -3606,7 +3721,12 @@ window.TMB_I18N = {
       "destination": "יעד",
       "destination_placeholder": "לדוגמה: תאילנד, באלי, טוקיו",
       "destination_hint": "משמש לזיהוי השפה המקומית של ניסוחי הזמנה וטיפים מקומיים.",
-      "phrase_allergy_toggle": "משפט הימנעות מאלרגנים"
+      "phrase_allergy_toggle": "משפט הימנעות מאלרגנים",
+      "thinking_mode_label": "מצב חשיבה",
+      "thinking_auto": "ברירת המחדל של השרת",
+      "thinking_off": "כבוי · מהיר",
+      "thinking_on": "פעיל · מפורט",
+      "thinking_hint": "חל רק על ModelScope. המצב המהיר מחזק בדיקת אלרגנים."
     },
     "hi": {
       "doc_title": "मेन्यू · यात्रा अनुवाद",
@@ -3750,7 +3870,12 @@ window.TMB_I18N = {
       "destination": "गंतव्य",
       "destination_placeholder": "जैसे: थाईलैंड, बाली, टोक्यो",
       "destination_hint": "ऑर्डर वाक्यों की स्थानीय भाषा और स्थानीय सुझावों का अनुमान लगाने के लिए उपयोग किया जाता है।",
-      "phrase_allergy_toggle": "एलर्जी से बचने का वाक्य"
+      "phrase_allergy_toggle": "एलर्जी से बचने का वाक्य",
+      "thinking_mode_label": "विचार मोड",
+      "thinking_auto": "सर्वर डिफ़ॉल्ट इस्तेमाल करें",
+      "thinking_off": "बंद · तेज़",
+      "thinking_on": "चालू · विस्तृत",
+      "thinking_hint": "केवल ModelScope दृष्टि पर लागू। तेज़ मोड में एलर्जी जांच मजबूत होती है।"
     },
     "vi": {
       "doc_title": "Xem thực đơn · Dịch khi du lịch",
@@ -3894,7 +4019,12 @@ window.TMB_I18N = {
       "destination": "Điểm đến",
       "destination_placeholder": "ví dụ: Thái Lan, Bali, Tokyo",
       "destination_hint": "Dùng để suy ra ngôn ngữ địa phương cho câu gọi món và mẹo địa phương.",
-      "phrase_allergy_toggle": "Câu tránh dị ứng"
+      "phrase_allergy_toggle": "Câu tránh dị ứng",
+      "thinking_mode_label": "Chế độ suy nghĩ",
+      "thinking_auto": "Dùng mặc định của máy chủ",
+      "thinking_off": "Tắt · Nhanh",
+      "thinking_on": "Bật · Chi tiết",
+      "thinking_hint": "Chỉ áp dụng cho ModelScope. Chế độ nhanh tăng cường kiểm tra dị ứng."
     },
     "th": {
       "doc_title": "ดูเมนู · แปลภาษาเพื่อการเดินทาง",
@@ -4038,7 +4168,12 @@ window.TMB_I18N = {
       "destination": "จุดหมายปลายทาง",
       "destination_placeholder": "เช่น ไทย บาหลี โตเกียว",
       "destination_hint": "ใช้เพื่ออนุมานภาษาท้องถิ่นของวลาสั่งอาหารและเคล็ดลับท้องถิ่น",
-      "phrase_allergy_toggle": "ประโยคหลีกเลี่ยงสารก่อภูมิแพ้"
+      "phrase_allergy_toggle": "ประโยคหลีกเลี่ยงสารก่อภูมิแพ้",
+      "thinking_mode_label": "โหมดการคิด",
+      "thinking_auto": "ใช้ค่าเริ่มต้นของเซิร์ฟเวอร์",
+      "thinking_off": "ปิดการคิด · เร็ว",
+      "thinking_on": "เปิดการคิด · ละเอียด",
+      "thinking_hint": "ใช้กับ ModelScope เท่านั้น โหมดเร็วเสริมการตรวจสารก่อภูมิแพ้"
     },
     "id": {
       "doc_title": "Lihat Menu · Terjemahan Perjalanan",
@@ -4182,7 +4317,12 @@ window.TMB_I18N = {
       "destination": "Tujuan perjalanan",
       "destination_placeholder": "mis. Thailand, Bali, Tokyo",
       "destination_hint": "Digunakan untuk menyimpulkan bahasa lokal frasa pemesanan dan tips lokal.",
-      "phrase_allergy_toggle": "Kalimat hindari alergen"
+      "phrase_allergy_toggle": "Kalimat hindari alergen",
+      "thinking_mode_label": "Mode berpikir",
+      "thinking_auto": "Gunakan default server",
+      "thinking_off": "Mati · Cepat",
+      "thinking_on": "Aktif · Detail",
+      "thinking_hint": "Hanya untuk visi ModelScope. Mode cepat memperkuat pemeriksaan alergen."
     },
     "ms": {
       "doc_title": "Lihat Menu · Terjemahan Perjalanan",
@@ -4326,7 +4466,12 @@ window.TMB_I18N = {
       "destination": "Destinasi perjalanan",
       "destination_placeholder": "cth. Thailand, Bali, Tokyo",
       "destination_hint": "Digunakan untuk membuat kesimpulan bahasa tempatan bagi frasa pesanan dan tip tempatan.",
-      "phrase_allergy_toggle": "Ayat elak alergen"
+      "phrase_allergy_toggle": "Ayat elak alergen",
+      "thinking_mode_label": "Mod fikiran",
+      "thinking_auto": "Guna lalai pelayan",
+      "thinking_off": "Mati · Laju",
+      "thinking_on": "Hidup · Terperinci",
+      "thinking_hint": "Hanya untuk penglihatan ModelScope. Mod laju memperkukuh semakan alergen."
     },
     "tl": {
       "doc_title": "Tingnan ang Menu · Pagsasalin sa Paglalakbay",
@@ -4470,7 +4615,12 @@ window.TMB_I18N = {
       "destination": "Pupunta",
       "destination_placeholder": "hal. Thailand, Bali, Tokyo",
       "destination_hint": "Ginagamit upang matukoy ang lokal na wika ng mga pariralang pang-order at lokal na tip.",
-      "phrase_allergy_toggle": "Salitang iwas-allergy"
+      "phrase_allergy_toggle": "Salitang iwas-allergy",
+      "thinking_mode_label": "Thinking mode",
+      "thinking_auto": "Gamitin ang default ng server",
+      "thinking_off": "Off · Mabilis",
+      "thinking_on": "On · Detalyado",
+      "thinking_hint": "Para lang sa ModelScope. Ang fast mode ay nagpapatibay ng allergy check."
     }
   },
   "tips": {

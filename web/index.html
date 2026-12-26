@@ -208,6 +208,12 @@ html[dir="rtl"] .back span[aria-hidden="true"]{display:inline-block;transform:sc
         <option value="sensenova:sensenova-6.9-flash">SenseNova 6.9 Flash</option>
         <option value="gemini" data-i18n="provider_gemini">Gemini（需可访问 Google）</option>
       </select>
+      <label class="section-title" for="thinking-select" style="margin-top:10px" data-i18n="thinking_mode_label">思考模式</label>
+      <select id="thinking-select" aria-label="思考模式" data-i18n-aria-label="thinking_mode_label">
+        <option value="" data-i18n="thinking_auto">跟随服务器默认</option>
+        <option value="off" data-i18n="thinking_off">关闭思考 · 快速（推荐）</option>
+        <option value="on" data-i18n="thinking_on">开启思考 · 更细致</option>
+      </select>
       <p class="hint" style="text-align:start" data-i18n="provider_hint">仅对本设备生效，切换后下一次拍照解析时生效。ModelScope 选项较慢（约 10–70 秒）。</p>
       <h2 class="section-title" data-i18n="account">账号</h2>
       <div class="card">
@@ -983,6 +989,7 @@ html[dir="rtl"] .back span[aria-hidden="true"]{display:inline-block;transform:sc
   var SPICE = ["", "spice_mild", "spice_medium", "spice_hot"];
   var STEPS = ["step_ocr", "step_translate", "step_hidden", "step_allergen", "step_report"];
   var PROVIDER_KEY = "tmb.provider";
+  var THINKING_KEY = "tmb.thinking";
   var DEVICE_KEY = "tmb.device";
   var ACCESS_KEY = "tmb.access";
   var REFRESH_KEY = "tmb.refresh";
@@ -994,6 +1001,7 @@ html[dir="rtl"] .back span[aria-hidden="true"]{display:inline-block;transform:sc
   var selected = [];
   var currentSessionId = null;
   var loreCache = Object.create(null);
+  var phraseCache = Object.create(null);
   var lorePending = Object.create(null);
   var lastTab = "home";
   var loadingTimer = null;
@@ -1580,6 +1588,8 @@ html[dir="rtl"] .back span[aria-hidden="true"]{display:inline-block;transform:sc
         fd.append("vision_provider", parts[0]);
         if (parts.length > 1) fd.append("vision_model", parts.slice(1).join(":"));
       }
+      var thMode = localStorage.getItem(THINKING_KEY) || "";
+      if (thMode) fd.append("thinking", thMode);
       var headers = {};
       var token = localStorage.getItem(ACCESS_KEY);
       if (token) headers.Authorization = "Bearer " + token;
@@ -1605,8 +1615,8 @@ html[dir="rtl"] .back span[aria-hidden="true"]{display:inline-block;transform:sc
     var tries = 0;
     function step() {
       tries += 1;
-      if (tries > 120) return Promise.reject(new Error(t("timeout_retry")));
-      return sleep(1200).then(function () {
+      if (tries > 180) return Promise.reject(new Error(t("timeout_retry")));
+      return sleep(800).then(function () {
         return api("/api/v1/menu/analyze/" + taskId);
       }).then(function (s) {
         if (s.status === "completed") return s;
@@ -1905,11 +1915,21 @@ html[dir="rtl"] .back span[aria-hidden="true"]{display:inline-block;transform:sc
     loadDishLore(dishEl, btn.dataset.lore);
   }
 
+  function phraseKey(sessionId, seq) {
+    return sessionId + ":" + seq + ":" + uiLang + ":" + ((profile && profile.allergen_list) || "");
+  }
+
   function loadPhrase(dishEl, seq) {
     var slot = dishEl.querySelector(".phrase-slot");
     if (!currentSessionId) { toast(t("phrase_unsupported")); return; }
+    var reqKey = phraseKey(currentSessionId, seq);
+    if (phraseCache[reqKey]) {
+      slot.innerHTML = renderPhrase(phraseCache[reqKey]);
+      return;
+    }
     slot.innerHTML = '<div class="phrase">' + esc(t("generating")) + "</div>";
     api("/api/v1/dishes/" + currentSessionId + "/" + seq + "/order", { method: "POST" }).then(function (d) {
+      phraseCache[reqKey] = d;
       slot.innerHTML = renderPhrase(d);
     }).catch(function (e) {
       slot.innerHTML = '<div class="phrase">' + esc(e && e.message ? e.message : t("generate_failed")) + "</div>";
@@ -1988,6 +2008,20 @@ html[dir="rtl"] .back span[aria-hidden="true"]{display:inline-block;transform:sc
       ? providerSelect.selectedOptions[0].textContent
       : providerSelect.value;
     toast(t("provider_switched", { name: optionText }));
+  });
+  var thinkingSelect = $("#thinking-select");
+  var savedThinking = localStorage.getItem(THINKING_KEY) || "";
+  var validThinking = [];
+  var thinkingOpts = thinkingSelect.options || [];
+  for (var ti = 0; ti < thinkingOpts.length; ti++) validThinking.push(thinkingOpts[ti].value);
+  if (savedThinking && validThinking.length && validThinking.indexOf(savedThinking) === -1) {
+    localStorage.removeItem(THINKING_KEY);
+    savedThinking = "";
+  }
+  thinkingSelect.value = savedThinking;
+  thinkingSelect.addEventListener("change", function () {
+    if (thinkingSelect.value) localStorage.setItem(THINKING_KEY, thinkingSelect.value);
+    else localStorage.removeItem(THINKING_KEY);
   });
 
   $("#btn-save").addEventListener("click", saveProfile);
