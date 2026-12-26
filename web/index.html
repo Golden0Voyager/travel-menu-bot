@@ -90,7 +90,12 @@ main{flex:1;padding:0 18px 78px}
  .phrase-row.local .phrase-text{font-weight:600}
  .phrase-translit{font-size:12px;color:var(--muted);font-style:italic}
  .phrase-dish{font-size:12px;font-weight:600}
- .phrase-allergy{padding-top:8px;border-top:1px solid rgba(0,0,0,.08)}
+ .phrase-allergy-block{margin-top:10px}
+.phrase-allergy-toggle{width:100%;display:flex;align-items:center;justify-content:space-between;gap:8px;min-height:44px;padding:10px 12px;border-radius:10px;border:1px solid var(--line-soft);background:var(--caution-bg);color:var(--caution);font-size:14px;font-weight:600;cursor:pointer;text-align:start}
+.phrase-allergy-chevron{display:inline-block;transition:transform .15s;font-size:14px;line-height:1}
+.phrase-allergy-toggle[aria-expanded="true"] .phrase-allergy-chevron{transform:rotate(90deg)}
+.phrase-allergy-slot[hidden]{display:none}
+.phrase-allergy-card{margin-top:8px;border:1px solid var(--line-soft)}
 .sub-title{font-size:12.5px;color:var(--muted);font-weight:600;margin:18px 2px 8px}
 .overlay{position:fixed;inset:0;background:var(--bg);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px;z-index:50}
 .overlay.hidden{display:none}
@@ -1785,10 +1790,23 @@ html[dir="rtl"] .back span[aria-hidden="true"]{display:inline-block;transform:sc
       if (items.length > 1 && item.original_name) html += '<div class="phrase-dish">' + esc(item.original_name) + "</div>";
       html += phraseBlockHtml(item, localLabel, userLabel, showUser);
     });
+    html += "</div>";
     if (d.allergy_card) {
-      html += '<div class="phrase-allergy"><div class="phrase-dish">⚠ ' + esc(t("contains_allergens")) + "</div>" + phraseBlockHtml(d.allergy_card, localLabel, userLabel, showUser) + "</div>";
+      html += '<div class="phrase-allergy-block"><button type="button" class="phrase-allergy-toggle" data-phrase-allergy="1" aria-expanded="false">' +
+        "<span>⚠️ " + esc(t("phrase_allergy_toggle")) + '</span><span class="phrase-allergy-chevron" aria-hidden="true">▸</span></button>' +
+        '<div class="phrase-allergy-slot" hidden><div class="phrase phrase-card phrase-allergy-card">' +
+        phraseBlockHtml(d.allergy_card, localLabel, userLabel, showUser) + "</div></div></div>";
     }
-    return html + "</div>";
+    return html;
+  }
+
+  function togglePhraseAllergy(btn) {
+    var wrap = btn && btn.closest ? btn.closest(".phrase-allergy-block") : null;
+    var body = wrap && wrap.querySelector ? wrap.querySelector(".phrase-allergy-slot") : null;
+    if (!body) return;
+    var expanded = btn.getAttribute("aria-expanded") === "true";
+    body.hidden = expanded;
+    btn.setAttribute("aria-expanded", expanded ? "false" : "true");
   }
 
   function loreKey(sessionId, seq) {
@@ -2018,6 +2036,8 @@ html[dir="rtl"] .back span[aria-hidden="true"]{display:inline-block;transform:sc
   $("#detail-body").addEventListener("click", function (e) {
     var b = e.target.closest("[data-phrase]");
     if (b) { loadPhrase(b.closest(".dish"), b.dataset.phrase); return; }
+    var allergyBtn = e.target.closest("[data-phrase-allergy]");
+    if (allergyBtn) { togglePhraseAllergy(allergyBtn); return; }
     var loreBtn = e.target.closest("[data-lore]");
     if (loreBtn) { toggleDishLore(loreBtn); return; }
     var retry = e.target.closest("[data-lore-retry]");
