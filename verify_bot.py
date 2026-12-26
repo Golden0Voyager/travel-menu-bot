@@ -6391,6 +6391,46 @@ def test_services_phrase_generator_prompt():
     assert "Japanese" in prompt
     for keyword in ("local_text", "transliteration", "english_text", "user_text", "allergy_card"):
         assert keyword in prompt
+    # 点单句与过敏原话术必须拆分：点单句不含过敏原，过敏原统一放入 allergy_card
+    assert "NEVER put allergen" in prompt
+    assert "NEVER include allergens" in prompt
+    assert "EVERY allergen" in prompt
+    assert "every local_text MUST mention" not in prompt
+    assert "including the dish name and every allergen" not in prompt
+
+
+def test_phrase_render_separates_ordering_and_allergy_sections():
+    """_render_phrase_text 也应先输出纯点单段落、再单独输出过敏卡段落。"""
+    from services.phrase_generator import PhraseBlock, PhraseItem, PhraseResult, _render_phrase_text
+
+    r = PhraseResult(
+        local_language_code="th",
+        local_language_name="Thai",
+        user_language_code="zh",
+        user_language_name="Simplified Chinese",
+        items=[
+            PhraseItem(
+                original_name="Pad Thai",
+                local_text="ขอผัดไทยหนึ่งจานค่ะ",
+                transliteration="kho phat thai nueng chan kha",
+                english_text="One Pad Thai, please.",
+                user_text="请给我一份泰式炒河粉。",
+            )
+        ],
+        allergy_card=PhraseBlock(
+            local_text="ฉันแพ้กุ้งและถั่วลิสง",
+            transliteration="chan phae kung lae thua lisong",
+            english_text="I am allergic to shrimp and peanuts.",
+            user_text="我对虾和花生过敏。",
+        ),
+    )
+    txt = _render_phrase_text(r)
+    sections = txt.split("\n\n")
+    assert len(sections) == 2
+    assert "ขอผัดไทยหนึ่งจานค่ะ" in sections[0]
+    assert "虾" not in sections[0] and "shrimp" not in sections[0].lower()
+    assert sections[1].startswith("⚠️")
+    assert "我对虾和花生过敏。" in sections[1]
 
 
 def test_services_phrase_generator_trilingual_success(monkeypatch):
@@ -6405,17 +6445,17 @@ def test_services_phrase_generator_trilingual_success(monkeypatch):
         "items": [
             {
                 "original_name": "ต้มยำกุ้ง",
-                "local_text": "ขอสั่งต้มยำกุ้ง ไม่ใส่ถั่วลิสง",
-                "transliteration": "kho sang tom yam kung",
-                "english_text": "I'd like tom yum kung, no peanuts.",
-                "user_text": "トリュフ入りトムヤムクンをください。ピーナッツ抜きで。",
+                "local_text": "ขอต้มยำกุ้งหนึ่งจานค่ะ",
+                "transliteration": "kho tom yam kung nueng chan kha",
+                "english_text": "One tom yum kung, please.",
+                "user_text": "请给我一份冬阴功汤。",
             }
         ],
         "allergy_card": {
-            "local_text": "ฉันแพ้ถั่วลิสง",
-            "transliteration": "chan phae thua lisong",
-            "english_text": "I am allergic to peanuts.",
-            "user_text": "ピーナッツアレルギーがあります。",
+            "local_text": "ฉันแพ้ถั่วลิสง ไม่ใส่ถั่วลิสงนะคะ",
+            "transliteration": "chan phae thua lisong mai sai thua lisong na kha",
+            "english_text": "I am allergic to peanuts. Please do not add peanuts.",
+            "user_text": "我对花生过敏，请不要放花生。",
         },
     }
 
@@ -6434,10 +6474,10 @@ def test_services_phrase_generator_trilingual_success(monkeypatch):
     assert result.local_language_name == "Thai"
     assert result.user_language_code == "ja"
     assert result.user_language_name == "Japanese"
-    assert result.items[0].local_text == "ขอสั่งต้มยำกุ้ง ไม่ใส่ถั่วลิสง"
-    assert result.items[0].english_text == "I'd like tom yum kung, no peanuts."
+    assert result.items[0].local_text == "ขอต้มยำกุ้งหนึ่งจานค่ะ"
+    assert result.items[0].english_text == "One tom yum kung, please."
     assert result.allergy_card is not None
-    assert result.allergy_card.user_text == "ピーナッツアレルギーがあります。"
+    assert result.allergy_card.user_text == "我对花生过敏，请不要放花生。"
     assert "ต้มยำกุ้ง" in result.phrase_text
     assert "Thai:" in result.phrase_text
     assert "English:" in result.phrase_text
@@ -13608,3 +13648,21 @@ async def test_analyze_visual_default_chain_1017_then_sensenova_before_qwen4(mon
     )
     assert isinstance(result, ai_engine.VisualReport)
     assert order == ["ms:deepseek-ai/DeepSeek-V4.1-Flash-1017", "sn:sensenova-6.9-flash"]
+
+
+
+def test_h5_i18n_phrase_allergy_toggle_all_30_languages():
+    """新增过敏折叠条 key phrase_allergy_toggle 在 30 种语言均存在且非空、键集合一致。"""
+    import json as _json
+    import re as _re
+    from pathlib import Path
+
+    raw = Path("web/i18n.js").read_text(encoding="utf-8")
+    data = _json.loads(_re.match(r"window\.TMB_I18N\s*=\s*(\{.*\})\s*;?\s*$", raw.strip(), _re.S).group(1))
+    codes = [lang["code"] for lang in data["languages"]]
+    assert len(codes) == 30
+    for code in codes:
+        val = data["dict"][code].get("phrase_allergy_toggle")
+        assert isinstance(val, str) and val.strip(), f"{code} 缺少 phrase_allergy_toggle"
+    en_keys = set(data["dict"]["en"].keys())
+    assert all(set(data["dict"][c].keys()) == en_keys for c in codes)
