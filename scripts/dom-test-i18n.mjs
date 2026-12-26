@@ -854,10 +854,10 @@ scenario("点餐话术三语对照与过敏卡渲染，旧 phrase_text 仍兜底
     items: [
       {
         original_name: "ต้มยำกุ้ง",
-        local_text: "ขอสั่งต้มยำกุ้ง ไม่ใส่ถั่วลิสง",
-        transliteration: "kho sang tom yam kung",
-        english_text: "I'd like tom yum kung, no peanuts.",
-        user_text: "我想点冬阴功汤，不要花生。",
+        local_text: "ขอต้มยำกุ้งหนึ่งชามค่ะ",
+        transliteration: "kho tom yam kung nueng cham kha",
+        english_text: "One tom yum kung, please.",
+        user_text: "请给我一份冬阴功汤。",
       },
     ],
     allergy_card: {
@@ -883,13 +883,30 @@ scenario("点餐话术三语对照与过敏卡渲染，旧 phrase_text 仍兜底
   await p.flush();
   const out = slot.innerHTML;
   for (const needle of [
-    "ไทย", "ขอสั่งต้มยำกุ้ง ไม่ใส่ถั่วลิสง", "kho sang tom yam kung",
-    "English", "I&#39;d like tom yum kung, no peanuts.",
-    "简体中文", "我想点冬阴功汤，不要花生。",
-    en.contains_allergens, "ฉันแพ้ถั่วลิสง", "I am allergic to peanuts.", "我对花生过敏。",
+    "ไทย", "ขอต้มยำกุ้งหนึ่งชามค่ะ", "kho tom yam kung nueng cham kha",
+    "English", "One tom yum kung, please.",
+    "简体中文", "请给我一份冬阴功汤。",
   ]) {
-    assert(out.includes(needle), "结构化话术缺少: " + needle + "\n" + out);
+    assert(out.includes(needle), "结构化纯点单话术缺少: " + needle + "\n" + out);
   }
+  assert(out.includes('data-phrase-allergy="1"'), "缺少过敏原折叠按钮: " + out);
+  assert(out.includes(en.phrase_allergy_toggle), "折叠按钮缺少多语言文案: " + out);
+  assert(out.includes('class="phrase-allergy-slot" hidden'), "过敏内容容器默认应为 hidden: " + out);
+  assert(!out.includes(en.contains_allergens + "</div>"), "不应再默认平铺过敏原标题");
+
+  const abody = new El("div");
+  abody.hidden = true;
+  const awrap = new El("div");
+  awrap.querySelector = (sel) => (sel === ".phrase-allergy-slot" ? abody : null);
+  const abtn = new El("button");
+  abtn.attrs["aria-expanded"] = "false";
+  abtn.closest = (sel) => (sel === ".phrase-allergy-block" ? awrap : null);
+  clickDetail(p, { "[data-phrase-allergy]": abtn });
+  assert(abody.hidden === false, "点击折叠按钮后应展开过敏话术");
+  assert(abtn.getAttribute("aria-expanded") === "true", "展开后 aria-expanded 应为 true");
+  clickDetail(p, { "[data-phrase-allergy]": abtn });
+  assert(abody.hidden === true, "再次点击应收起过敏话术");
+  assert(abtn.getAttribute("aria-expanded") === "false", "收起后 aria-expanded 应为 false");
   const orderReq = p.requests.find((r) => r.url === "/api/v1/dishes/7/1/order" && r.method === "POST");
   assert(orderReq, "未发起点餐话术请求");
 
@@ -956,6 +973,7 @@ scenario("界面语言为日语时话术第三行使用日语而非固定中文"
   const out = slot.innerHTML;
   assert(out.includes("日本語") && out.includes("トムヤムクンをください。"), "缺少日语对照行: " + out);
   assert(out.includes("ไทย") && out.includes("English") && out.includes("I&#39;d like tom yum kung."), "缺少当地语/英文行");
+  assert(!out.includes("data-phrase-allergy"), "无 allergy_card 时不应渲染过敏原折叠按钮");
   assert(!out.includes("简体中文"), "不应固定显示中文标签");
 });
 
