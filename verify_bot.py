@@ -13557,11 +13557,54 @@ def test_visual_fallback_candidates_sensenova_order_and_key_gate(monkeypatch):
     cands = ai_engine._visual_fallback_candidates(None, "modelscope")
     assert cands == [
         ("modelscope", "deepseek-ai/DeepSeek-V4.1-Flash-1017"),
-        ("modelscope", "Qwen/Qwen4-35B-A3B"),
         ("sensenova", "sensenova-6.9-flash"),
+        ("modelscope", "Qwen/Qwen4-35B-A3B"),
         ("gemini", "gemini-3-flash-preview"),
     ]
 
     monkeypatch.setattr("ai_engine.settings.sensenova_api_key", None, raising=False)
     cands_no_key = ai_engine._visual_fallback_candidates(None, "modelscope")
     assert all(b != "sensenova" for b, _ in cands_no_key)
+
+
+@pytest.mark.asyncio
+async def test_analyze_visual_default_chain_1017_then_sensenova_before_qwen4(monkeypatch):
+    """默认链：1017 失败后应先切商汤 SenseNova，而不是 Qwen4；SenseNova 成功就不再往下试。"""
+    import ai_engine
+
+    monkeypatch.setattr("ai_engine.settings.vision_provider", "modelscope")
+    monkeypatch.setattr("ai_engine.settings.modelscope_api_key", "ms-key")
+    monkeypatch.setattr("ai_engine.settings.modelscope_model", "deepseek-ai/DeepSeek-V4.1-Flash-1017")
+    monkeypatch.setattr("ai_engine.settings.sensenova_api_key", "sn-key")
+    monkeypatch.setattr("ai_engine.settings.sensenova_model", "sensenova-6.9-flash")
+    monkeypatch.setattr("ai_engine.settings.gemini_api_key", "g-key")
+
+    order: list[str] = []
+
+    async def fake_ms(messages, model):
+        order.append(f"ms:{model}")
+        if model == "Qwen/Qwen4-35B-A3B":
+            raise AssertionError("Qwen4 must NOT be called before SenseNova")
+        raise RuntimeError("1017 overloaded")
+
+    async def ok_sn(messages, model):
+        order.append(f"sn:{model}")
+        return _VALID_VISUAL_JSON_FOR_FALLBACK
+
+    async def no_gemini(*_a, **_k):  # pragma: no cover
+        raise AssertionError("SenseNova succeeded, must not call Gemini")
+
+    monkeypatch.setattr(ai_engine, "_call_modelscope_chat", fake_ms)
+    monkeypatch.setattr(ai_engine, "_call_sensenova_chat", ok_sn)
+    monkeypatch.setattr(ai_engine._client.aio.models, "generate_content", no_gemini)
+
+    result = await ai_engine.analyze_visual(
+        image_bytes=_make_valid_jpeg(),
+        allergens="",
+        target_lang="zh",
+        provider="modelscope",
+        model=None,
+        allow_fallback=True,
+    )
+    assert isinstance(result, ai_engine.VisualReport)
+    assert order == ["ms:deepseek-ai/DeepSeek-V4.1-Flash-1017", "sn:sensenova-6.9-flash"]
