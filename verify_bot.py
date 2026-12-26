@@ -13666,3 +13666,230 @@ def test_h5_i18n_phrase_allergy_toggle_all_30_languages():
         assert isinstance(val, str) and val.strip(), f"{code} 缺少 phrase_allergy_toggle"
     en_keys = set(data["dict"]["en"].keys())
     assert all(set(data["dict"][c].keys()) == en_keys for c in codes)
+
+
+
+# ========== 图片识别速度优化与思考开关 ==========
+
+
+def test_speed_config_defaults():
+    from config import Settings
+
+    assert Settings.model_fields["modelscope_enable_thinking"].default is False
+    assert Settings.model_fields["modelscope_request_timeout"].default == 50.0
+
+
+@pytest.mark.asyncio
+async def test_call_modelscope_chat_thinking_modes(monkeypatch):
+    """thinking=False 带 chat_template_kwargs 关闭思考、max_tokens=32768、temperature=0.2；thinking=True 保持默认上限。"""
+    import httpx
+
+    import ai_engine
+    from config import settings
+
+    monkeypatch.setattr(settings, "modelscope_api_key", "ms-key")
+    monkeypatch.setattr(settings, "modelscope_base_url", "https://api-inference.modelscope.cn/v1")
+    monkeypatch.setattr("ai_engine.asyncio.sleep", AsyncMock(return_value=None))
+
+    payloads = []
+
+    class FakeClient:
+        def __init__(self, **kwargs):
+            pass
+
+        async def __aenter__(self):
+            return self
+
+        async def __aexit__(self, *_a):
+            return False
+
+        async def post(self, url, json=None, **kwargs):
+            payloads.append(json)
+            return httpx.Response(
+                200,
+                json={"choices": [{"message": {"content": "{}"}}], "usage": {}},
+                request=httpx.Request("POST", url),
+            )
+
+    monkeypatch.setattr(ai_engine.httpx, "AsyncClient", FakeClient)
+    msgs = [{"role": "user", "content": "hi"}]
+
+    await ai_engine._call_modelscope_chat(msgs, "deepseek-ai/DeepSeek-V4.1-Flash-1017", thinking=False)
+    assert payloads[0]["chat_template_kwargs"] == {"enable_thinking": False}
+    assert payloads[0]["max_tokens"] == 32768
+    assert payloads[0]["temperature"] == 0.2
+
+    await ai_engine._call_modelscope_chat(msgs, "deepseek-ai/DeepSeek-V4.1-Flash-1017", thinking=True)
+    assert "chat_template_kwargs" not in payloads[1]
+    assert payloads[1]["max_tokens"] == 262144
+    assert payloads[1]["temperature"] == 0.3
+
+
+@pytest.mark.asyncio
+async def test_call_modelscope_chat_daily_429_no_retry_vs_transient(monkeypatch):
+    """明确日配额耗尽的 429 不原地重试直接抛出；临时容量 429 仍重试一次。"""
+    import httpx
+
+    import ai_engine
+    from config import settings
+
+    monkeypatch.setattr(settings, "modelscope_api_key", "ms-key")
+    monkeypatch.setattr("ai_engine.asyncio.sleep", AsyncMock(return_value=None))
+
+    mode = {"body": "Generate content requests per day limit exceeded on Free Tier", "calls": 0}
+
+    class FakeClient:
+        def __init__(self, **kwargs):
+            pass
+
+        async def __aenter__(self):
+            return self
+
+        async def __aexit__(self, *_a):
+            return False
+
+        async def post(self, url, json=None, **kwargs):
+            mode["calls"] += 1
+            return httpx.Response(
+                429, json={"error": {"message": mode["body"]}}, request=httpx.Request("POST", url)
+            )
+
+    monkeypatch.setattr(ai_engine.httpx, "AsyncClient", FakeClient)
+    msgs = [{"role": "user", "content": "hi"}]
+
+    with pytest.raises(httpx.HTTPStatusError):
+        await ai_engine._call_modelscope_chat(msgs, "deepseek-ai/DeepSeek-V4.1-Flash-1017")
+    assert mode["calls"] == 1, f"daily quota 429 must not retry in place, calls={mode['calls']}"
+
+    mode["calls"] = 0
+    mode["body"] = "Throttling.ServiceOverloaded Too many requests"
+    with pytest.raises(httpx.HTTPStatusError):
+        await ai_engine._call_modelscope_chat(msgs, "deepseek-ai/DeepSeek-V4.1-Flash-1017")
+    assert mode["calls"] == 2, f"transient 429 should retry once, calls={mode['calls']}"
+
+
+@pytest.mark.asyncio
+async def test_analyze_menu_modelscope_boost_clean_schema_and_thinking_flag(monkeypatch):
+    """ModelScope 菜单调用：透传 thinking=False、追加过敏原强化提示、Schema 去掉冗余 title/default。"""
+    import ai_engine
+
+    seen: dict = {}
+
+    async def fake_chat(messages, model, **kwargs):
+        seen["model"] = model
+        seen["kwargs"] = kwargs
+        seen["sys"] = messages[0]["content"]
+        return (
+            '{"risk_summary":"ok","dishes":[{"seq":1,"original_name":"Boat Noodles",'
+            '"translated_name":"船面","safety":"caution","allergens":["Shellfish"]}],"top3_reasons":[]}'
+        )
+
+    monkeypatch.setattr(ai_engine, "_call_modelscope_chat", fake_chat)
+    res = await ai_engine.analyze_menu_with_allergens(
+        image_bytes=_make_valid_jpeg(),
+        allergens="shellfish",
+        target_lang="zh",
+        provider="modelscope",
+        model="deepseek-ai/DeepSeek-V4.1-Flash-1017",
+        thinking=False,
+    )
+    assert isinstance(res, ai_engine.MenuReport)
+    assert seen["kwargs"].get("thinking") is False
+    assert "nam pla" in seen["sys"] or "鱼露" in seen["sys"]
+    assert "Shellfish" in seen["sys"]
+    assert '"title"' not in seen["sys"]
+    assert '"default"' not in seen["sys"]
+
+
+@pytest.mark.asyncio
+async def test_analyze_visual_fallback_time_budget(monkeypatch):
+    """开启降级的候选长时间挂起时，受 fallback_budget_s 约束快速返回字符串而不无限挂起。"""
+    import asyncio as _asyncio
+    import time as _time
+
+    import ai_engine
+
+    async def slow_once(*_a, **_k):
+        await _asyncio.sleep(5)
+        return "should not wait this long"
+
+    monkeypatch.setattr(ai_engine, "_analyze_visual_once", slow_once)
+    t0 = _time.monotonic()
+    res = await ai_engine.analyze_visual(
+        image_bytes=_make_valid_jpeg(),
+        allergens="",
+        target_lang="zh",
+        provider="modelscope",
+        model="deepseek-ai/DeepSeek-V4.1-Flash-1017",
+        allow_fallback=True,
+        fallback_budget_s=0.08,
+    )
+    elapsed = _time.monotonic() - t0
+    assert isinstance(res, str)
+    assert elapsed < 1.5, f"budget not respected, elapsed={elapsed:.2f}s"
+
+
+def test_compress_image_jpeg_passthrough_when_within_cap():
+    """已是最长边不超上限的 JPEG 直接透传，不重复解码重编码。"""
+    from io import BytesIO
+
+    from PIL import Image
+
+    img = Image.new("RGB", (800, 500), (20, 120, 200))
+    buf = BytesIO()
+    img.save(buf, format="JPEG", quality=88)
+    raw = buf.getvalue()
+    out = ai_engine_compress(raw)
+    assert out == raw
+
+
+def ai_engine_compress(raw: bytes) -> bytes:
+    import ai_engine
+
+    return ai_engine._compress_image(raw)
+
+
+def test_mobile_analyze_thinking_form_param(mobile_client, monkeypatch, jwt_secret):
+    """H5 表单 thinking=off/on 透传为布尔值给后台任务，非法值忽略。"""
+    import routers.mobile as mobile_router
+
+    seen: list = []
+
+    async def fake_run(request, task_id, image_bytes, user_id, vision_provider=None, vision_model=None, thinking=None):
+        seen.append(thinking)
+
+    monkeypatch.setattr(mobile_router, "_run_menu_analysis", fake_run)
+    monkeypatch.setattr(mobile_router, "check_and_reserve_usage_by_id_async", AsyncMock(return_value=(True, 19)))
+    for val in ("off", "on", "invalid"):
+        resp = mobile_client.post(
+            "/api/v1/menu/analyze",
+            headers=_mobile_auth_header(42),
+            files={"image": ("menu.jpg", b"\xff\xd8\xff fake", "image/jpeg")},
+            data={"thinking": val},
+        )
+        assert resp.status_code == 200
+    # no thinking field
+    resp = mobile_client.post(
+        "/api/v1/menu/analyze",
+        headers=_mobile_auth_header(42),
+        files={"image": ("menu.jpg", b"\xff\xd8\xff fake", "image/jpeg")},
+    )
+    assert resp.status_code == 200
+    assert seen == [False, True, None, None]
+
+
+def test_h5_i18n_thinking_keys_all_30_languages():
+    import json as _json
+    import re as _re
+    from pathlib import Path
+
+    raw = Path("web/i18n.js").read_text(encoding="utf-8")
+    data = _json.loads(_re.match(r"window\.TMB_I18N\s*=\s*(\{.*\})\s*;?\s*$", raw.strip(), _re.S).group(1))
+    keys = ("thinking_mode_label", "thinking_auto", "thinking_off", "thinking_on", "thinking_hint")
+    codes = [lang["code"] for lang in data["languages"]]
+    for code in codes:
+        for k in keys:
+            v = data["dict"][code].get(k)
+            assert isinstance(v, str) and v.strip(), f"{code} missing {k}"
+    en_keys = set(data["dict"]["en"].keys())
+    assert all(set(data["dict"][c].keys()) == en_keys for c in codes)
