@@ -281,7 +281,6 @@ async def _run_menu_analysis(
     destination_country = user.get("destination_country") if user else None
 
     try:
-        tk = {"thinking": thinking} if thinking is not None else {}
         result = await ai_engine.analyze_visual(
             image_bytes=image_bytes,
             allergens=allergens,
@@ -290,7 +289,7 @@ async def _run_menu_analysis(
             provider=vision_provider,
             model=vision_model,
             allow_fallback=True,
-            **tk,
+            thinking=thinking,
         )
         if isinstance(result, str):
             update_analysis_task(menu_tasks, task_id, "failed", result)
@@ -405,17 +404,21 @@ async def menu_analyze(
 
     task_id = create_analysis_task(request.app.state.menu_tasks, user_id)
     thinking_flag = True if thinking == "on" else (False if thinking == "off" else None)
-    extra_kwargs = {"thinking": thinking_flag} if thinking_flag is not None else {}
-    background_tasks.add_task(
-        _run_menu_analysis,
-        request,
-        task_id,
-        image_bytes,
-        user_id,
-        vision_provider,
-        vision_model,
-        **extra_kwargs,
-    )
+    if thinking_flag is not None:
+        background_tasks.add_task(
+            _run_menu_analysis,
+            request,
+            task_id,
+            image_bytes,
+            user_id,
+            vision_provider,
+            vision_model,
+            thinking=thinking_flag,
+        )
+    else:
+        background_tasks.add_task(
+            _run_menu_analysis, request, task_id, image_bytes, user_id, vision_provider, vision_model
+        )
 
     return AnalyzeResponse(task_id=task_id, status="queued")
 
