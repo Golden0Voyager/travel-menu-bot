@@ -293,7 +293,8 @@ window.TMB_I18N = {
       "time_today": "Today {time}",
       "destination": "Destination",
       "destination_placeholder": "e.g. Thailand, Bali, Tokyo",
-      "destination_hint": "Used to infer the local language for ordering phrases and local tips."
+      "destination_hint": "Used to infer the local language for ordering phrases and local tips.",
+      "phrase_allergy_toggle": "Allergy phrase for staff"
     },
     "zh": {
       "doc_title": "看菜单 · 旅行翻译",
@@ -436,7 +437,8 @@ window.TMB_I18N = {
       "time_today": "今天 {time}",
       "destination": "旅游目的地",
       "destination_placeholder": "例如：泰国、巴厘岛、东京",
-      "destination_hint": "用于推断点餐话术的当地语言与本地贴士。"
+      "destination_hint": "用于推断点餐话术的当地语言与本地贴士。",
+      "phrase_allergy_toggle": "过敏原规避话术"
     },
     "zh-tw": {
       "doc_title": "看菜單 · 旅行翻譯",
@@ -579,7 +581,8 @@ window.TMB_I18N = {
       "time_today": "今天 {time}",
       "destination": "旅遊目的地",
       "destination_placeholder": "例如：泰國、峇里島、東京",
-      "destination_hint": "用於推斷點餐話術的當地語言與在地貼士。"
+      "destination_hint": "用於推斷點餐話術的當地語言與在地貼士。",
+      "phrase_allergy_toggle": "過敏原規避話術"
     },
     "ja": {
       "doc_title": "メニューを読む · 旅行翻訳",
@@ -722,7 +725,8 @@ window.TMB_I18N = {
       "time_today": "今日 {time}",
       "destination": "旅行先",
       "destination_placeholder": "例：タイ、バリ島、東京",
-      "destination_hint": "注文フレーズの現地語と現地のヒントの推定に使用します。"
+      "destination_hint": "注文フレーズの現地語と現地のヒントの推定に使用します。",
+      "phrase_allergy_toggle": "アレルギー回避の言葉"
     },
     "ko": {
       "doc_title": "메뉴 보기 · 여행 번역",
@@ -865,7 +869,8 @@ window.TMB_I18N = {
       "time_today": "오늘 {time}",
       "destination": "여행지",
       "destination_placeholder": "예: 태국, 발리, 도쿄",
-      "destination_hint": "주문 문구의 현지 언어와 현지 팁을 추론하는 데 사용됩니다."
+      "destination_hint": "주문 문구의 현지 언어와 현지 팁을 추론하는 데 사용됩니다.",
+      "phrase_allergy_toggle": "알레르기 회피 문구"
     },
     "es": {
       "doc_title": "Ver menú · Traducción de viaje",
@@ -1008,7 +1013,8 @@ window.TMB_I18N = {
       "time_today": "Hoy {time}",
       "destination": "Destino",
       "destination_placeholder": "p. ej., Tailandia, Bali, Tokio",
-      "destination_hint": "Se usa para inferir el idioma local de las frases de pedido y consejos locales."
+      "destination_hint": "Se usa para inferir el idioma local de las frases de pedido y consejos locales.",
+      "phrase_allergy_toggle": "Frase para evitar alérgenos"
     },
     "de": {
       "doc_title": "View Menu · Speisekarte übersetzen",
@@ -1151,7 +1157,8 @@ window.TMB_I18N = {
       "time_today": "Heute {time}",
       "destination": "Reiseziel",
       "destination_placeholder": "z. B. Thailand, Bali, Tokio",
-      "destination_hint": "Wird verwendet, um die Landessprache für Bestellformulierungen und lokale Tipps abzuleiten."
+      "destination_hint": "Wird verwendet, um die Landessprache für Bestellformulierungen und lokale Tipps abzuleiten.",
+      "phrase_allergy_toggle": "Allergen-Hinweis für Personal"
     },
     "fr": {
       "doc_title": "View Menu · Traduction de menu en voyage",
@@ -1294,7 +1301,8 @@ window.TMB_I18N = {
       "time_today": "Aujourd'hui {time}",
       "destination": "Destination",
       "destination_placeholder": "ex. : Thaïlande, Bali, Tokyo",
-      "destination_hint": "Sert à déduire la langue locale des phrases de commande et des conseils locaux."
+      "destination_hint": "Sert à déduire la langue locale des phrases de commande et des conseils locaux.",
+      "phrase_allergy_toggle": "Phrase allergies à éviter"
     },
     "ru": {
       "doc_title": "Меню · Перевод для путешествий",
@@ -1437,7 +1445,8 @@ window.TMB_I18N = {
       "time_today": "Сегодня {time}",
       "destination": "Направление",
       "destination_placeholder": "напр. Таиланд, Бали, Токио",
-      "destination_hint": "Используется для определения местного языка фраз заказа и местных подсказок."
+      "destination_hint": "Используется для определения местного языка фраз заказа и местных подсказок.",
+      "phrase_allergy_toggle": "Фраза об аллергенах"
     },
     "it": {
       "doc_title": "Vedi menu · Traduzione da viaggio",
@@ -1580,7 +1589,8 @@ window.TMB_I18N = {
       "time_today": "Oggi {time}",
       "destination": "Destinazione",
       "destination_placeholder": "es. Thailandia, Bali, Tokyo",
-      "destination_hint": "Usato per dedurre la lingua locale per le frasi d'ordine e i consigli locali."
+      "destination_hint": "Usato per dedurre la lingua locale per le frasi d'ordine e i consigli locali.",
+      "phrase_allergy_toggle": "Frase allergeni da evitare"
     },
     "pt": {
       "doc_title": "Ver menu · Tradução de viagem",
@@ -1723,7 +1733,8 @@ window.TMB_I18N = {
       "time_today": "Hoje {time}",
       "destination": "Destino",
       "destination_placeholder": "ex.: Tailândia, Bali, Tóquio",
-      "destination_hint": "Usado para inferir o idioma local das frases de pedido e dicas locais."
+      "destination_hint": "Usado para inferir o idioma local das frases de pedido e dicas locais.",
+      "phrase_allergy_toggle": "Frase sobre alérgenos"
     },
     "nl": {
       "doc_title": "View Menu · Menukaart vertalen",
@@ -1866,7 +1877,8 @@ window.TMB_I18N = {
       "time_today": "Vandaag {time}",
       "destination": "Bestemming",
       "destination_placeholder": "bijv. Thailand, Bali, Tokio",
-      "destination_hint": "Gebruikt om de lokale taal voor bestelzinnen en lokale tips af te leiden."
+      "destination_hint": "Gebruikt om de lokale taal voor bestelzinnen en lokale tips af te leiden.",
+      "phrase_allergy_toggle": "Allergie-zin voor personeel"
     },
     "pl": {
       "doc_title": "Zobacz menu · Tłumacz podróżny",
@@ -2009,7 +2021,8 @@ window.TMB_I18N = {
       "time_today": "Dzisiaj {time}",
       "destination": "Cel podróży",
       "destination_placeholder": "np. Tajlandia, Bali, Tokio",
-      "destination_hint": "Używane do rozpoznania lokalnego języka fraz zamówień i lokalnych wskazówek."
+      "destination_hint": "Używane do rozpoznania lokalnego języka fraz zamówień i lokalnych wskazówek.",
+      "phrase_allergy_toggle": "Komunikat o alergenach"
     },
     "sv": {
       "doc_title": "View Menu · Översätt menyn",
@@ -2152,7 +2165,8 @@ window.TMB_I18N = {
       "time_today": "Idag {time}",
       "destination": "Resmål",
       "destination_placeholder": "t.ex. Thailand, Bali, Tokyo",
-      "destination_hint": "Används för att avgöra lokalt språk för beställningsfraser och lokala tips."
+      "destination_hint": "Används för att avgöra lokalt språk för beställningsfraser och lokala tips.",
+      "phrase_allergy_toggle": "Allergiformulering"
     },
     "da": {
       "doc_title": "View Menu · Oversæt menukortet",
@@ -2295,7 +2309,8 @@ window.TMB_I18N = {
       "time_today": "I dag {time}",
       "destination": "Rejsemål",
       "destination_placeholder": "f.eks. Thailand, Bali, Tokyo",
-      "destination_hint": "Bruges til at udlede det lokale sprog til bestillingsfraser og lokale tips."
+      "destination_hint": "Bruges til at udlede det lokale sprog til bestillingsfraser og lokale tips.",
+      "phrase_allergy_toggle": "Allergi-besked"
     },
     "no": {
       "doc_title": "View Menu · Oversett menyen",
@@ -2438,7 +2453,8 @@ window.TMB_I18N = {
       "time_today": "I dag {time}",
       "destination": "Reisedestinasjon",
       "destination_placeholder": "f.eks. Thailand, Bali, Tokyo",
-      "destination_hint": "Brukes til å utlede lokalt språk for bestillingsfraser og lokale tips."
+      "destination_hint": "Brukes til å utlede lokalt språk for bestillingsfraser og lokale tips.",
+      "phrase_allergy_toggle": "Allerginotat"
     },
     "fi": {
       "doc_title": "Näytä menu · Matkakääntäjä",
@@ -2581,7 +2597,8 @@ window.TMB_I18N = {
       "time_today": "Tänään {time}",
       "destination": "Matkakohde",
       "destination_placeholder": "esim. Thaimaa, Bali, Tokio",
-      "destination_hint": "Käytetään tilauslauseiden paikallisen kielen ja paikallisten vinkkien päättelemiseen."
+      "destination_hint": "Käytetään tilauslauseiden paikallisen kielen ja paikallisten vinkkien päättelemiseen.",
+      "phrase_allergy_toggle": "Allergiahuomautus"
     },
     "cs": {
       "doc_title": "Zobrazit menu · Cestovní překladač",
@@ -2724,7 +2741,8 @@ window.TMB_I18N = {
       "time_today": "Dnes {time}",
       "destination": "Cíl cesty",
       "destination_placeholder": "např. Thajsko, Bali, Tokio",
-      "destination_hint": "Slouží k určení místního jazyka objednávacích frází a místních tipů."
+      "destination_hint": "Slouží k určení místního jazyka objednávacích frází a místních tipů.",
+      "phrase_allergy_toggle": "Upozornění na alergeny"
     },
     "hu": {
       "doc_title": "Menü megtekintése · Utazási fordító",
@@ -2867,7 +2885,8 @@ window.TMB_I18N = {
       "time_today": "Ma {time}",
       "destination": "Úti cél",
       "destination_placeholder": "pl. Thaiföld, Bali, Tokió",
-      "destination_hint": "Az ételrendelési mondatok helyi nyelvének és helyi tippeknek a meghatározásához."
+      "destination_hint": "Az ételrendelési mondatok helyi nyelvének és helyi tippeknek a meghatározásához.",
+      "phrase_allergy_toggle": "Allergia-figyelmeztetés"
     },
     "el": {
       "doc_title": "Δες μενού · Μεταφραστής ταξιδιού",
@@ -3010,7 +3029,8 @@ window.TMB_I18N = {
       "time_today": "Σήμερα {time}",
       "destination": "Προορισμός",
       "destination_placeholder": "π.χ. Ταϊλάνδη, Μπαλί, Τόκιο",
-      "destination_hint": "Χρησιμοποιείται για τον προσδιορισμό της τοπικής γλώσσας των φράσεων παραγγελίας και τοπικών συμβουλών."
+      "destination_hint": "Χρησιμοποιείται για τον προσδιορισμό της τοπικής γλώσσας των φράσεων παραγγελίας και τοπικών συμβουλών.",
+      "phrase_allergy_toggle": "Αποφυγή αλλεργιογόνων"
     },
     "tr": {
       "doc_title": "Menüyü gör · Seyahat çevirmeni",
@@ -3153,7 +3173,8 @@ window.TMB_I18N = {
       "time_today": "Bugün {time}",
       "destination": "Varış noktası",
       "destination_placeholder": "örn. Tayland, Bali, Tokyo",
-      "destination_hint": "Sipariş ifadelerinin yerel dilini ve yerel ipuçlarını çıkarmak için kullanılır."
+      "destination_hint": "Sipariş ifadelerinin yerel dilini ve yerel ipuçlarını çıkarmak için kullanılır.",
+      "phrase_allergy_toggle": "Alerjen kaçınma ifadesi"
     },
     "uk": {
       "doc_title": "Меню · Переклад для подорожей",
@@ -3296,7 +3317,8 @@ window.TMB_I18N = {
       "time_today": "Сьогодні {time}",
       "destination": "Напрямок",
       "destination_placeholder": "напр. Таїланд, Балі, Токіо",
-      "destination_hint": "Використовується для визначення місцевої мови фраз замовлення та місцевих порад."
+      "destination_hint": "Використовується для визначення місцевої мови фраз замовлення та місцевих порад.",
+      "phrase_allergy_toggle": "Фраза про алергени"
     },
     "ar": {
       "doc_title": "قائمة الطعام · ترجمة للسفر",
@@ -3439,7 +3461,8 @@ window.TMB_I18N = {
       "time_today": "اليوم {time}",
       "destination": "الوجهة",
       "destination_placeholder": "مثل: تايلاند، بالي، طوكيو",
-      "destination_hint": "يُستخدم لاستنتاج اللغة المحلية لعبارات الطلب والنصائح المحلية."
+      "destination_hint": "يُستخدم لاستنتاج اللغة المحلية لعبارات الطلب والنصائح المحلية.",
+      "phrase_allergy_toggle": "عبارة تجنب الحساسية"
     },
     "he": {
       "doc_title": "תפריט · תרגום לטיולים",
@@ -3582,7 +3605,8 @@ window.TMB_I18N = {
       "time_today": "היום {time}",
       "destination": "יעד",
       "destination_placeholder": "לדוגמה: תאילנד, באלי, טוקיו",
-      "destination_hint": "משמש לזיהוי השפה המקומית של ניסוחי הזמנה וטיפים מקומיים."
+      "destination_hint": "משמש לזיהוי השפה המקומית של ניסוחי הזמנה וטיפים מקומיים.",
+      "phrase_allergy_toggle": "משפט הימנעות מאלרגנים"
     },
     "hi": {
       "doc_title": "मेन्यू · यात्रा अनुवाद",
@@ -3725,7 +3749,8 @@ window.TMB_I18N = {
       "time_today": "आज {time}",
       "destination": "गंतव्य",
       "destination_placeholder": "जैसे: थाईलैंड, बाली, टोक्यो",
-      "destination_hint": "ऑर्डर वाक्यों की स्थानीय भाषा और स्थानीय सुझावों का अनुमान लगाने के लिए उपयोग किया जाता है।"
+      "destination_hint": "ऑर्डर वाक्यों की स्थानीय भाषा और स्थानीय सुझावों का अनुमान लगाने के लिए उपयोग किया जाता है।",
+      "phrase_allergy_toggle": "एलर्जी से बचने का वाक्य"
     },
     "vi": {
       "doc_title": "Xem thực đơn · Dịch khi du lịch",
@@ -3868,7 +3893,8 @@ window.TMB_I18N = {
       "time_today": "Hôm nay {time}",
       "destination": "Điểm đến",
       "destination_placeholder": "ví dụ: Thái Lan, Bali, Tokyo",
-      "destination_hint": "Dùng để suy ra ngôn ngữ địa phương cho câu gọi món và mẹo địa phương."
+      "destination_hint": "Dùng để suy ra ngôn ngữ địa phương cho câu gọi món và mẹo địa phương.",
+      "phrase_allergy_toggle": "Câu tránh dị ứng"
     },
     "th": {
       "doc_title": "ดูเมนู · แปลภาษาเพื่อการเดินทาง",
@@ -4011,7 +4037,8 @@ window.TMB_I18N = {
       "time_today": "วันนี้ {time}",
       "destination": "จุดหมายปลายทาง",
       "destination_placeholder": "เช่น ไทย บาหลี โตเกียว",
-      "destination_hint": "ใช้เพื่ออนุมานภาษาท้องถิ่นของวลาสั่งอาหารและเคล็ดลับท้องถิ่น"
+      "destination_hint": "ใช้เพื่ออนุมานภาษาท้องถิ่นของวลาสั่งอาหารและเคล็ดลับท้องถิ่น",
+      "phrase_allergy_toggle": "ประโยคหลีกเลี่ยงสารก่อภูมิแพ้"
     },
     "id": {
       "doc_title": "Lihat Menu · Terjemahan Perjalanan",
@@ -4154,7 +4181,8 @@ window.TMB_I18N = {
       "time_today": "Hari ini {time}",
       "destination": "Tujuan perjalanan",
       "destination_placeholder": "mis. Thailand, Bali, Tokyo",
-      "destination_hint": "Digunakan untuk menyimpulkan bahasa lokal frasa pemesanan dan tips lokal."
+      "destination_hint": "Digunakan untuk menyimpulkan bahasa lokal frasa pemesanan dan tips lokal.",
+      "phrase_allergy_toggle": "Kalimat hindari alergen"
     },
     "ms": {
       "doc_title": "Lihat Menu · Terjemahan Perjalanan",
@@ -4297,7 +4325,8 @@ window.TMB_I18N = {
       "time_today": "Hari ini {time}",
       "destination": "Destinasi perjalanan",
       "destination_placeholder": "cth. Thailand, Bali, Tokyo",
-      "destination_hint": "Digunakan untuk membuat kesimpulan bahasa tempatan bagi frasa pesanan dan tip tempatan."
+      "destination_hint": "Digunakan untuk membuat kesimpulan bahasa tempatan bagi frasa pesanan dan tip tempatan.",
+      "phrase_allergy_toggle": "Ayat elak alergen"
     },
     "tl": {
       "doc_title": "Tingnan ang Menu · Pagsasalin sa Paglalakbay",
@@ -4440,7 +4469,8 @@ window.TMB_I18N = {
       "time_today": "Ngayon {time}",
       "destination": "Pupunta",
       "destination_placeholder": "hal. Thailand, Bali, Tokyo",
-      "destination_hint": "Ginagamit upang matukoy ang lokal na wika ng mga pariralang pang-order at lokal na tip."
+      "destination_hint": "Ginagamit upang matukoy ang lokal na wika ng mga pariralang pang-order at lokal na tip.",
+      "phrase_allergy_toggle": "Salitang iwas-allergy"
     }
   },
   "tips": {
