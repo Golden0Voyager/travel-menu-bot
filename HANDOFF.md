@@ -49,7 +49,7 @@
     `SENSENOVA_MAX_TOKENS=32768`, `SENSENOVA_API_KEY` now set in Hoody `.env` (user added via Option A, len 35 verified).
   - `ai_engine` supports three vision backends (`modelscope | sensenova | gemini`) via `_resolve_vision_backend`;
     `_call_sensenova_chat` + `_analyze_via_sensenova` wired into `analyze_visual` and `analyze_menu_with_allergens`.
-    Failover chain (with all keys set): `1017 → Qwen/Qwen4-35B-A3B → sensenova-6.9-flash → gemini-3-flash-preview`
+    Failover chain (with all keys set): `1017 → sensenova-6.9-flash → Qwen/Qwen4-35B-A3B → gemini-3-flash-preview`（商汤已提升至 Qwen4 之前）
     (auto-skips SenseNova when key missing).
   - `ALLOWED_SENSENOVA_MODELS` (`sensenova-6.9-flash`, `sensenova-6.8-flash-lite`, `sensenova-6.8-flash`);
     H5 dropdown now 5 options: default / 1017 / Qwen4 / SenseNova 6.9 Flash / Gemini.
