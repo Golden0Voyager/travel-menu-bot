@@ -415,9 +415,11 @@ async def _analyze_via_modelscope[ReportT: BaseModel](
             ],
         },
     ]
-    tk = {"thinking": thinking} if thinking is not None else {}
     try:
-        raw = await _call_modelscope_chat(messages, effective_model, **tk)
+        if thinking is not None:
+            raw = await _call_modelscope_chat(messages, effective_model, thinking=thinking)
+        else:
+            raw = await _call_modelscope_chat(messages, effective_model)
     except httpx.HTTPStatusError as exc:
         code = exc.response.status_code
         logger.exception(
@@ -646,14 +648,13 @@ async def analyze_menu_with_allergens(
 
     backend = _resolve_vision_backend(model, provider)
     if backend == "modelscope":
-        tk = {"thinking": thinking} if thinking is not None else {}
+        prompt_ms = _build_system_prompt(allergens, target_lang, home_currency, exchange_rate, grounding_context)
+        if thinking is not None:
+            return await _analyze_via_modelscope(
+                compressed, prompt_ms, MenuReport, "请分析这份菜单图片。", model, thinking=thinking
+            )
         return await _analyze_via_modelscope(
-            compressed,
-            _build_system_prompt(allergens, target_lang, home_currency, exchange_rate, grounding_context),
-            MenuReport,
-            "请分析这份菜单图片。",
-            model,
-            **tk,
+            compressed, prompt_ms, MenuReport, "请分析这份菜单图片。", model
         )
     if backend == "sensenova":
         return await _analyze_via_sensenova(
@@ -837,9 +838,12 @@ async def _analyze_visual_once(
     """在单一后端上执行一次视觉分析并解析为 VisualReport，失败返回友好字符串。"""
     backend = _resolve_vision_backend(model, provider)
     if backend == "modelscope":
-        tk = {"thinking": thinking} if thinking is not None else {}
+        if thinking is not None:
+            return await _analyze_via_modelscope(
+                compressed, prompt, VisualReport, "请分析这张图片。", model, thinking=thinking
+            )
         return await _analyze_via_modelscope(
-            compressed, prompt, VisualReport, "请分析这张图片。", model, **tk
+            compressed, prompt, VisualReport, "请分析这张图片。", model
         )
     if backend == "sensenova":
         return await _analyze_via_sensenova(
@@ -971,9 +975,10 @@ async def analyze_visual(
         liked_flavors=liked_flavors,
     )
 
-    tk = {"thinking": thinking} if thinking is not None else {}
     if not allow_fallback:
-        return await _analyze_visual_once(compressed, prompt, model, provider, **tk)
+        if thinking is not None:
+            return await _analyze_visual_once(compressed, prompt, model, provider, thinking=thinking)
+        return await _analyze_visual_once(compressed, prompt, model, provider)
 
     start_t = time.monotonic()
     last_error = "⚠️ AI 解析失败，请稍后重试。"
@@ -983,10 +988,12 @@ async def analyze_visual(
             logger.warning("visual fallback budget exhausted after %.1fs, stop chain", fallback_budget_s)
             break
         try:
-            result = await asyncio.wait_for(
-                _analyze_visual_once(compressed, prompt, cand_model, cand_provider, **tk),
-                timeout=min(remaining, 60.0),
+            coro = (
+                _analyze_visual_once(compressed, prompt, cand_model, cand_provider, thinking=thinking)
+                if thinking is not None
+                else _analyze_visual_once(compressed, prompt, cand_model, cand_provider)
             )
+            result = await asyncio.wait_for(coro, timeout=min(remaining, 60.0))
         except TimeoutError:
             logger.warning("visual candidate timeout backend=%s model=%s", cand_provider, cand_model)
             last_error = "⚠️ AI 服务响应超时，请稍后重试。"
