@@ -13773,6 +13773,7 @@ async def test_analyze_menu_modelscope_boost_clean_schema_and_thinking_flag(monk
     """ModelScope 菜单调用：透传 thinking=False、追加过敏原强化提示、Schema 去掉冗余 title/default。"""
     import ai_engine
 
+    monkeypatch.setattr("ai_engine.settings.modelscope_api_key", "ms-test-key")
     seen: dict = {}
 
     async def fake_chat(messages, model, **kwargs):
