@@ -6,7 +6,7 @@
 
 ## 1. Goal & Exact Targets
 
-- **Repository & Base**: `/Users/hainingyu/Code/travel_menu_bot`。派单前置条件（协调者先做）：当前工作区有未提交改动——`Dockerfile`、`main.py`、`models/schemas.py`、`routers/mobile.py`、`services/mobile_service.py`、`verify_bot.py` 已修改，`web/`、`docs/01-plan/`、`docs/02-design/features/travel-menu-bot.design.md`、`.smoke/` 未跟踪。执行者开工前必须用 `git status --short` 核对并把输出贴进报告首屏；与本 brief 快照不一致就停下来报告，不自行丢弃这些改动。远端 `origin/main` 为 `a9de4bd`。
+- **Repository & Base**: `travel_menu_bot`。派单前置条件（协调者先做）：当前工作区有未提交改动——`Dockerfile`、`main.py`、`models/schemas.py`、`routers/mobile.py`、`services/mobile_service.py`、`verify_bot.py` 已修改，`web/`、`docs/01-plan/`、`docs/02-design/features/travel-menu-bot.design.md`、`.smoke/` 未跟踪。执行者开工前必须用 `git status --short` 核对并把输出贴进报告首屏；与本 brief 快照不一致就停下来报告，不自行丢弃这些改动。远端 `origin/main` 为 `a9de4bd`。
 - **Task A — 泰国菜数据收集**
   - 现状：`data/dishes.json` 共 55 条，泰国相关仅 9 条（`Thailand` 5、`Northern Thailand`/`Thailand/Laos`/`Southern` 各 1 等）。数据经 `knowledge_base.py` 的 `DishInfo`（字段：`id, name_local, name_en, name_zh, aliases, region, ingredients, allergens, allergens_conditional, is_halal, spice_level, tourist_friendly, notes`）、`load_knowledge_base()` 写入 SQLite，再由 `find_matching_dishes()` / `build_grounding_context()` 注入 `worker.py`/`main.py` 的提示词；`load_knowledge_base()` 对 `id`、`name_local` 是硬性读取，其他字段缺省。
   - 目标：新增泰国菜使泰国相关条目达到 **≥70 条**（新增约 61 条以上），现有 55 条不删不改（除非纠错并在报告说明）。覆盖矩阵须在报告中按维度汇总：地域（曼谷/中部、北部 Lanna、东北 Isan、南部、东部/西部）、类型（咖喱、汤、沙拉/凉拌、炒菜、面食、饭食、烤制、街头小吃、甜品饮料）、隐藏过敏原陷阱（虾酱、鱼露、碎花生、干虾、蚝油、蛋、椰浆相关误判等须在 `allergens`/`allergens_conditional` 正确标注）。
@@ -43,7 +43,7 @@
   - `.env`（本地真实凭据文件：**严禁读取、打印、复制、比较内容**；只可读 `.env.example` 的变量名）
   - `profiles.db` 及其 WAL/SHM（严禁打开、查询、备份复制）
   - `main.py`、`worker.py`、`routers/`、`models/schemas.py`、`database.py`、`Dockerfile`、`docker-compose.yml`、`render.yaml`：原则上只读；确需改动（如 Task B 必须进线）须最小改动 + 全量测试通过 + 在报告单列理由
-  - Hoody 服务器（`api.hoody.com` 及其上任何文件/进程）：只读现状确认都不需要，本任务完全不碰；同级 `travel_menu_app` 仓只读
+  - Hoody 服务器（远端部署服务器及其上任何文件/进程）：只读现状确认都不需要，本任务完全不碰；同级 `travel_menu_app` 仓只读
 - **Pre-Write Gates & Prohibitions**:
   - 开工先跑基线：`git status --short` 贴报告；跑一遍现有测试记录通过数（见第 5 节），基线红了先停下报告，不要把既有失败算成自己的或顺手修无关问题。
   - 禁止 `git stash`、`git checkout`/`restore` 丢弃未提交改动、删除他人文件；禁止 `git add .`；禁止用 `pip`（只用 `uv`）。
