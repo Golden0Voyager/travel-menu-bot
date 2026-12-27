@@ -45,9 +45,22 @@ python_functions = ["test_*"]
 
 [tool.coverage.run]
 source = ["."]
+branch = true
+omit = [
+    "verify_bot.py",
+    "*/verify_bot.py",
+    "test_*.py",
+    "*/test_*.py",
+    "scripts/*",
+    "*/scripts/*",
+    "tests/*",
+    "*/tests/*",
+    ".smoke/*",
+    "*/.smoke/*",
+]
 
 [tool.coverage.report]
-fail_under = 90
+fail_under = 100
 show_missing = true
 
 [tool.ruff]
