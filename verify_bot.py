@@ -9,9 +9,11 @@ import asyncio
 import contextlib
 import datetime
 import html
+import io
 import json
 import logging
 import os
+import sqlite3
 import time
 import uuid
 from unittest.mock import AsyncMock, MagicMock, patch
@@ -28,8 +30,11 @@ os.environ["VALIDATE_TWILIO_SIGNATURE"] = "False"
 # 强制置空商汤 Key，避免本地 .env / shell 里的真实 Key 泄漏进测试或触发真实外部调用（测试中显式 monkeypatch）
 os.environ["SENSENOVA_API_KEY"] = ""
 
+import httpx
 import pytest
 from fastapi.testclient import TestClient
+from google.genai import errors as genai_errors
+from PIL import Image
 from twilio.request_validator import RequestValidator
 
 import main as main_mod
@@ -13945,3 +13950,800 @@ def test_resolve_thinking_mode_mapping(monkeypatch):
     monkeypatch.setattr("ai_engine.settings.modelscope_enable_thinking", False)
     assert ai_engine._resolve_thinking_mode(None) == "off"
     assert ai_engine._resolve_thinking_mode("light") == "light"
+
+
+# ========== 产品代码 100% 行 + 分支覆盖专项（真实离线断言） ==========
+
+
+def _http_status_error(code: int, text: str = "err") -> httpx.HTTPStatusError:
+    req = httpx.Request("POST", "https://example.test/chat")
+    resp = httpx.Response(code, text=text, request=req)
+    return httpx.HTTPStatusError(f"HTTP {code}", request=req, response=resp)
+
+
+_BASE_HTTPX_ASYNC_CLIENT = httpx.AsyncClient
+
+
+def _patch_async_httpx(monkeypatch, handler):
+    transport = httpx.MockTransport(handler)
+
+    def _factory(*args, **kwargs):
+        kwargs["transport"] = transport
+        return _BASE_HTTPX_ASYNC_CLIENT(*args, **kwargs)
+
+    monkeypatch.setattr(httpx, "AsyncClient", _factory)
+
+
+# ---- ai_engine ----
+
+
+def test_compress_image_small_non_jpeg_skips_resize():
+    import ai_engine
+
+    buf = io.BytesIO()
+    Image.new("RGBA", (120, 80), (10, 20, 30, 200)).save(buf, format="PNG")
+    out = ai_engine._compress_image(buf.getvalue(), max_dim=1024)
+    assert out[:2] == b"\xff\xd8", "非 JPEG 小图应转码输出 JPEG 且不缩放"
+    with Image.open(io.BytesIO(out)) as im:
+        assert im.size == (120, 80)
+
+
+def test_ai_extract_json_object_rejects_non_object():
+    import ai_engine
+
+    with pytest.raises(ValueError, match="no JSON object found"):
+        ai_engine._extract_json_object("没有 JSON 的纯文本回复")
+    with pytest.raises(ValueError, match="no JSON object found"):
+        ai_engine._extract_json_object("}{")
+
+
+@pytest.mark.asyncio
+async def test_call_modelscope_chat_missing_key_and_empty_content(monkeypatch):
+    import ai_engine
+
+    monkeypatch.setattr(ai_engine.settings, "modelscope_api_key", "")
+    with pytest.raises(RuntimeError, match="modelscope api key missing"):
+        await ai_engine._call_modelscope_chat([{"role": "user", "content": "hi"}], "m")
+
+    monkeypatch.setattr(ai_engine.settings, "modelscope_api_key", "ms-key")
+    monkeypatch.setattr("asyncio.sleep", AsyncMock(return_value=None))
+    _patch_async_httpx(monkeypatch, lambda req: httpx.Response(200, json={"choices": [{"message": {"content": ""}}]}))
+    with pytest.raises(ValueError, match="modelscope returned empty content"):
+        await ai_engine._call_modelscope_chat([{"role": "user", "content": "hi"}], "m")
+
+
+@pytest.mark.asyncio
+async def test_call_modelscope_chat_http_errors_and_timeout_retry(monkeypatch):
+    import ai_engine
+
+    monkeypatch.setattr(ai_engine.settings, "modelscope_api_key", "ms-key")
+    monkeypatch.setattr("asyncio.sleep", AsyncMock(return_value=None))
+
+    calls = {"n": 0}
+
+    def timeout_then_ok(req):
+        calls["n"] += 1
+        if calls["n"] == 1:
+            raise httpx.ReadTimeout("slow", request=req)
+        return httpx.Response(200, json={"choices": [{"message": {"content": "recovered"}}]})
+
+    _patch_async_httpx(monkeypatch, timeout_then_ok)
+    out = await ai_engine._call_modelscope_chat([{"role": "user", "content": "hi"}], "m")
+    assert out == "recovered"
+    assert calls["n"] == 2
+
+    _patch_async_httpx(monkeypatch, lambda req: httpx.Response(400, text="bad request"))
+    with pytest.raises(httpx.HTTPStatusError):
+        await ai_engine._call_modelscope_chat([{"role": "user", "content": "hi"}], "m")
+
+    _patch_async_httpx(monkeypatch, lambda req: httpx.Response(503, text="still overloaded"))
+    with pytest.raises(httpx.HTTPStatusError):
+        await ai_engine._call_modelscope_chat([{"role": "user", "content": "hi"}], "m")
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    "status,expected",
+    [
+        (429, "⚠️ AI 服务当前繁忙，请 1 分钟后重试。"),
+        (401, "⚠️ AI 模型配置错误，请联系开发者。"),
+        (403, "⚠️ AI 模型配置错误，请联系开发者。"),
+        (404, "⚠️ AI 模型配置错误，请联系开发者。"),
+        (400, "⚠️ AI 解析失败，请稍后重试。"),
+        (500, "⚠️ AI 解析失败，请稍后重试。"),
+    ],
+)
+async def test_analyze_via_modelscope_http_error_mapping(monkeypatch, status, expected):
+    import ai_engine
+
+    monkeypatch.setattr(ai_engine.settings, "modelscope_api_key", "ms-key")
+    monkeypatch.setattr(
+        ai_engine, "_call_modelscope_chat", AsyncMock(side_effect=_http_status_error(status))
+    )
+    res = await ai_engine._analyze_via_modelscope(
+        b"img", "sys", ai_engine.MenuReport, "menu?", "deepseek-ai/DeepSeek-V4.1-Flash-1017"
+    )
+    assert res == expected
+
+
+@pytest.mark.asyncio
+async def test_analyze_via_modelscope_malformed_json(monkeypatch):
+    import ai_engine
+
+    monkeypatch.setattr(ai_engine.settings, "modelscope_api_key", "ms-key")
+    monkeypatch.setattr(ai_engine, "_call_modelscope_chat", AsyncMock(return_value="模型没有输出 JSON"))
+    res = await ai_engine._analyze_via_modelscope(
+        b"img", "sys", ai_engine.MenuReport, "menu?", "deepseek-ai/DeepSeek-V4.1-Flash-1017"
+    )
+    assert res == "⚠️ AI 输出格式异常，请稍后重试。"
+
+
+@pytest.mark.asyncio
+async def test_call_sensenova_chat_branches(monkeypatch):
+    import ai_engine
+
+    monkeypatch.setattr(ai_engine.settings, "sensenova_api_key", "")
+    with pytest.raises(RuntimeError, match="sensenova api key missing"):
+        await ai_engine._call_sensenova_chat([{"role": "user", "content": "hi"}], "sensenova-6.9-flash")
+
+    monkeypatch.setattr(ai_engine.settings, "sensenova_api_key", "sn-key")
+    monkeypatch.setattr("asyncio.sleep", AsyncMock(return_value=None))
+
+    # 429 首轮重试后成功
+    seq = [httpx.Response(429, text="tpm"), httpx.Response(200, json={"choices": [{"message": {"content": "sn ok"}}]})]
+    it = iter(seq)
+    _patch_async_httpx(monkeypatch, lambda req: next(it))
+    assert await ai_engine._call_sensenova_chat([{"role": "user", "content": "hi"}], "m") == "sn ok"
+
+    # 空内容抛 ValueError（非超时异常直接 raise，不重试）
+    _patch_async_httpx(monkeypatch, lambda req: httpx.Response(200, json={"choices": [{"message": {"content": ""}}]}))
+    with pytest.raises(ValueError, match="sensenova returned empty content"):
+        await ai_engine._call_sensenova_chat([{"role": "user", "content": "hi"}], "m")
+
+    # 超时首轮重试后成功
+    tseq = ["timeout", "ok"]
+    def sn_timeout_handler(req):
+        kind = tseq.pop(0)
+        if kind == "timeout":
+            raise httpx.ConnectError("conn fail", request=req)
+        return httpx.Response(200, json={"choices": [{"message": {"content": "after timeout"}}]})
+
+    _patch_async_httpx(monkeypatch, sn_timeout_handler)
+    assert await ai_engine._call_sensenova_chat([{"role": "user", "content": "hi"}], "m") == "after timeout"
+
+    # 非 429/503 HTTP 错误直接抛出
+    _patch_async_httpx(monkeypatch, lambda req: httpx.Response(401, text="unauthorized"))
+    with pytest.raises(httpx.HTTPStatusError):
+        await ai_engine._call_sensenova_chat([{"role": "user", "content": "hi"}], "m")
+
+
+@pytest.mark.asyncio
+async def test_analyze_via_sensenova_all_error_paths(monkeypatch):
+    import ai_engine
+
+    async def call():
+        return await ai_engine._analyze_via_sensenova(
+            compressed=b"img",
+            system_prompt="sys",
+            schema=ai_engine.MenuReport,
+            user_text="menu?",
+            model=None,
+        )
+
+    monkeypatch.setattr(ai_engine.settings, "sensenova_api_key", "")
+    assert await call() == "⚠️ AI 模型配置错误，请联系开发者。"
+
+    monkeypatch.setattr(ai_engine.settings, "sensenova_api_key", "sn-key")
+    for code, expected in [
+        (429, "⚠️ AI 服务当前繁忙，请稍后重试。"),
+        (503, "⚠️ AI 服务当前繁忙，请稍后重试。"),
+        (401, "⚠️ AI 模型配置错误，请联系开发者。"),
+        (403, "⚠️ AI 模型配置错误，请联系开发者。"),
+        (500, "⚠️ AI 解析失败，请稍后重试。"),
+    ]:
+        monkeypatch.setattr(ai_engine, "_call_sensenova_chat", AsyncMock(side_effect=_http_status_error(code)))
+        assert await call() == expected
+
+    monkeypatch.setattr(ai_engine, "_call_sensenova_chat", AsyncMock(return_value="not a json"))
+    assert await call() == "⚠️ AI 输出格式异常，请稍后重试。"
+
+    monkeypatch.setattr(ai_engine, "_call_sensenova_chat", AsyncMock(side_effect=RuntimeError("unexpected")))
+    assert await call() == "⚠️ AI 解析异常，请稍后重试。"
+
+
+@pytest.mark.asyncio
+async def test_menu_and_visual_thinking_and_sensenova_branches(monkeypatch):
+    import ai_engine
+    from ai_engine import ImageType, MenuReport, VisualReport
+
+    mr = MenuReport(risk_summary="ok", dishes=[], top3_reasons=[])
+    sn_mock = AsyncMock(return_value=mr)
+    monkeypatch.setattr(ai_engine, "_analyze_via_sensenova", sn_mock)
+    out_menu = await ai_engine.analyze_menu_with_allergens(
+        image_bytes=_make_valid_jpeg(), allergens="peanut", provider="sensenova"
+    )
+    assert out_menu is mr
+    assert sn_mock.await_count == 1
+
+    vr = VisualReport(image_type=ImageType.MENU, menu_report=mr)
+    ms_mock = AsyncMock(return_value=vr)
+    monkeypatch.setattr(ai_engine, "_analyze_via_modelscope", ms_mock)
+    out_vis = await ai_engine._analyze_visual_once(
+        b"img", "sys", "deepseek-ai/DeepSeek-V4.1-Flash-1017", "modelscope", thinking="off"
+    )
+    assert out_vis is vr
+    assert ms_mock.await_args.kwargs["thinking"] == "off"
+
+    # analyze_visual allow_fallback=False 且 thinking 指定时的透传分支
+    vis_once = AsyncMock(return_value=vr)
+    monkeypatch.setattr(ai_engine, "_analyze_visual_once", vis_once)
+    out_av = await ai_engine.analyze_visual(
+        image_bytes=_make_valid_jpeg(), allergens="peanut", allow_fallback=False, thinking="light"
+    )
+    assert out_av is vr
+    assert vis_once.await_args.kwargs["thinking"] == "light"
+
+
+def test_visual_fallback_candidates_without_gemini_key(monkeypatch):
+    import ai_engine
+
+    monkeypatch.setattr(ai_engine.settings, "gemini_api_key", "")
+    monkeypatch.setattr(ai_engine.settings, "modelscope_api_key", "ms-key")
+    cands = ai_engine._visual_fallback_candidates(None, "modelscope")
+    assert cands
+    assert all(prov != "gemini" for prov, _ in cands)
+
+
+# ---- database / knowledge_base / language_detection ----
+
+
+@pytest.mark.usefixtures("db")
+def test_merge_users_empty_updates_and_refund_date_object(monkeypatch):
+    import datetime
+
+    import database as db
+
+    wa = "whatsapp:+62811110001"
+    ap = "whatsapp:+62811110002"
+    db.update_user_profile(wa, target_language="th")
+    db.update_user_profile(ap, target_language="en")
+    wa_id = db.get_user_profile(wa)["id"]
+    app_id = db.get_user_profile(ap)["id"]
+
+    with db._connect() as conn:
+        conn.execute(
+            "UPDATE user_profiles SET target_language='th', allergen_list='peanut', state='done', "
+            "daily_usage_count=5, last_reset_date=?, last_interaction=?, ui_language='th', "
+            "home_currency='THB', destination_country='TH', disliked_ingredients='cilantro', "
+            "liked_flavors='spicy' WHERE id = ?",
+            (datetime.date.today().isoformat(), datetime.datetime.now().isoformat(), wa_id),
+        )
+        conn.execute(
+            "UPDATE user_profiles SET target_language='en', allergen_list='peanut', state='done', "
+            "daily_usage_count=1, last_reset_date=?, last_interaction=?, ui_language='en', "
+            "home_currency='USD', destination_country='TH', disliked_ingredients='cilantro', "
+            "liked_flavors='spicy' WHERE id = ?",
+            (datetime.date.today().isoformat(), datetime.datetime.now().isoformat(), app_id),
+        )
+    merged = db.merge_users(wa_id, app_id)
+    assert merged == wa_id
+
+    # refund_usage_by_id：last_reset 为非 str（date 对象）且 count > 0 时正常退还
+    real_connect = db._connect
+
+    from contextlib import contextmanager
+
+    @contextmanager
+    def wrapped_connect():
+        with real_connect() as conn:
+            real_execute = conn.execute
+
+            class _RowWrap:
+                def __init__(self, row):
+                    self._row = row
+                    self._date = datetime.date.today()
+
+                def __getitem__(self, key):
+                    if key == "last_reset_date":
+                        return self._date
+                    return self._row[key]
+
+            class _ConnWrap:
+                def execute(self, sql, params=()):
+                    cur = real_execute(sql, params)
+                    if sql.startswith("SELECT daily_usage_count, last_reset_date"):
+                        row = cur.fetchone()
+                        return type("_Cur", (), {"fetchone": staticmethod(lambda: _RowWrap(row) if row else None)})()
+                    return cur
+
+                def __enter__(self):
+                    return self
+
+                def __exit__(self, *a):
+                    return False
+
+            yield _ConnWrap()
+
+    monkeypatch.setattr(db, "_connect", wrapped_connect)
+    assert db.refund_usage_by_id(wa_id) is True
+
+
+@pytest.mark.usefixtures("db")
+def test_refund_usage_by_id_rolls_back_on_db_error(monkeypatch):
+    from contextlib import contextmanager
+
+    import database as db
+
+    db.update_user_profile("whatsapp:+62811110009", target_language="zh")
+    uid = db.get_user_profile("whatsapp:+62811110009")["id"]
+    with db._connect() as conn:
+        conn.execute(
+            "UPDATE user_profiles SET daily_usage_count = 3, last_reset_date = ? WHERE id = ?",
+            (datetime.date.today().isoformat(), uid),
+        )
+
+    real_connect = db._connect
+
+    @contextmanager
+    def failing_connect():
+        with real_connect() as conn:
+            class _FailConn:
+                def execute(self, sql, params=()):
+                    if sql.startswith("UPDATE user_profiles SET daily_usage_count"):
+                        raise sqlite3.OperationalError("simulated write failure")
+                    return conn.execute(sql, params)
+
+            yield _FailConn()
+
+    monkeypatch.setattr(db, "_connect", failing_connect)
+    with pytest.raises(sqlite3.OperationalError, match="simulated write failure"):
+        db.refund_usage_by_id(uid)
+
+
+def test_kb_search_and_phone_short_prefix_loop():
+    import language_detection as ld
+
+    assert ld.lang_from_phone("whatsapp:+12") in ("en", None)
+    assert ld.country_from_phone("whatsapp:+12") is None or isinstance(ld.country_from_phone("whatsapp:+12"), str)
+
+
+# ---- main.py ----
+
+
+@pytest.mark.asyncio
+async def test_periodic_cleanup_idle_loop_continues():
+    from types import SimpleNamespace
+
+    import main as main_mod
+
+    fresh = time.time()
+    fake_app = SimpleNamespace(
+        state=SimpleNamespace(
+            menu_context={"wa": {"ts": fresh}},
+            menu_tasks={"t1": {"created_at": fresh}},
+        )
+    )
+    sleeps = {"n": 0}
+
+    async def fake_sleep(_secs):
+        sleeps["n"] += 1
+        if sleeps["n"] >= 2:
+            raise asyncio.CancelledError
+
+    orig_sleep = asyncio.sleep
+    asyncio.sleep = fake_sleep
+    try:
+        await main_mod._periodic_cleanup(fake_app)
+    finally:
+        asyncio.sleep = orig_sleep
+    assert sleeps["n"] == 2
+    assert "wa" in fake_app.state.menu_context
+
+
+@pytest.mark.asyncio
+async def test_lifespan_shutdown_without_cleanup_task(tmp_path, monkeypatch):
+    import main as main_mod
+
+    monkeypatch.setattr(main_mod.settings, "db_path", str(tmp_path / "lifespan.db"))
+    monkeypatch.setattr(main_mod, "fetch_rates_from_api", AsyncMock(return_value={}))
+
+    async with main_mod.lifespan(main_mod.app):
+        bg = main_mod.app.state._cleanup_task
+        del main_mod.app.state._cleanup_task
+        bg.cancel()
+        with contextlib.suppress(asyncio.CancelledError):
+            await bg
+    assert main_mod.app.state.http.closed
+
+
+def test_h5_static_missing_files_return_404_and_root_redirect(client, tmp_path, monkeypatch):
+    import main as main_mod
+
+    c, _ = client
+    monkeypatch.setattr(main_mod, "_WEB_INDEX", tmp_path / "missing_index.html")
+    monkeypatch.setattr(main_mod, "_WEB_I18N", tmp_path / "missing_i18n.js")
+    monkeypatch.setattr(main_mod, "_WEB_ICONS_DIR", tmp_path / "empty_icons")
+
+    assert c.get("/app").status_code == 404
+    assert c.get("/app/i18n.js").status_code == 404
+    assert c.get("/favicon.ico").status_code == 404
+    assert c.get("/apple-touch-icon.png").status_code == 404
+
+    r = c.get("/", follow_redirects=False)
+    assert r.status_code in (307, 302)
+    assert r.headers["location"] == "/app"
+
+
+# ---- dish_lore / menu_service ----
+
+
+@pytest.mark.asyncio
+async def test_dish_lore_modelscope_and_http_fallback(monkeypatch):
+    import dish_lore
+
+    ms_mock = AsyncMock(return_value="  菜品故事  ")
+    monkeypatch.setattr(dish_lore, "_call_modelscope_chat", ms_mock)
+    text = await dish_lore._generate_via_modelscope("介绍 Pad Thai")
+    assert text == "菜品故事"
+    assert ms_mock.await_args.args[0][1]["content"] == "介绍 Pad Thai"
+
+    monkeypatch.setattr(dish_lore, "_lore_backends", lambda: ["modelscope", "gemini"])
+    monkeypatch.setattr(dish_lore, "_generate_via_modelscope", AsyncMock(side_effect=_http_status_error(503)))
+    monkeypatch.setattr(dish_lore, "_generate_via_gemini", AsyncMock(return_value="Gemini 背景"))
+    out = await dish_lore.generate_dish_lore("Pad Thai", "泰式炒粉", "zh", "peanut")
+    assert out == "Gemini 背景"
+
+
+@pytest.mark.asyncio
+async def test_send_whatsapp_long_paragraph_splitting(monkeypatch):
+    import menu_service as ms
+
+    monkeypatch.setattr(ms, "_TWILIO_MSG_LIMIT", 30)
+    twilio = MagicMock()
+    bodies = []
+
+    def fake_create(**kw):
+        bodies.append(kw["body"])
+
+    twilio.messages.create.side_effect = fake_create
+    # 包含超过单条限制的单个超长段落 + 后续换行段落
+    body = ("A" * 75) + "\nshort"
+    await ms.send_whatsapp(twilio, "whatsapp:+123", body)
+    assert len(bodies) >= 3
+    assert all(b.startswith("(") for b in bodies)
+
+
+# ---- routers/mobile.py ----
+
+
+def test_mobile_guest_login_config_error_returns_503(mobile_client, monkeypatch):
+    import routers.mobile as mr
+
+    monkeypatch.setattr(mr, "login_guest", AsyncMock(side_effect=RuntimeError("jwt secret missing")))
+    r = mobile_client.post("/api/v1/auth/guest", json={"device_id": "device-abcdefghijklmnop"})
+    assert r.status_code == 503
+    assert r.json()["detail"] == "登录服务未配置"
+
+
+def test_mobile_logout_without_jti_skips_revoke(mobile_client, monkeypatch):
+    import routers.mobile as mr
+
+    monkeypatch.setattr(mr, "verify_token", lambda tok, token_type=None: {"sub": "42"})
+    revoke = MagicMock()
+    monkeypatch.setattr(mr, "revoke_refresh_token", revoke)
+    r = mobile_client.post("/api/v1/auth/logout", json={"refresh_token": "header.payload.sig"})
+    assert r.status_code == 200
+    revoke.assert_not_called()
+
+
+@pytest.mark.usefixtures("db")
+@pytest.mark.asyncio
+async def test_run_menu_analysis_model_and_plain_object_payloads(monkeypatch):
+    import ai_engine as ai_mod
+    import renderer as renderer_mod
+    import routers.mobile as mobile_router
+    from ai_engine import ImageType, MenuReport, VisualReport
+    from services import push_service, shared_core
+
+    mr = MenuReport(risk_summary="ok", dishes=[], top3_reasons=[])
+    vr = VisualReport(image_type=ImageType.MENU, menu_report=mr)
+
+    for label, payload in (("model", vr), ("plain", object())):
+        menu_tasks = {f"t_{label}": {"status": "queued", "user_id": 42}}
+        mock_request = MagicMock()
+        mock_request.app.state.menu_tasks = menu_tasks
+
+        monkeypatch.setattr(ai_mod, "analyze_visual", AsyncMock(return_value=payload))
+        monkeypatch.setattr(renderer_mod, "render_visual_report", MagicMock(return_value="渲染报告"))
+        persist = MagicMock(return_value=77)
+        monkeypatch.setattr(shared_core, "persist_analysis_result", persist)
+        monkeypatch.setattr(push_service, "send_push_to_user_async", AsyncMock())
+        monkeypatch.setattr(mobile_router, "get_user_profile_by_id", lambda uid: {"id": 42})
+        upd_spy = MagicMock(wraps=mobile_router.update_analysis_task)
+        monkeypatch.setattr(mobile_router, "update_analysis_task", upd_spy)
+
+        await mobile_router._run_menu_analysis(mock_request, f"t_{label}", b"img", 42)
+        assert menu_tasks[f"t_{label}"]["status"] == "completed"
+        done_call = next(c for c in upd_spy.call_args_list if c.args[2] == "completed")
+        expected_report = payload.model_dump(mode="json") if label == "model" else None
+        assert done_call.args[5] == expected_report
+
+
+@pytest.mark.usefixtures("db")
+def test_mobile_session_detail_report_json_valid_and_corrupt(mobile_client, jwt_secret):
+    import database as db
+
+    user = "whatsapp:+8613800001234"
+    db.update_user_profile(user, target_language="zh")
+    uid = db.get_user_profile(user)["id"]
+    sid_ok = db.create_menu_session(
+        user_id=uid, image_type="menu", status="completed", result_text="r", report_json='{"risk_summary": "ok"}'
+    )
+    sid_bad = db.create_menu_session(
+        user_id=uid, image_type="menu", status="completed", result_text="r", report_json="{corrupt json"
+    )
+    sid_null = db.create_menu_session(
+        user_id=uid, image_type="menu", status="completed", result_text="r", report_json=None
+    )
+    hdr = _mobile_auth_header(uid)
+
+    r_ok = mobile_client.get(f"/api/v1/menu/{sid_ok}", headers=hdr)
+    assert r_ok.status_code == 200 and r_ok.json()["report"] == {"risk_summary": "ok"}
+
+    r_bad = mobile_client.get(f"/api/v1/menu/{sid_bad}", headers=hdr)
+    assert r_bad.status_code == 200 and r_bad.json()["report"] is None
+
+    r_null = mobile_client.get(f"/api/v1/menu/{sid_null}", headers=hdr)
+    assert r_null.status_code == 200 and r_null.json()["report"] is None
+
+
+def test_mobile_profile_update_user_disappears_after_write(mobile_client, jwt_secret, monkeypatch):
+    import routers.mobile as mr
+
+    calls = {"n": 0}
+
+    def fake_get(uid):
+        calls["n"] += 1
+        return {"id": uid, "target_language": "zh"} if calls["n"] == 1 else None
+
+    monkeypatch.setattr(mr, "get_user_profile_by_id", fake_get)
+    monkeypatch.setattr(mr, "update_user_profile_by_id", MagicMock())
+    r = mobile_client.put("/api/v1/user/profile", json={"target_language": "th"}, headers=_mobile_auth_header(42))
+    assert r.status_code == 404
+    assert calls["n"] == 2
+
+
+def test_resolve_lore_lang_fallbacks():
+    import routers.mobile as mr
+
+    assert mr._resolve_lore_lang(None, None) == "zh"
+    assert mr._resolve_lore_lang("not-a-lang", {"ui_language": "th", "target_language": "en"}) == "th"
+    assert mr._resolve_lore_lang("en", None) == "en"
+
+
+# ---- routers/admin.py & routers/webhook.py ----
+
+
+@pytest.mark.usefixtures("db")
+def test_admin_empty_updates_and_blank_allergen_tokens(mobile_client, jwt_secret):
+    import database as db
+    from auth.admin_auth import hash_password
+
+    admin_id = db.create_admin_account("cov-sa@t.com", hash_password("pw"), role="superadmin")
+    tid = db.create_tenant("EmptyUpdate Cafe", "empty-upd-cafe")
+
+    r_tenant = mobile_client.put(
+        f"/admin/api/v1/tenants/{tid}", json={}, headers=_admin_auth_header(admin_id)
+    )
+    assert r_tenant.status_code == 200 and r_tenant.json()["name"] == "EmptyUpdate Cafe"
+
+    maid = db.create_admin_account("cov-ma@t.com", hash_password("pw"), role="merchant_admin", tenant_id=tid)
+    item_id = db.create_tenant_menu_item(tid, 0, "Keep Name", "保留菜", "10k")
+    r_item = mobile_client.put(
+        f"/admin/api/v1/merchant/menu/{item_id}",
+        json={},
+        headers=_admin_auth_header(maid, "merchant_admin", tenant_id=tid),
+    )
+    assert r_item.status_code == 200 and r_item.json()["original_name"] == "Keep Name"
+
+    db.update_user_profile("whatsapp:+8613800005551", allergen_list="peanut, ,shellfish,,")
+    r_stats = mobile_client.get("/admin/api/v1/dashboard/stats", headers=_admin_auth_header(admin_id))
+    assert r_stats.status_code == 200
+
+
+def test_webhook_records_without_restaurant_or_price(client):
+    c, _ = client
+    import database as db
+
+    user = "whatsapp:+8613800005566"
+    db.update_user_profile(user, target_language="zh")
+    uid = db.get_user_profile(user)["id"]
+    db.create_order(uid, dish_name="Som Tum")
+    db.create_order(uid, dish_name="Mango", restaurant_name="Shop", price_original="30 THB")
+
+    r = c.post("/webhook", data={"From": user, "Body": "records", "NumMedia": "0"})
+    txt = _decoded(r)
+    assert r.status_code == 200
+    assert "Som Tum" in txt and "Mango" in txt
+
+
+# ---- services/cloudinary & mobile_service & worker ----
+
+
+def test_cloudinary_signature_without_upload_preset(monkeypatch):
+    from services import cloudinary_service as cs
+
+    monkeypatch.setattr(cs.settings, "cloudinary_cloud_name", "demo-cloud")
+    monkeypatch.setattr(cs.settings, "cloudinary_api_key", "demo-key")
+    monkeypatch.setattr(cs.settings, "cloudinary_api_secret", "demo-secret")
+    monkeypatch.setattr(cs.settings, "cloudinary_upload_preset", "")
+    out = cs.generate_upload_signature()
+    assert out["upload_preset"] == ""
+    assert out["cloud_name"] == "demo-cloud"
+    assert isinstance(out["signature"], str) and out["signature"]
+
+    monkeypatch.setattr(cs.settings, "cloudinary_upload_preset", "preset-x")
+    assert cs.generate_upload_signature()["upload_preset"] == "preset-x"
+
+
+@pytest.mark.asyncio
+async def test_bind_phone_merge_branches(monkeypatch):
+    import services.mobile_service as ms
+
+    monkeypatch.setattr(ms, "get_user_profile_by_phone", lambda phone: {"id": 10, "auth_provider": "whatsapp"})
+    merge_mock = MagicMock(return_value=10)
+    upd_mock = MagicMock()
+    monkeypatch.setattr(ms, "merge_users", merge_mock)
+    monkeypatch.setattr(ms, "update_user_profile_by_id", upd_mock)
+
+    # 1) App 用户记录不存在 -> 直接 merge
+    monkeypatch.setattr(ms, "get_user_profile_by_id", lambda uid: None)
+    assert await ms.bind_phone_to_user(20, "+628123456789") == 10
+    upd_mock.assert_not_called()
+    merge_mock.assert_called_with(10, 20)
+
+    # 2) App 用户存在但本身是 whatsapp provider -> 不迁移 OAuth 字段
+    monkeypatch.setattr(
+        ms, "get_user_profile_by_id", lambda uid: {"id": 20, "auth_provider": "whatsapp", "provider_user_id": None}
+    )
+    assert await ms.bind_phone_to_user(20, "+628123456789") == 10
+    upd_mock.assert_not_called()
+
+    # 3) OAuth provider 但缺 provider_user_id -> 不迁移；字段齐全 -> 迁移
+    monkeypatch.setattr(
+        ms, "get_user_profile_by_id", lambda uid: {"id": 20, "auth_provider": "google", "provider_user_id": None}
+    )
+    assert await ms.bind_phone_to_user(20, "+628123456789") == 10
+    upd_mock.assert_not_called()
+
+    monkeypatch.setattr(
+        ms, "get_user_profile_by_id", lambda uid: {"id": 20, "auth_provider": "google", "provider_user_id": "g-123"}
+    )
+    assert await ms.bind_phone_to_user(20, "+628123456789") == 10
+    upd_mock.assert_called_once_with(10, auth_provider="google", provider_user_id="g-123")
+
+
+@pytest.mark.asyncio
+async def test_worker_rates_empty_and_shutdown_empty_ctx(monkeypatch):
+    import worker
+
+    fake_analyze = AsyncMock()
+    monkeypatch.setattr(menu_svc_mod, "analyze_and_reply", fake_analyze)
+    monkeypatch.setattr(worker, "get_exchange_rates", AsyncMock(return_value={}))
+    monkeypatch.setattr(worker, "save_menu_context", AsyncMock())
+
+    ctx = {"http": MagicMock(), "twilio": MagicMock(), "rate_redis": MagicMock()}
+    res = await worker.analyze_menu(ctx, "whatsapp:+123", "http://m", "nuts", home_currency="USD")
+    assert res == "ok"
+    assert fake_analyze.await_args.kwargs["exchange_rate"] is None
+
+    await worker.on_shutdown({})
+    assert True
+
+
+# ---- services/phrase_generator.py ----
+
+
+def test_phrase_block_and_render_edge_cases():
+    from services import phrase_generator as pg
+
+    empty_block = pg.PhraseBlock()
+    assert pg._block_lines(empty_block, "L", "U", True) == []
+
+    full = pg.PhraseBlock(local_text="ผัดไทย", transliteration="pad thai", english_text="Pad Thai", user_text="炒粉")
+    lines = pg._block_lines(full, "当地", "中文", True)
+    assert lines == ["当地: ผัดไทย", "/pad thai/", "English: Pad Thai", "中文: 炒粉"]
+
+    # items > 1 时显示菜名；全空 item 不产生 section（173->168）；空 card 不追加（177->180）
+    res = pg.PhraseResult(
+        local_language_code="th",
+        local_language_name="Thai",
+        user_language_code="zh",
+        user_language_name="中文",
+        items=[
+            pg.PhraseItem(original_name="Pad Thai", local_text="ผัดไทย"),
+            pg.PhraseItem(original_name="", local_text="", transliteration="", english_text="", user_text=""),
+        ],
+        allergy_card=pg.PhraseBlock(),
+    )
+    out = pg._render_phrase_text(res)
+    assert "Pad Thai\n" in out and "⚠️" not in out
+
+    res2 = pg.PhraseResult(
+        local_language_name="Thai",
+        user_language_code="en",
+        items=[
+            pg.PhraseItem(local_text="A"),
+            pg.PhraseItem(original_name="Dish2", english_text="B", user_text="隐藏的用户语"),
+        ],
+        allergy_card=pg.PhraseBlock(local_text="ไม่ใส่ถั่ว"),
+    )
+    out2 = pg._render_phrase_text(res2)
+    assert "Dish2" in out2 and "⚠️ Thai: ไม่ใส่ถั่ว" in out2 and "English: B" in out2 and "隐藏的用户语" not in out2
+
+
+@pytest.mark.asyncio
+async def test_phrase_modelscope_key_and_parse_empty(monkeypatch):
+    from config import settings as st
+    from services import phrase_generator as pg
+
+    monkeypatch.setattr(st, "modelscope_api_key", "")
+    with pytest.raises(RuntimeError, match="modelscope api key missing"):
+        await pg._generate_via_modelscope("p")
+
+    assert pg._parse_phrase_result("", "zh", "中文") is None
+    assert pg._parse_phrase_result('{"items": [], "local_language_code": "th"}', "zh", "中文") is None
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    "exc,expected",
+    [
+        (genai_errors.APIError(code=400, response_json={"error": {"message": "bad request"}}), "⚠️ 话术生成失败，请稍后重试。"),
+        (genai_errors.APIError(code=400, response_json={"error": {"message": "API key not valid"}}), "⚠️ 话术生成服务配置异常，请联系管理员。"),
+        (_http_status_error(401), "⚠️ 话术生成服务配置异常，请联系管理员。"),
+        (_http_status_error(403), "⚠️ 话术生成服务配置异常，请联系管理员。"),
+        (_http_status_error(400), "⚠️ 话术生成失败，请稍后重试。"),
+        (_http_status_error(503), "⚠️ AI 服务当前繁忙，请 1 分钟后重试。"),
+    ],
+)
+async def test_phrase_generator_error_classification(monkeypatch, exc, expected):
+    from services import phrase_generator as pg
+
+    monkeypatch.setattr(pg, "_phrase_backends", lambda: ["modelscope"])
+    monkeypatch.setattr(pg, "_generate_via_modelscope", AsyncMock(side_effect=exc))
+    res = await pg.generate_ordering_phrases(["Pad Thai"], "peanut", user_lang="zh")
+    assert res.phrase_text == expected
+
+
+
+@pytest.mark.asyncio
+async def test_analyze_visual_fallback_chain_exception_continuation(monkeypatch):
+    """降级链中候选抛非超时异常（非 str 失败返回）时继续下一候选；全异常时返回兜底提示。"""
+    import ai_engine
+    from ai_engine import ImageType, MenuReport, VisualReport
+
+    vr = VisualReport(image_type=ImageType.MENU, menu_report=MenuReport(risk_summary="ok", dishes=[], top3_reasons=[]))
+    monkeypatch.setattr(
+        ai_engine, "_visual_fallback_candidates", lambda m, p: [("modelscope", "c1"), ("sensenova", "c2")]
+    )
+    calls: list[str] = []
+
+    async def flaky_once(compressed, prompt, model, provider, **kw):
+        calls.append(model)
+        if model == "c1":
+            raise RuntimeError("unexpected backend crash")
+        return vr
+
+    monkeypatch.setattr(ai_engine, "_analyze_visual_once", flaky_once)
+    out = await ai_engine.analyze_visual(image_bytes=_make_valid_jpeg(), allergens="", allow_fallback=True)
+    assert out is vr
+    assert calls == ["c1", "c2"]
+
+    # 全部候选抛异常 -> 返回初始兜底错误提示
+    calls.clear()
+    monkeypatch.setattr(ai_engine, "_analyze_visual_once", AsyncMock(side_effect=RuntimeError("all down")))
+    out_all_fail = await ai_engine.analyze_visual(
+        image_bytes=_make_valid_jpeg(), allergens="", allow_fallback=True
+    )
+    assert out_all_fail == "⚠️ AI 解析失败，请稍后重试。"

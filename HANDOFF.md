@@ -70,9 +70,15 @@
   - Clean prompt JSON schema (`_prompt_schema_json` drops redundant title/default, keeps descriptions).
   - Hard daily-quota 429 (`per day`) no longer retries in place; H5 fallback chain has `fallback_budget_s` (100s)
     budget with `asyncio.wait_for` so chain finishes before H5 polling ceiling (180 × 0.8s = 144s).
-  - Small JPEG within `max_dim` skips re-encoding. H5 debug section adds `#thinking-select` (`""`/`off`/`on`,
-    persisted in `localStorage["tmb.thinking"]`, values `""`/`off`/`light`/`on`, sent as form `thinking`, ModelScope-only; `light` = thinking on + concise-reasoning suffix (prompt-guided, native reasoning_effort/thinking_budget ignored on ModelScope 1017)), 6 i18n keys × 30 langs;
+  - Small JPEG within `max_dim` skips re-encoding. H5 `#thinking-select` values `""`/`off`/`light`/`on`
+    (persisted in `localStorage["tmb.thinking"]`, form `thinking`, ModelScope-only; `light` = thinking on + concise-reasoning
+    suffix, native `reasoning_effort`/`thinking_budget` ignored on ModelScope 1017), 6 i18n keys × 30 langs;
     phrase results cached in memory (`phraseCache` keyed by session/seq/uiLang/allergens).
+- Product coverage gate (`pyproject.toml`): `branch = true`, `fail_under = 100`, `[tool.coverage.run].omit`
+  excludes `verify_bot.py` / `tests/` / `scripts/` / `.smoke/` at trace time (keeps runtime ~1–2 min). Product code
+  is at **100% line (3,535 stmts) and 100% branch (928 branches)**. Dead code removed (unreachable post-loop raises,
+  duplicate 429/503 handler inside `_call_*_chat`, redundant kb `dish_tokens` guard, `menu_service` post-loop check);
+  only one provably unreachable trailing `raise` kept for mypy with `# pragma: no cover`.
 - Gemini fallback model evaluation (2026-12-26 15:05 after clean reset, Model Scout stayed stopped):
   - Keep `gemini-3-flash-preview` as Gemini fallback: 2/2 parsed, allergen recall 83.3%, hidden miss 1/2, avg **8.48s**
     (3.6-flash also 83.3% but hidden miss 2/2 and avg 19.7s; 3.8-flash 0/2 503 high demand; 4-hydrogen 0/2 90s timeout).

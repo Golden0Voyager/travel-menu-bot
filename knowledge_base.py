@@ -185,8 +185,6 @@ def find_matching_dishes(dish_names: list[str], limit_per_query: int = 3) -> lis
             substring_hit = q_is_thai and len(q_compact) >= 3 and any(c and (c in q_compact or q_compact in c) for c in dish_names)
             if overlap == 0 and not substring_hit:
                 continue
-            if not dish_tokens and not substring_hit:
-                continue
             # Jaccard-ish score，偏向更短的候选（降低无关长菜名打高分）；泰文子串命中给保底分
             score = overlap / len(q_tokens | dish_tokens) if (q_tokens | dish_tokens) else 0.0
             if substring_hit:
