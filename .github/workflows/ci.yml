@@ -29,10 +29,13 @@ jobs:
       - name: Run mypy
         run: uv run mypy .
       - name: Run security scan (bandit)
-        run: uv tool run bandit -r . || true
+        # Visibility scan on product code only (exclude .venv, tests and offline scripts); advisory per workspace policy
+        run: uv tool run bandit -r . -x .venv,verify_bot.py,scripts,.worktrees || true
 
       - name: Run dependency audit
-        run: uv audit || true
+        # Hard gate. Ignore-until-fixed GHSA-rr9w-vmjp-9cg9 (Pillow ImageMath integer div/mod hardware exception):
+        # upstream has no fixed release yet and this project never calls ImageMath; auto-unignores once fixed.
+        run: uv audit --preview-features audit-command --ignore-until-fixed GHSA-rr9w-vmjp-9cg9
 
 
       - name: Run tests with coverage

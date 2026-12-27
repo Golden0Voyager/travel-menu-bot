@@ -7,7 +7,7 @@ from pydantic_settings import BaseSettings, SettingsConfigDict
 class Settings(BaseSettings):
     model_config = SettingsConfigDict(env_file=".env", env_file_encoding="utf-8", extra="ignore")
 
-    gemini_api_key: str = Field(..., description="Google AI Studio 颁发的 API Key")
+    gemini_api_key: str | None = Field(None, description="Google AI Studio 颁发的 API Key（使用 Gemini 后端时必填）")
     twilio_account_sid: str = Field(..., description="Twilio Console 首页 Account SID")
     twilio_auth_token: str = Field(..., description="Twilio Console 首页 Auth Token")
     twilio_number: str = Field(..., description="Twilio WhatsApp 号，如 whatsapp:+14155238886")

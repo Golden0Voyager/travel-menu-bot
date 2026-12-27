@@ -624,9 +624,10 @@ def update_user_profile(whatsapp_id: str, **kwargs: Any) -> None:
             "INSERT OR IGNORE INTO user_profiles (whatsapp_id, last_interaction) VALUES (?, ?)",
             (whatsapp_id, now),
         )
-        if kwargs:
-            assignments = ", ".join(f"{k} = ?" for k in kwargs)
-            params = [*kwargs.values(), now, whatsapp_id]
+        allowed = {k: v for k, v in kwargs.items() if k in _ALLOWED_USER_PROFILE_COLUMNS}
+        if allowed:
+            assignments = ", ".join(f"{k} = ?" for k in allowed)
+            params = [*allowed.values(), now, whatsapp_id]
             conn.execute(
                 f"UPDATE user_profiles SET {assignments}, last_interaction = ? WHERE whatsapp_id = ?",
                 params,

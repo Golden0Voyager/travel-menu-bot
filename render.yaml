@@ -7,6 +7,12 @@ services:
     region: oregon
     healthCheckPath: /healthz
     envVars:
+      - key: VISION_PROVIDER
+        value: modelscope
+      - key: MODELSCOPE_API_KEY
+        sync: false
+      - key: SENSENOVA_API_KEY
+        sync: false
       - key: GEMINI_API_KEY
         sync: false
       - key: TWILIO_ACCOUNT_SID

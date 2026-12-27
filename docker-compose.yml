@@ -6,6 +6,9 @@ services:
     ports:
       - "8000:8000"
     env_file: .env
+    environment:
+      # 数据库放入独立挂载目录，避免覆盖镜像内 data/dishes.json 知识库，也避免单文件不存在时挂成目录
+      DB_PATH: /app/runtime/profiles.db
     volumes:
-      - ./profiles.db:/app/profiles.db
+      - ./runtime:/app/runtime
     restart: unless-stopped

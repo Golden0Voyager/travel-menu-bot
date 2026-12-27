@@ -22,7 +22,7 @@ from config import settings
 logger = logging.getLogger(__name__)
 
 _client = genai.Client(
-    api_key=settings.gemini_api_key,
+    api_key=settings.gemini_api_key or "unconfigured-gemini-key",
     http_options=_build_http_options(),
 )
 
@@ -63,6 +63,8 @@ def _lore_backends() -> list[str]:
 
 
 async def _generate_via_gemini(prompt: str) -> str:
+    if not settings.gemini_api_key:
+        raise RuntimeError("gemini api key missing")
     response = await _client.aio.models.generate_content(
         model=settings.gemini_model,
         contents=[prompt],  # type: ignore[arg-type]

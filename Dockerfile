@@ -15,8 +15,12 @@ COPY --from=ghcr.io/astral-sh/uv:0.9 /uv /uvx /usr/local/bin/
 COPY pyproject.toml uv.lock ./
 RUN uv sync --frozen --no-install-project --no-dev
 
-# 再复制源码和数据
+# 再复制源码、子包与运行时资源
 COPY *.py ./
+COPY auth/ ./auth/
+COPY models/ ./models/
+COPY routers/ ./routers/
+COPY services/ ./services/
 COPY data/ ./data/
 COPY web/ ./web/
 
@@ -25,5 +29,5 @@ ENV PATH="/app/.venv/bin:${PATH}"
 
 EXPOSE 8000
 
-# 默认命令启动 API；worker 在 compose 中用不同 command 覆盖
+# 默认命令启动 API（使用 FastAPI BackgroundTasks 处理图片异步任务，无需独立 worker）
 CMD ["uvicorn", "main:app", "--host", "0.0.0.0", "--port", "8000"]
