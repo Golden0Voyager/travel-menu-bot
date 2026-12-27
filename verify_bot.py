@@ -14820,3 +14820,22 @@ def test_update_user_profile_whitelist_blocks_injected_column_names():
     db.update_user_profile(wa, **{bad_key: "x"})
     prof = db.get_user_profile(wa)
     assert prof["state"] == "custom_state"
+
+
+
+def test_h5_network_failed_retry_key_all_30_languages():
+    """H5 网络重试提示复用的 network_failed_retry 键在 30 种语言中均存在且非空。"""
+    import json
+    import re
+    from pathlib import Path
+
+    raw = (Path(__file__).resolve().parent / "web" / "i18n.js").read_text(encoding="utf-8")
+    m = re.match(r"window\.TMB_I18N\s*=\s*(\{.*\})\s*;?\s*$", raw.strip(), re.S)
+    assert m, "i18n.js format unexpected"
+    data = json.loads(m.group(1))
+    langs = [item["code"] for item in data["languages"]]
+    assert len(langs) == 30
+    for code in langs:
+        val = data["dict"][code].get("network_failed_retry")
+        assert isinstance(val, str) and val.strip(), f"missing network_failed_retry for {code}"
+    assert "换" not in data["dict"]["zh"]["network_failed_retry"] or "换张" not in data["dict"]["zh"]["network_failed_retry"]

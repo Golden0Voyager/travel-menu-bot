@@ -35,6 +35,10 @@
 ## Phrase & UI Contracts
 - `services/phrase_generator.py`: `local_text` is a **pure short ordering phrase** (never mentions allergens); every user allergen goes into `allergy_card` (`null` when user has no allergens).
 - H5 phrase UI: direct multi-line block (`local_text`, transliteration, English, UI language) + separate collapsed allergy toggle (`phrase_allergy_toggle`, 30 languages), hidden when no `allergy_card`. WhatsApp phrase format unchanged.
+- H5 upload/poll network resilience: upload retries transient errors (network TypeError, 502/503/504,
+  60s `AbortController` timeout) up to 2 extra times with 2s backoff reusing compressed blob (429/4xx not retried;
+  401 relogin once kept separate); poll tolerates up to 5 consecutive transient network/503 errors and aborts immediately
+  on 4xx (e.g. 404). Transient failures show existing `network_failed_retry` i18n (no misleading "retake clearer photo").
 - A1 cream-butter icon set: `web/icons/` served under `/app/icons`, `/favicon.ico`, `/apple-touch-icon.png`, `/apple-touch-icon{rest}.png`, `manifest.webmanifest`.
 
 ## Dead Code Cleanup Notes
