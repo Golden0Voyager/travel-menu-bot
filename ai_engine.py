@@ -350,7 +350,6 @@ async def _call_modelscope_chat(
     headers = {"Content-Type": "application/json", "Authorization": f"Bearer {api_key}"}
     url = f"{settings.modelscope_base_url.rstrip('/')}/chat/completions"
     timeout_s = settings.modelscope_request_timeout
-    last_exc: Exception | None = None
     for attempt in range(2):
         try:
             async with httpx.AsyncClient(timeout=timeout_s, headers=headers) as client:
@@ -372,18 +371,9 @@ async def _call_modelscope_chat(
                 raise ValueError("modelscope returned empty content")
             logger.debug("modelscope ok model=%s usage=%s", model, data.get("usage"))
             return str(content)
-        except httpx.HTTPStatusError as exc:
-            if (
-                exc.response.status_code in (429, 503)
-                and attempt == 0
-                and not _is_hard_quota_429(exc.response)
-            ):
-                last_exc = exc
-                await asyncio.sleep(1.0)
-                continue
+        except httpx.HTTPStatusError:
             raise
         except Exception as exc:  # noqa: BLE001 - 与上层统一降级为友好提示
-            last_exc = exc
             if attempt == 0 and isinstance(exc, (httpx.TimeoutException, httpx.ConnectError)):
                 logger.warning(
                     "modelscope %s model=%s on first attempt, retrying once", type(exc).__name__, model
@@ -391,7 +381,8 @@ async def _call_modelscope_chat(
                 await asyncio.sleep(1.0)
                 continue
             raise
-    raise RuntimeError("modelscope call failed") from last_exc
+    # range(2) 最后一轮只会 return 或 raise，正常逻辑不会走出循环
+    raise RuntimeError("modelscope call failed")  # pragma: no cover
 
 
 async def _analyze_via_modelscope[ReportT: BaseModel](
@@ -469,7 +460,6 @@ async def _call_sensenova_chat(messages: list[dict[str, Any]], model: str) -> st
     }
     headers = {"Content-Type": "application/json", "Authorization": f"Bearer {api_key}"}
     url = f"{settings.sensenova_base_url.rstrip('/')}/chat/completions"
-    last_exc: Exception | None = None
     for attempt in range(2):
         try:
             async with httpx.AsyncClient(timeout=120.0, headers=headers) as client:
@@ -488,14 +478,9 @@ async def _call_sensenova_chat(messages: list[dict[str, Any]], model: str) -> st
                 raise ValueError("sensenova returned empty content")
             logger.debug("sensenova ok model=%s usage=%s", model, data.get("usage"))
             return str(content)
-        except httpx.HTTPStatusError as exc:
-            if exc.response.status_code in (429, 503) and attempt == 0:
-                last_exc = exc
-                await asyncio.sleep(2.0)
-                continue
+        except httpx.HTTPStatusError:
             raise
         except Exception as exc:  # noqa: BLE001 - 与上层统一降级为友好提示
-            last_exc = exc
             if attempt == 0 and isinstance(exc, (httpx.TimeoutException, httpx.ConnectError)):
                 logger.warning(
                     "sensenova %s model=%s on first attempt, retrying once", type(exc).__name__, model
@@ -503,7 +488,8 @@ async def _call_sensenova_chat(messages: list[dict[str, Any]], model: str) -> st
                 await asyncio.sleep(2.0)
                 continue
             raise
-    raise RuntimeError("sensenova call failed") from last_exc
+    # range(2) 最后一轮只会 return 或 raise，正常逻辑不会走出循环
+    raise RuntimeError("sensenova call failed")  # pragma: no cover
 
 
 async def _analyze_via_sensenova[ReportT: BaseModel](
