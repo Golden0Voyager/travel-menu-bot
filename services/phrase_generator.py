@@ -186,6 +186,8 @@ def _is_invalid_key_error(exc: errors.APIError) -> bool:
 
 
 async def _generate_via_gemini(prompt: str) -> str:
+    if not settings.gemini_api_key:
+        raise RuntimeError("gemini api key missing")
     response = await _client.aio.models.generate_content(
         model=settings.gemini_model,
         contents=[prompt],  # type: ignore[arg-type]
