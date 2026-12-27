@@ -1188,13 +1188,15 @@ scenario("思考模式开关：三态选项、本地持久化与失效缓存清�
   const p = makePage({ storedLang: "en" });
   await p.flush();
   const sel = p.get("#thinking-select");
-  assert(sel.options.length === 3, "思考开关应为 3 个选项");
-  assert(sel.options.map((o) => o.value).join(",") === ",off,on", "选项值应为 '', off, on");
+  assert(sel.options.length === 4, "思考开关应为 4 个选项");
+  assert(sel.options.map((o) => o.value).join(",") === ",off,light,on", "选项值应为 '', off, light, on");
   const offOpt = p.i18nNodes.find((n) => n.getAttribute("data-i18n") === "thinking_off");
   assert(offOpt && offOpt.textContent === en.thinking_off, "思考关闭文案应随语言渲染");
 
   p.fireChange(sel, "off");
   eq(p.store.get("tmb.thinking"), "off", "选 off 应写入 localStorage");
+  p.fireChange(sel, "light");
+  eq(p.store.get("tmb.thinking"), "light", "选 light 应写入 localStorage");
   p.fireChange(sel, "on");
   eq(p.store.get("tmb.thinking"), "on", "选 on 应写入 localStorage");
   p.fireChange(sel, "");
