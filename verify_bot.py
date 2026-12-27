@@ -14747,3 +14747,76 @@ async def test_analyze_visual_fallback_chain_exception_continuation(monkeypatch)
         image_bytes=_make_valid_jpeg(), allergens="", allow_fallback=True
     )
     assert out_all_fail == "⚠️ AI 解析失败，请稍后重试。"
+
+
+
+# ========== 开源准备：Gemini Key 可选化与列白名单测试 ==========
+
+
+def test_gemini_api_key_optional_in_settings():
+    from config import Settings
+
+    assert Settings.model_fields["gemini_api_key"].default is None
+
+
+@pytest.mark.asyncio
+async def test_ai_engine_gemini_calls_short_circuit_without_key(monkeypatch):
+    import ai_engine
+
+    monkeypatch.setattr(ai_engine.settings, "gemini_api_key", "")
+    r1 = await ai_engine.analyze_menu_with_allergens(
+        image_bytes=_make_valid_jpeg(), allergens="peanut", provider="gemini"
+    )
+    assert isinstance(r1, str) and "Gemini" in r1
+
+    r2 = await ai_engine.analyze_visual(
+        image_bytes=_make_valid_jpeg(), allergens="peanut", provider="gemini", allow_fallback=False
+    )
+    assert isinstance(r2, str) and "Gemini" in r2
+
+
+@pytest.mark.asyncio
+async def test_dish_lore_gemini_missing_key_raises_and_falls_back(monkeypatch):
+    import dish_lore
+
+    monkeypatch.setattr(dish_lore.settings, "gemini_api_key", "")
+    with pytest.raises(RuntimeError, match="gemini api key missing"):
+        await dish_lore._generate_via_gemini("intro")
+
+    monkeypatch.setattr(dish_lore, "_lore_backends", lambda: ["gemini", "modelscope"])
+    monkeypatch.setattr(dish_lore, "_generate_via_modelscope", AsyncMock(return_value="MS 背景"))
+    out = await dish_lore.generate_dish_lore("Pad Thai", "泰式炒粉", "zh", "")
+    assert out == "MS 背景"
+
+
+@pytest.mark.asyncio
+async def test_phrase_gemini_missing_key_raises_and_falls_back(monkeypatch):
+    from services import phrase_generator as pg
+
+    monkeypatch.setattr(pg.settings, "gemini_api_key", "")
+    with pytest.raises(RuntimeError, match="gemini api key missing"):
+        await pg._generate_via_gemini("dish")
+
+    ms_json = (
+        '{"local_language_code":"th","local_language_name":"Thai",'
+        '"items":[{"original_name":"Pad Thai","local_text":"ผัดไทย"}],"allergy_card":null}'
+    )
+    monkeypatch.setattr(pg, "_phrase_backends", lambda: ["gemini", "modelscope"])
+    monkeypatch.setattr(pg, "_generate_via_modelscope", AsyncMock(return_value=ms_json))
+    res = await pg.generate_ordering_phrases(["Pad Thai"], None, user_lang="zh")
+    assert res.items and res.items[0].local_text == "ผัดไทย"
+
+
+@pytest.mark.usefixtures("db")
+def test_update_user_profile_whitelist_blocks_injected_column_names():
+    import database as db
+
+    wa = "whatsapp:+8613000000001"
+    db.update_user_profile(wa, state="custom_state", phone_number="+628123456780")
+    assert db.get_user_profile(wa)["state"] == "custom_state"
+
+    # 非法列名（含 SQL 注入片段）必须被白名单忽略而不是拼接执行
+    bad_key = "state = 'hacked' WHERE 1=1; --"
+    db.update_user_profile(wa, **{bad_key: "x"})
+    prof = db.get_user_profile(wa)
+    assert prof["state"] == "custom_state"
