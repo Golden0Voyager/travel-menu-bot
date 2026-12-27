@@ -197,7 +197,10 @@ def _build_http_options() -> types.HttpOptions | None:
     )
 
 
-_client = genai.Client(api_key=settings.gemini_api_key, http_options=_build_http_options())
+_client = genai.Client(
+    api_key=settings.gemini_api_key or "unconfigured-gemini-key",
+    http_options=_build_http_options(),
+)
 
 _MAX_IMAGE_DIM = 2400  # 最长边像素，超过则等比缩放
 _JPEG_QUALITY = 85
@@ -667,6 +670,9 @@ async def analyze_menu_with_allergens(
             model,
         )
 
+    if not settings.gemini_api_key:
+        return "⚠️ Gemini API Key 未配置，请配置 GEMINI_API_KEY 或切换识图后端。"
+
     try:
         response = await _client.aio.models.generate_content(
             model=model or settings.gemini_model,
@@ -851,6 +857,9 @@ async def _analyze_visual_once(
         return await _analyze_via_sensenova(
             compressed, prompt, VisualReport, "请分析这张图片。", model
         )
+
+    if not settings.gemini_api_key:
+        return "⚠️ Gemini API Key 未配置，请配置 GEMINI_API_KEY 或切换识图后端。"
 
     try:
         response = await _client.aio.models.generate_content(
