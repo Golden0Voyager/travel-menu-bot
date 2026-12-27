@@ -134,6 +134,8 @@ function makePage(options = {}) {
     phraseResponse: options.phraseResponse,
     loreResponse: options.loreResponse,
     loreResponses: options.loreResponses,
+    uploadPlan: options.uploadPlan ? options.uploadPlan.slice() : null,
+    pollPlan: options.pollPlan ? options.pollPlan.slice() : null,
   };
   const registry = new Map();
   const get = (sel) => {
@@ -293,6 +295,31 @@ function makePage(options = {}) {
     }
     if (u.includes("/api/v1/dishes/")) {
       return Promise.resolve(response(200, opts.phraseResponse || { phrase_text: "phrase" }));
+    }
+    if (u === "/api/v1/menu/analyze" && Array.isArray(opts.uploadPlan)) {
+      const spec = opts.uploadPlan.length ? opts.uploadPlan.shift() : { kind: "ok" };
+      if (spec.kind === "network") return Promise.reject(new TypeError("Failed to fetch"));
+      if (spec.kind === "http") {
+        return Promise.resolve(response(spec.status, spec.detail ? { detail: spec.detail } : {}));
+      }
+      if (spec.kind === "timeout") {
+        return new Promise((resolve, reject) => {
+          const sig = init.signal;
+          if (sig) {
+            if (sig.aborted) reject(Object.assign(new Error("aborted"), { name: "AbortError" }));
+            else sig.addEventListener("abort", () => reject(Object.assign(new Error("aborted"), { name: "AbortError" })), { once: true });
+          }
+        });
+      }
+      return Promise.resolve(response(200, { task_id: "t-1", status: "queued" }));
+    }
+    if (u === "/api/v1/menu/analyze/t-1" && Array.isArray(opts.pollPlan)) {
+      const spec = opts.pollPlan.length ? opts.pollPlan.shift() : { kind: "json", data: { status: "completed", result: "ok" } };
+      if (spec.kind === "network") return Promise.reject(new TypeError("Failed to fetch"));
+      if (spec.kind === "http") {
+        return Promise.resolve(response(spec.status, spec.detail ? { detail: spec.detail } : {}));
+      }
+      return Promise.resolve(response(200, spec.data));
     }
     if (u === "/api/v1/menu/analyze" && opts.analyzeTask) {
       return Promise.resolve(response(200, { task_id: "t-1", status: "queued" }));
@@ -1252,6 +1279,140 @@ scenario("点餐话术前端缓存：二次展开秒出不重发请求，切语�
 });
 
 const results = [];
+// Helper: drive file upload retries (2000ms backoff) and polling ticks (800ms).
+async function driveUpload(p, { retries = 0, pollTicks = 0 } = {}) {
+  await p.flush();
+  for (let r = 0; r < retries; r++) {
+    p.fireTimeout(2000);
+    await p.flush();
+  }
+  for (let k = 0; k < pollTicks; k++) {
+    await p.flush();
+    p.fireTimeout(800);
+    await p.flush();
+  }
+  await p.flush();
+}
+function countUploadPosts(p) {
+  return p.requests.filter((r) => r.url === "/api/v1/menu/analyze" && r.method === "POST").length;
+}
+function countPollGets(p) {
+  return p.requests.filter((r) => r.url === "/api/v1/menu/analyze/t-1").length;
+}
+
+scenario("上传遇网络断开与 503 自动静默重试，第 3 次成功后正常出报告", async () => {
+  const prof = { allergen_list: "", target_language: "zh", daily_usage_count: 5 };
+  const p = makePage({
+    storedLang: "zh",
+    profile: prof,
+    uploadPlan: [{ kind: "network" }, { kind: "http", status: 503, detail: "Service Unavailable" }, { kind: "ok" }],
+    analyzeTask: { status: "completed", report: makeMenuReport(), result: "ok", session_id: 5 },
+    fakeTimers: true,
+  });
+  await p.flush();
+  p.fireFile();
+  await p.flush();
+  eq(countUploadPosts(p), 1, "第一次失败后不应立即重发");
+  await driveUpload(p, { retries: 2, pollTicks: 2 });
+  eq(countUploadPosts(p), 3, "应自动重试到第 3 次成功");
+  assert(p.get("#detail-body").innerHTML.includes("Nasi Goreng"), "重试成功后应渲染菜单报告");
+  eq(p.get("#me-quota").textContent, "14 / 20", "成功任务前端用量只增加 1 次（剩余次数从 15 变 14）");
+  eq(p.get("#error-box").hidden, true, "重试成功不应留下错误提示");
+});
+
+scenario("上传连续 3 次网络/网关失败耗尽重试后提示检查网络，不误导换照片", async () => {
+  const enDict = I18N.dict.en;
+  const p = makePage({
+    storedLang: "en",
+    uploadPlan: [{ kind: "network" }, { kind: "http", status: 502, detail: "Bad Gateway" }, { kind: "network" }],
+    fakeTimers: true,
+  });
+  await p.flush();
+  p.fireFile();
+  await driveUpload(p, { retries: 2 });
+  eq(countUploadPosts(p), 3, "最多尝试 3 次（首次 + 2 次重试）后停止");
+  eq(p.get("#error-box").hidden, false, "重试耗尽后应显示错误框");
+  eq(p.get("#error-box").textContent, enDict.network_failed_retry, "网络错误应使用 network_failed_retry 文案");
+  assert(!p.get("#error-box").textContent.includes("clearer"), "网络错误文案不应提示换更清晰照片");
+});
+
+scenario("429 配额或业务错误不做自动重试，保留后端 detail", async () => {
+  const p = makePage({
+    storedLang: "zh",
+    uploadPlan: [{ kind: "http", status: 429, detail: "今日免费额度已用完" }],
+    fakeTimers: true,
+  });
+  await p.flush();
+  p.fireFile();
+  await driveUpload(p, { retries: 2 });
+  eq(countUploadPosts(p), 1, "429 配额错误不应自动重试");
+  assert(p.get("#error-box").textContent.includes("今日免费额度已用完"), "应保留后端 429 detail 文案");
+});
+
+scenario("上传超时（60s abort）视为网络瞬态错误并自动重试成功", async () => {
+  const p = makePage({
+    storedLang: "zh",
+    uploadPlan: [{ kind: "timeout" }, { kind: "ok" }],
+    analyzeTask: { status: "completed", report: makeMenuReport(), result: "ok", session_id: 6 },
+    fakeTimers: true,
+  });
+  await p.flush();
+  p.fireFile();
+  await p.flush();
+  eq(countUploadPosts(p), 1, "超时前只有 1 次上传请求");
+  p.fireTimeout(60000);
+  await driveUpload(p, { retries: 1, pollTicks: 2 });
+  eq(countUploadPosts(p), 2, "超时后应自动重试一次并成功");
+  assert(p.get("#detail-body").innerHTML.includes("Nasi Goreng"), "超时重试成功后应渲染报告");
+});
+
+scenario("401 未授权先重新登录再重试，401 重登与网络重试互不影响", async () => {
+  const p = makePage({
+    storedLang: "zh",
+    uploadPlan: [{ kind: "http", status: 401 }, { kind: "network" }, { kind: "ok" }],
+    analyzeTask: { status: "completed", report: makeMenuReport(), result: "ok", session_id: 7 },
+    fakeTimers: true,
+  });
+  await p.flush();
+  p.fireFile();
+  await driveUpload(p, { retries: 1, pollTicks: 2 });
+  eq(countUploadPosts(p), 3, "401 后重登 1 次 + 网络重试 1 次共 3 次上传请求");
+  assert(p.requests.some((r) => r.url.includes("/api/v1/auth/guest")), "401 后应触发 guest 重新登录");
+  assert(p.get("#detail-body").innerHTML.includes("Nasi Goreng"), "401 与网络重试组合后应成功出报告");
+});
+
+scenario("轮询途中偶发网络断开或 503 继续轮询直到 completed，不中断报错", async () => {
+  const p = makePage({
+    storedLang: "zh",
+    uploadPlan: [{ kind: "ok" }],
+    pollPlan: [
+      { kind: "network" },
+      { kind: "http", status: 503, detail: "gateway" },
+      { kind: "json", data: { status: "completed", report: makeMenuReport(), result: "ok", session_id: 8 } },
+    ],
+    fakeTimers: true,
+  });
+  await p.flush();
+  p.fireFile();
+  await driveUpload(p, { pollTicks: 4 });
+  eq(countPollGets(p), 3, "轮询应忽略前 2 次网络错误并在第 3 次拿到 completed 后停止");
+  assert(p.get("#detail-body").innerHTML.includes("Nasi Goreng"), "轮询抖动恢复后应正常渲染报告");
+});
+
+scenario("轮询遇到确定性 404 错误立即报错，不做无效轮询重试", async () => {
+  const p = makePage({
+    storedLang: "zh",
+    uploadPlan: [{ kind: "ok" }],
+    pollPlan: [{ kind: "http", status: 404, detail: "任务不存在或已过期" }],
+    fakeTimers: true,
+  });
+  await p.flush();
+  p.fireFile();
+  await driveUpload(p, { pollTicks: 5 });
+  eq(countPollGets(p), 1, "404 确定性错误不应继续轮询重试");
+  assert(p.get("#error-box").textContent.includes("任务不存在或已过期"), "应展示后端 404 detail");
+});
+
 let failures = 0;
 for (const { name, fn } of scenarios) {
   try {
