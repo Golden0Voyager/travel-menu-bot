@@ -51,8 +51,8 @@ async def send_whatsapp(twilio: TwilioClient, to: str, body: str) -> None:
                 parts.append(paragraph[:_TWILIO_MSG_LIMIT])
                 paragraph = paragraph[_TWILIO_MSG_LIMIT:]
             current_part = paragraph + "\n"
-    if current_part:
-        parts.append(current_part.strip())
+    # 循环至少执行一次且每轮都会以 "\n" 结尾，current_part 在此必然非空
+    parts.append(current_part.strip())
 
     for i, p in enumerate(parts):
         header = f"({i + 1}/{len(parts)})\n" if len(parts) > 1 else ""
