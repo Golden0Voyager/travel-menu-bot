@@ -19,11 +19,11 @@
   `web/i18n.js`、`web/index.html` 的 sha256，与本地 `303bdfc`（PR #29 部署版本）完全一致，无手工漂移。
 - 采用服务器端 staging 目录先 `scp` 并二次校验 sha256，再原子 `mv` 覆盖。
 - 备份（服务器本地时区 UTC）：
-  - 代码：`/home/user/backups/travel_menu_bot-code.20261224-093920.tar.gz`（排除 `.env`、`.venv`、DB、`__pycache__`）
-  - 数据库：`/home/user/backups/profiles.db.20261224-093920.bak`（SQLite online backup，`PRAGMA integrity_check` = `ok`）
+  - 代码：`<server>/backups/travel_menu_bot-code.20261224-093920.tar.gz`（排除 `.env`、`.venv`、DB、`__pycache__`）
+  - 数据库：`<server>/backups/profiles.db.20261224-093920.bak`（SQLite online backup，`PRAGMA integrity_check` = `ok`）
 - 覆盖文件：`ai_engine.py`、`dish_lore.py`、`routers/mobile.py`、`web/i18n.js`、`web/index.html`；
   删除线上残留 `services/dish_lore.py`。
-- 重启 `supervisorctl restart travel-menu-bot-api`，新 pid `1060555`，状态 `RUNNING`。
+- 重启 `supervisorctl restart travel-menu-bot-api`，状态 `RUNNING`。
 
 ### 冒烟结果
 - `GET /healthz` → 200；`GET /app` → 200，含 `data-lore`（4 处）、`lore-slot`（4 处）、`var max = 2400;`（1 处），无 `var max = 1600;`。
@@ -61,4 +61,4 @@
 | `gemini-3.1-flash-lite` | 2.0s，2 道菜，过敏原含 Mollusk，齐全 | **超时 >90s** | 稳定性与维护周期均不理想 |
 
 结论：暂不替换默认 `GEMINI_MODEL=gemini-3-flash-preview`；待免费层配额重置后复测官方推荐升级目标
-`gemini-3.6-flash`（以及 `gemini-3.8-flash`）。已设置 2026-12-25 15:00（+07:00，Asia/Bangkok）一次性提醒。
+`gemini-3.6-flash`（以及 `gemini-3.8-flash`）。后续配额重置后复测已完成：继续保留 `gemini-3-flash-preview` 作为 Gemini 兜底。
