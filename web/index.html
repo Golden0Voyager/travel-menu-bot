@@ -1558,6 +1558,20 @@ html[dir="rtl"] .back span[aria-hidden="true"]{display:inline-block;transform:sc
     }).catch(function () { return file; });
   }
 
+  var UPLOAD_TIMEOUT_MS = 60000;
+  var UPLOAD_MAX_NET_RETRIES = 2;
+  var POLL_MAX_NET_ERRORS = 5;
+
+  function isTransientHttp(status) {
+    return status === 502 || status === 503 || status === 504;
+  }
+
+  function makeNetworkError(msg) {
+    var err = new Error(msg || "network error");
+    err.isNetworkIssue = true;
+    return err;
+  }
+
   function onFile(file) {
     if (!file) return;
     clearError();
@@ -1573,31 +1587,47 @@ html[dir="rtl"] .back span[aria-hidden="true"]{display:inline-block;transform:sc
       renderDetail({ report: status.report, result: status.result, session_id: status.session_id });
     }).catch(function (e) {
       hideLoading();
+      if (e && e.isNetworkIssue) {
+        var netMsg = t("network_failed_retry");
+        showError(netMsg);
+        toast(netMsg);
+        return;
+      }
       var msg = e && e.message ? e.message : t("recognize_failed");
       showError(t("recognize_failed_detail", { msg: msg }));
       toast(msg);
     });
   }
 
-  function upload(file, retried) {
-    return compress(file).then(function (blob) {
-      var fd = new FormData();
-      fd.append("image", blob, "menu.jpg");
-      var backend = localStorage.getItem(PROVIDER_KEY);
-      if (backend) {
-        var parts = backend.split(":");
-        fd.append("vision_provider", parts[0]);
-        if (parts.length > 1) fd.append("vision_model", parts.slice(1).join(":"));
-      }
-      var thMode = localStorage.getItem(THINKING_KEY) || "";
-      if (thMode) fd.append("thinking", thMode);
-      var headers = {};
-      var token = localStorage.getItem(ACCESS_KEY);
-      if (token) headers.Authorization = "Bearer " + token;
-      return fetch("/api/v1/menu/analyze", { method: "POST", body: fd, headers: headers });
-    }).then(function (resp) {
-      if (resp.status === 401 && !retried) {
-        return relogin().then(function () { return upload(file, true); });
+  function uploadBlobOnce(blob, retriedAuth) {
+    var fd = new FormData();
+    fd.append("image", blob, "menu.jpg");
+    var backend = localStorage.getItem(PROVIDER_KEY);
+    if (backend) {
+      var parts = backend.split(":");
+      fd.append("vision_provider", parts[0]);
+      if (parts.length > 1) fd.append("vision_model", parts.slice(1).join(":"));
+    }
+    var thMode = localStorage.getItem(THINKING_KEY) || "";
+    if (thMode) fd.append("thinking", thMode);
+    var headers = {};
+    var token = localStorage.getItem(ACCESS_KEY);
+    if (token) headers.Authorization = "Bearer " + token;
+
+    var ctrl = typeof AbortController === "function" ? new AbortController() : null;
+    var timer = null;
+    if (ctrl) timer = setTimeout(function () { ctrl.abort(); }, UPLOAD_TIMEOUT_MS);
+    var init = { method: "POST", body: fd, headers: headers };
+    if (ctrl) init.signal = ctrl.signal;
+
+    function clearUploadTimer() {
+      if (timer !== null) { clearTimeout(timer); timer = null; }
+    }
+
+    return fetch("/api/v1/menu/analyze", init).then(function (resp) {
+      clearUploadTimer();
+      if (resp.status === 401 && !retriedAuth) {
+        return relogin().then(function () { return uploadBlobOnce(blob, true); });
       }
       return resp.text().then(function (txt) {
         var data = null;
@@ -1605,24 +1635,51 @@ html[dir="rtl"] .back span[aria-hidden="true"]{display:inline-block;transform:sc
         if (!resp.ok) {
           var msg = t("upload_failed_status", { status: resp.status });
           if (data && data.detail) msg = typeof data.detail === "string" ? data.detail : msg;
+          if (isTransientHttp(resp.status)) throw makeNetworkError(msg);
           throw new Error(msg);
         }
         return data;
       });
+    }, function (fetchErr) {
+      clearUploadTimer();
+      throw makeNetworkError(fetchErr && fetchErr.message ? fetchErr.message : "");
+    });
+  }
+
+  function uploadWithRetry(blob, netAttempt) {
+    return uploadBlobOnce(blob, false).catch(function (err) {
+      if (err && err.isNetworkIssue && netAttempt < UPLOAD_MAX_NET_RETRIES) {
+        return sleep(2000).then(function () { return uploadWithRetry(blob, netAttempt + 1); });
+      }
+      throw err;
+    });
+  }
+
+  function upload(file) {
+    return compress(file).then(function (blob) {
+      return uploadWithRetry(blob, 0);
     });
   }
 
   function poll(taskId) {
     var tries = 0;
+    var netErrs = 0;
     function step() {
       tries += 1;
       if (tries > 180) return Promise.reject(new Error(t("timeout_retry")));
       return sleep(800).then(function () {
-        return api("/api/v1/menu/analyze/" + taskId);
-      }).then(function (s) {
-        if (s.status === "completed") return s;
-        if (s.status === "failed") throw new Error(s.result || t("analysis_failed"));
-        return step();
+        return api("/api/v1/menu/analyze/" + taskId).then(function (s) {
+          netErrs = 0;
+          if (s.status === "completed") return s;
+          if (s.status === "failed") throw new Error(s.result || t("analysis_failed"));
+          return step();
+        }, function (err) {
+          var status = err && typeof err.status === "number" ? err.status : 0;
+          if (status && !isTransientHttp(status)) throw err;
+          netErrs += 1;
+          if (netErrs > POLL_MAX_NET_ERRORS) throw makeNetworkError(err && err.message ? err.message : "");
+          return step();
+        });
       });
     }
     return step();
