@@ -297,9 +297,10 @@ window.TMB_I18N = {
       "phrase_allergy_toggle": "Allergy phrase for staff",
       "thinking_mode_label": "Thinking mode",
       "thinking_auto": "Use server default",
-      "thinking_off": "Off · Fast",
-      "thinking_on": "On · Detailed",
-      "thinking_hint": "Applies to ModelScope vision only. Fast mode adds an extra allergen-check prompt."
+      "thinking_off": "Fast · No thinking",
+      "thinking_on": "Standard thinking (full)",
+      "thinking_hint": "ModelScope only. Light thinking shortens reasoning; Standard is full reasoning; Off is fastest.",
+      "thinking_light": "Light thinking"
     },
     "zh": {
       "doc_title": "看菜单 · 旅行翻译",
@@ -446,9 +447,10 @@ window.TMB_I18N = {
       "phrase_allergy_toggle": "过敏原规避话术",
       "thinking_mode_label": "思考模式",
       "thinking_auto": "跟随服务器默认",
-      "thinking_off": "关闭思考 · 快速（推荐）",
-      "thinking_on": "开启思考 · 更细致",
-      "thinking_hint": "仅对 ModelScope 识图生效；关闭思考时使用快速模式并叠加强化过敏原提示。"
+      "thinking_off": "快速 · 关闭思考",
+      "thinking_on": "标准思考 · 完整推理",
+      "thinking_hint": "仅对 ModelScope 识图生效；轻思考精简推理篇幅，标准思考为完整推理，关闭思考最快并强化过敏原提示。",
+      "thinking_light": "轻思考 · 精简推理"
     },
     "zh-tw": {
       "doc_title": "看菜單 · 旅行翻譯",
@@ -595,9 +597,10 @@ window.TMB_I18N = {
       "phrase_allergy_toggle": "過敏原規避話術",
       "thinking_mode_label": "思考模式",
       "thinking_auto": "沿用伺服器預設",
-      "thinking_off": "關閉思考 · 快速（推薦）",
-      "thinking_on": "開啟思考 · 更細緻",
-      "thinking_hint": "僅對 ModelScope 識圖生效；關閉思考時使用快速模式並疊加強化過敏原提示。"
+      "thinking_off": "快速 · 關閉思考",
+      "thinking_on": "標準思考 · 完整推理",
+      "thinking_hint": "僅對 ModelScope 識圖生效；輕思考精簡推理篇幅，標準思考為完整推理，關閉思考最快並強化過敏原提示。",
+      "thinking_light": "輕思考 · 精簡推理"
     },
     "ja": {
       "doc_title": "メニューを読む · 旅行翻訳",
@@ -744,9 +747,10 @@ window.TMB_I18N = {
       "phrase_allergy_toggle": "アレルギー回避の言葉",
       "thinking_mode_label": "思考モード",
       "thinking_auto": "サーバーの既定値を使う",
-      "thinking_off": "オフ · 高速（おすすめ）",
-      "thinking_on": "オン · 詳細分析",
-      "thinking_hint": "ModelScope 画像認識のみ対象。高速モードではアレルギー確認を強化します。"
+      "thinking_off": "高速 · 思考オフ",
+      "thinking_on": "標準思考 · フル推理",
+      "thinking_hint": "ModelScope 専用。軽思考は推論を短縮、標準は完全推論、オフは最速です。",
+      "thinking_light": "軽思考 · 要約推理"
     },
     "ko": {
       "doc_title": "메뉴 보기 · 여행 번역",
@@ -893,9 +897,10 @@ window.TMB_I18N = {
       "phrase_allergy_toggle": "알레르기 회피 문구",
       "thinking_mode_label": "사고 모드",
       "thinking_auto": "서버 기본값 사용",
-      "thinking_off": "끄기 · 빠름(추천)",
-      "thinking_on": "켜기 · 정밀 분석",
-      "thinking_hint": "ModelScope 이미지 인식에만 적용됩니다. 빠른 모드에서는 알레르기 확인을 강화합니다."
+      "thinking_off": "빠름 · 사고 끔",
+      "thinking_on": "표준 사고 · 전체 추론",
+      "thinking_hint": "ModelScope 전용입니다. 가벼운 사고는 추론을 줄이고, 표준은 전체 추론, 끔은 가장 빠릅니다.",
+      "thinking_light": "가벼운 사고 · 요약"
     },
     "es": {
       "doc_title": "Ver menú · Traducción de viaje",
@@ -1042,9 +1047,10 @@ window.TMB_I18N = {
       "phrase_allergy_toggle": "Frase para evitar alérgenos",
       "thinking_mode_label": "Modo de razonamiento",
       "thinking_auto": "Usar el predeterminado del servidor",
-      "thinking_off": "Desactivado · Rápido",
-      "thinking_on": "Activado · Detallado",
-      "thinking_hint": "Solo para visión ModelScope. El modo rápido refuerza la detección de alérgenos."
+      "thinking_off": "Rápido · Sin razonamiento",
+      "thinking_on": "Estándar · Completo",
+      "thinking_hint": "Solo ModelScope. Ligero acorta el razonamiento; Estándar es completo; Sin razonamiento es lo más rápido.",
+      "thinking_light": "Ligero · Reducido"
     },
     "de": {
       "doc_title": "View Menu · Speisekarte übersetzen",
@@ -1191,9 +1197,10 @@ window.TMB_I18N = {
       "phrase_allergy_toggle": "Allergen-Hinweis für Personal",
       "thinking_mode_label": "Denkmodus",
       "thinking_auto": "Server-Standard verwenden",
-      "thinking_off": "Aus · Schnell (empfohlen)",
-      "thinking_on": "An · Gründlich",
-      "thinking_hint": "Nur für ModelScope-Bilderkennung. Schnellmodus prüft Allergene gezielt."
+      "thinking_off": "Schnell · Ohne Denken",
+      "thinking_on": "Standard · Vollständig",
+      "thinking_hint": "Nur ModelScope. Leicht kürzt Denkprozess, Standard ist vollständig, Aus ist am schnellsten.",
+      "thinking_light": "Leicht · Kurz"
     },
     "fr": {
       "doc_title": "View Menu · Traduction de menu en voyage",
@@ -1340,9 +1347,10 @@ window.TMB_I18N = {
       "phrase_allergy_toggle": "Phrase allergies à éviter",
       "thinking_mode_label": "Mode réflexion",
       "thinking_auto": "Utiliser le serveur par défaut",
-      "thinking_off": "Désactivé · Rapide",
-      "thinking_on": "Activé · Détaillé",
-      "thinking_hint": "S'applique à la vision ModelScope uniquement. Mode rapide avec contrôle allergène renforcé."
+      "thinking_off": "Rapide · Sans réflexion",
+      "thinking_on": "Standard · Complet",
+      "thinking_hint": "ModelScope uniquement. Léger réduit la réflexion ; Standard est complet ; Sans réflexion est le plus rapide.",
+      "thinking_light": "Léger · Réduit"
     },
     "ru": {
       "doc_title": "Меню · Перевод для путешествий",
@@ -1489,9 +1497,10 @@ window.TMB_I18N = {
       "phrase_allergy_toggle": "Фраза об аллергенах",
       "thinking_mode_label": "Режим размышления",
       "thinking_auto": "Сервер по умолчанию",
-      "thinking_off": "Выкл · Быстро",
-      "thinking_on": "Вкл · Подробнее",
-      "thinking_hint": "Только для зрения ModelScope. В быстром режиме усилена проверка аллергенов."
+      "thinking_off": "Быстро · Без размышления",
+      "thinking_on": "Стандарт · Полный",
+      "thinking_hint": "Только ModelScope. Лёгкий сокращает рассуждения, Стандарт — полный, Выкл — самый быстрый.",
+      "thinking_light": "Лёгкий · Краткий"
     },
     "it": {
       "doc_title": "Vedi menu · Traduzione da viaggio",
@@ -1638,9 +1647,10 @@ window.TMB_I18N = {
       "phrase_allergy_toggle": "Frase allergeni da evitare",
       "thinking_mode_label": "Modalità ragionamento",
       "thinking_auto": "Usa il predefinito del server",
-      "thinking_off": "Off · Veloce",
-      "thinking_on": "On · Dettagliato",
-      "thinking_hint": "Solo per visione ModelScope. Modalità veloce con controllo allergeni rafforzato."
+      "thinking_off": "Veloce · Senza",
+      "thinking_on": "Standard · Completo",
+      "thinking_hint": "Solo ModelScope. Leggero riduce il ragionamento; Standard completo; Off il più veloce.",
+      "thinking_light": "Leggero · Ridotto"
     },
     "pt": {
       "doc_title": "Ver menu · Tradução de viagem",
@@ -1787,9 +1797,10 @@ window.TMB_I18N = {
       "phrase_allergy_toggle": "Frase sobre alérgenos",
       "thinking_mode_label": "Modo de raciocínio",
       "thinking_auto": "Usar o padrão do servidor",
-      "thinking_off": "Desativado · Rápido",
-      "thinking_on": "Ativado · Detalhado",
-      "thinking_hint": "Aplica-se apenas à visão ModelScope. Modo rápido com verificação extra de alérgenos."
+      "thinking_off": "Rápido · Sem raciocínio",
+      "thinking_on": "Padrão · Completo",
+      "thinking_hint": "Apenas ModelScope. Leve reduz o raciocínio; Padrão é completo; Sem raciocínio é o mais rápido.",
+      "thinking_light": "Leve · Resumido"
     },
     "nl": {
       "doc_title": "View Menu · Menukaart vertalen",
@@ -1936,9 +1947,10 @@ window.TMB_I18N = {
       "phrase_allergy_toggle": "Allergie-zin voor personeel",
       "thinking_mode_label": "Denkmodus",
       "thinking_auto": "Serverstandaard gebruiken",
-      "thinking_off": "Uit · Snel (aanbevolen)",
-      "thinking_on": "Aan · Grondig",
-      "thinking_hint": "Alleen voor ModelScope-beeldherkenning. Snelle modus controleert allergenen extra."
+      "thinking_off": "Snel · Zonder denken",
+      "thinking_on": "Standaard · Volledig",
+      "thinking_hint": "Alleen ModelScope. Licht bekort redeneren; Standaard is volledig; Uit is het snelst.",
+      "thinking_light": "Licht · Beknopt"
     },
     "pl": {
       "doc_title": "Zobacz menu · Tłumacz podróżny",
@@ -2085,9 +2097,10 @@ window.TMB_I18N = {
       "phrase_allergy_toggle": "Komunikat o alergenach",
       "thinking_mode_label": "Tryb rozumowania",
       "thinking_auto": "Użyj domyślnego serwera",
-      "thinking_off": "Wył. · Szybki",
-      "thinking_on": "Wł. · Dokładny",
-      "thinking_hint": "Dotyczy tylko ModelScope. Szybki tryb wzmacnia sprawdzanie alergenów."
+      "thinking_off": "Szybki · Bez myślenia",
+      "thinking_on": "Standard · Pełny",
+      "thinking_hint": "Tylko ModelScope. Lekki skraca rozumowanie, Standard pełny, Wył. najszybszy.",
+      "thinking_light": "Lekki · Zwięzły"
     },
     "sv": {
       "doc_title": "View Menu · Översätt menyn",
@@ -2234,9 +2247,10 @@ window.TMB_I18N = {
       "phrase_allergy_toggle": "Allergiformulering",
       "thinking_mode_label": "Tänkläge",
       "thinking_auto": "Använd serverns standard",
-      "thinking_off": "Av · Snabbt läge",
-      "thinking_on": "På · Noggrant",
-      "thinking_hint": "Gäller endast ModelScope-bildigenkänning. Snabbläge förstärker allergenkontrollen."
+      "thinking_off": "Snabb · Utan tänkande",
+      "thinking_on": "Standard · Full",
+      "thinking_hint": "Endast ModelScope. Lätt kortar resonemanget, Standard är fullständigt, Av är snabbast.",
+      "thinking_light": "Lätt · Kortfattat"
     },
     "da": {
       "doc_title": "View Menu · Oversæt menukortet",
@@ -2383,9 +2397,10 @@ window.TMB_I18N = {
       "phrase_allergy_toggle": "Allergi-besked",
       "thinking_mode_label": "Tænketilstand",
       "thinking_auto": "Brug serverens standard",
-      "thinking_off": "Fra · Hurtig",
-      "thinking_on": "Til · Grundig",
-      "thinking_hint": "Kun for ModelScope billedgenkendelse. Hurtig tilstand forstærker allergen-tjek."
+      "thinking_off": "Hurtig · Uden tankning",
+      "thinking_on": "Standard · Fuld",
+      "thinking_hint": "Kun ModelScope. Let forkorter tænkning; Standard er fuld; Fra er hurtigst.",
+      "thinking_light": "Let · Kort"
     },
     "no": {
       "doc_title": "View Menu · Oversett menyen",
@@ -2532,9 +2547,10 @@ window.TMB_I18N = {
       "phrase_allergy_toggle": "Allerginotat",
       "thinking_mode_label": "Tenkemodus",
       "thinking_auto": "Bruk serverens standard",
-      "thinking_off": "Av · Rask",
-      "thinking_on": "På · Grundig",
-      "thinking_hint": "Gjelder kun ModelScope bildegjenkjenning. Rask modus forsterker allergenkontroll."
+      "thinking_off": "Rask · Uten tenkning",
+      "thinking_on": "Standard · Full",
+      "thinking_hint": "Kun ModelScope. Lett forkorter tenkning; Standard er full; Av er raskest.",
+      "thinking_light": "Lett · Kort"
     },
     "fi": {
       "doc_title": "Näytä menu · Matkakääntäjä",
@@ -2681,9 +2697,10 @@ window.TMB_I18N = {
       "phrase_allergy_toggle": "Allergiahuomautus",
       "thinking_mode_label": "Päättelytila",
       "thinking_auto": "Käytä palvelimen oletusta",
-      "thinking_off": "Pois · Nopea",
-      "thinking_on": "Päällä · Tarkka",
-      "thinking_hint": "Koskee vain ModelScope-kuvantunnistusta. Nopea tila vahvistaa allergioiden tarkistusta."
+      "thinking_off": "Nopea · Ei päättelyä",
+      "thinking_on": "Vakio · Täysi",
+      "thinking_hint": "Vain ModelScope. Kevyt lyhentää päättelyn, Vakio on täysi, Pois on nopein.",
+      "thinking_light": "Kevyt · Tiivis"
     },
     "cs": {
       "doc_title": "Zobrazit menu · Cestovní překladač",
@@ -2830,9 +2847,10 @@ window.TMB_I18N = {
       "phrase_allergy_toggle": "Upozornění na alergeny",
       "thinking_mode_label": "Režim uvažování",
       "thinking_auto": "Použít výchozí serveru",
-      "thinking_off": "Vyp · Rychlý",
-      "thinking_on": "Zap · Důkladný",
-      "thinking_hint": "Platí jen pro ModelScope. Rychlý režim zesiluje kontrolu alergenů."
+      "thinking_off": "Rychlý · Bez úvah",
+      "thinking_on": "Standard · Plný",
+      "thinking_hint": "Jen ModelScope. Lehký zkracuje úvahy, Standard je plný, Vyp je nejrychlejší.",
+      "thinking_light": "Lehký · Stručný"
     },
     "hu": {
       "doc_title": "Menü megtekintése · Utazási fordító",
@@ -2979,9 +2997,10 @@ window.TMB_I18N = {
       "phrase_allergy_toggle": "Allergia-figyelmeztetés",
       "thinking_mode_label": "Gondolkodási mód",
       "thinking_auto": "A kiszolgáló alapértelmezése",
-      "thinking_off": "Ki · Gyors mód",
-      "thinking_on": "Be · Alapos mód",
-      "thinking_hint": "Csak ModelScope képfelismerésre. Gyors módban erősebb allergén-ellenőrzés."
+      "thinking_off": "Gyors · Gondolkodás nélkül",
+      "thinking_on": "Szabvány · Teljes",
+      "thinking_hint": "Csak ModelScope. Könnyű rövidíti a gondolkodást, Szabvány teljes, Ki a leggyorsabb.",
+      "thinking_light": "Könnyű · Rövid"
     },
     "el": {
       "doc_title": "Δες μενού · Μεταφραστής ταξιδιού",
@@ -3128,9 +3147,10 @@ window.TMB_I18N = {
       "phrase_allergy_toggle": "Αποφυγή αλλεργιογόνων",
       "thinking_mode_label": "Λειτουργία σκέψης",
       "thinking_auto": "Προεπιλογή διακομιστή",
-      "thinking_off": "Ανενεργό · Γρήγορα",
-      "thinking_on": "Ενεργό · Αναλυτικά",
-      "thinking_hint": "Μόνο για όραση ModelScope. Η γρήγορη λειτουργία ενισχύει τον έλεγχο αλλεργιογόνων."
+      "thinking_off": "Γρήγορη · Χωρίς σκέψη",
+      "thinking_on": "Τυπική · Πλήρης",
+      "thinking_hint": "Μόνο ModelScope. Ελαφριά συντομεύει τη σκέψη, Τυπική πλήρης, Ανενεργή η ταχύτερη.",
+      "thinking_light": "Ελαφριά · Σύντομη"
     },
     "tr": {
       "doc_title": "Menüyü gör · Seyahat çevirmeni",
@@ -3277,9 +3297,10 @@ window.TMB_I18N = {
       "phrase_allergy_toggle": "Alerjen kaçınma ifadesi",
       "thinking_mode_label": "Düşünme modu",
       "thinking_auto": "Sunucu varsayılanını kullan",
-      "thinking_off": "Kapalı · Hızlı",
-      "thinking_on": "Açık · Detaylı",
-      "thinking_hint": "Yalnızca ModelScope görüntü için geçerlidir. Hızlı mod alerjen kontrolünü güçlendirir."
+      "thinking_off": "Hızlı · Düşünme yok",
+      "thinking_on": "Standart · Tam",
+      "thinking_hint": "Yalnızca ModelScope. Hafif akıl yürütmeyi kısaltır, Standart tamdır, Kapalı en hızlısıdır.",
+      "thinking_light": "Hafif · Kısa"
     },
     "uk": {
       "doc_title": "Меню · Переклад для подорожей",
@@ -3426,9 +3447,10 @@ window.TMB_I18N = {
       "phrase_allergy_toggle": "Фраза про алергени",
       "thinking_mode_label": "Режим мислення",
       "thinking_auto": "Сервер за замовчуванням",
-      "thinking_off": "Вимк · Швидко",
-      "thinking_on": "Увімк · Детально",
-      "thinking_hint": "Лише для ModelScope. Швидкий режим підсилює перевірку алергенів."
+      "thinking_off": "Швидке · Без мислення",
+      "thinking_on": "Стандарт · Повне",
+      "thinking_hint": "Лише ModelScope. Легке скорочує міркування, Стандарт повне, Вимк найшвидше.",
+      "thinking_light": "Легке · Стисле"
     },
     "ar": {
       "doc_title": "قائمة الطعام · ترجمة للسفر",
@@ -3575,9 +3597,10 @@ window.TMB_I18N = {
       "phrase_allergy_toggle": "عبارة تجنب الحساسية",
       "thinking_mode_label": "وضع التفكير",
       "thinking_auto": "استخدام خادم النظام الافتراضي",
-      "thinking_off": "إيقاف · سريع",
-      "thinking_on": "تشغيل · تفصيلي",
-      "thinking_hint": "ينطبق فقط على ModelScope. الوضع السريع يعزز فحص مسببات الحساسية."
+      "thinking_off": "سريع · بدون تفكير",
+      "thinking_on": "قياسي · كامل",
+      "thinking_hint": "لـ ModelScope فقط. الخفيف يختصر التفكير، القياسي كامل، والإيقاف هو الأسرع.",
+      "thinking_light": "خفيف · مختصر"
     },
     "he": {
       "doc_title": "תפריט · תרגום לטיולים",
@@ -3724,9 +3747,10 @@ window.TMB_I18N = {
       "phrase_allergy_toggle": "משפט הימנעות מאלרגנים",
       "thinking_mode_label": "מצב חשיבה",
       "thinking_auto": "ברירת המחדל של השרת",
-      "thinking_off": "כבוי · מהיר",
-      "thinking_on": "פעיל · מפורט",
-      "thinking_hint": "חל רק על ModelScope. המצב המהיר מחזק בדיקת אלרגנים."
+      "thinking_off": "מהיר · ללא חשיבה",
+      "thinking_on": "רגיל · מלא",
+      "thinking_hint": "ל-ModelScope בלבד. קל מקצר חשיבה, רגיל מלא, כבוי הכי מהיר.",
+      "thinking_light": "קל · מקוצר"
     },
     "hi": {
       "doc_title": "मेन्यू · यात्रा अनुवाद",
@@ -3873,9 +3897,10 @@ window.TMB_I18N = {
       "phrase_allergy_toggle": "एलर्जी से बचने का वाक्य",
       "thinking_mode_label": "विचार मोड",
       "thinking_auto": "सर्वर डिफ़ॉल्ट इस्तेमाल करें",
-      "thinking_off": "बंद · तेज़",
-      "thinking_on": "चालू · विस्तृत",
-      "thinking_hint": "केवल ModelScope दृष्टि पर लागू। तेज़ मोड में एलर्जी जांच मजबूत होती है।"
+      "thinking_off": "तेज़ · बिना विचार",
+      "thinking_on": "मानक · पूरा",
+      "thinking_hint": "केवल ModelScope के लिए। हल्का विचार छोटा करता है, मानक पूरा है, बंद सबसे तेज़ है।",
+      "thinking_light": "हल्का · संक्षिप्त"
     },
     "vi": {
       "doc_title": "Xem thực đơn · Dịch khi du lịch",
@@ -4022,9 +4047,10 @@ window.TMB_I18N = {
       "phrase_allergy_toggle": "Câu tránh dị ứng",
       "thinking_mode_label": "Chế độ suy nghĩ",
       "thinking_auto": "Dùng mặc định của máy chủ",
-      "thinking_off": "Tắt · Nhanh",
-      "thinking_on": "Bật · Chi tiết",
-      "thinking_hint": "Chỉ áp dụng cho ModelScope. Chế độ nhanh tăng cường kiểm tra dị ứng."
+      "thinking_off": "Nhanh · Tắt suy nghĩ",
+      "thinking_on": "Tiêu chuẩn · Đầy đủ",
+      "thinking_hint": "Chỉ ModelScope. Chế độ nhẹ rút gọn suy nghĩ, Tiêu chuẩn đầy đủ, Tắt là nhanh nhất.",
+      "thinking_light": "Nhẹ · Rút gọn"
     },
     "th": {
       "doc_title": "ดูเมนู · แปลภาษาเพื่อการเดินทาง",
@@ -4171,9 +4197,10 @@ window.TMB_I18N = {
       "phrase_allergy_toggle": "ประโยคหลีกเลี่ยงสารก่อภูมิแพ้",
       "thinking_mode_label": "โหมดการคิด",
       "thinking_auto": "ใช้ค่าเริ่มต้นของเซิร์ฟเวอร์",
-      "thinking_off": "ปิดการคิด · เร็ว",
-      "thinking_on": "เปิดการคิด · ละเอียด",
-      "thinking_hint": "ใช้กับ ModelScope เท่านั้น โหมดเร็วเสริมการตรวจสารก่อภูมิแพ้"
+      "thinking_off": "เร็ว · ไม่คิด",
+      "thinking_on": "มาตรฐาน · เต็มรูปแบบ",
+      "thinking_hint": "เฉพาะ ModelScope เท่านั้น เบาช่วยย่อการคิด มาตรฐานคือการคิดเต็มรูปแบบ ปิดคือเร็วที่สุด",
+      "thinking_light": "เบา · สั้นลง"
     },
     "id": {
       "doc_title": "Lihat Menu · Terjemahan Perjalanan",
@@ -4320,9 +4347,10 @@ window.TMB_I18N = {
       "phrase_allergy_toggle": "Kalimat hindari alergen",
       "thinking_mode_label": "Mode berpikir",
       "thinking_auto": "Gunakan default server",
-      "thinking_off": "Mati · Cepat",
-      "thinking_on": "Aktif · Detail",
-      "thinking_hint": "Hanya untuk visi ModelScope. Mode cepat memperkuat pemeriksaan alergen."
+      "thinking_off": "Cepat · Tanpa berpikir",
+      "thinking_on": "Standar · Penuh",
+      "thinking_hint": "Khusus ModelScope. Ringan mempersingkat pemikiran, Standar penuh, Mati paling cepat.",
+      "thinking_light": "Ringan · Ringkas"
     },
     "ms": {
       "doc_title": "Lihat Menu · Terjemahan Perjalanan",
@@ -4469,9 +4497,10 @@ window.TMB_I18N = {
       "phrase_allergy_toggle": "Ayat elak alergen",
       "thinking_mode_label": "Mod fikiran",
       "thinking_auto": "Guna lalai pelayan",
-      "thinking_off": "Mati · Laju",
-      "thinking_on": "Hidup · Terperinci",
-      "thinking_hint": "Hanya untuk penglihatan ModelScope. Mod laju memperkukuh semakan alergen."
+      "thinking_off": "Laju · Tanpa fikiran",
+      "thinking_on": "Standard · Penuh",
+      "thinking_hint": "Hanya ModelScope. Ringan memendekkan pemikiran, Standard penuh, Mati paling laju.",
+      "thinking_light": "Ringan · Ringkas"
     },
     "tl": {
       "doc_title": "Tingnan ang Menu · Pagsasalin sa Paglalakbay",
@@ -4618,9 +4647,10 @@ window.TMB_I18N = {
       "phrase_allergy_toggle": "Salitang iwas-allergy",
       "thinking_mode_label": "Thinking mode",
       "thinking_auto": "Gamitin ang default ng server",
-      "thinking_off": "Off · Mabilis",
-      "thinking_on": "On · Detalyado",
-      "thinking_hint": "Para lang sa ModelScope. Ang fast mode ay nagpapatibay ng allergy check."
+      "thinking_off": "Mabilis · Walang thinking",
+      "thinking_on": "Standard · Kumpleto",
+      "thinking_hint": "Para lang sa ModelScope. Ang Light ay maikling pag-iisip, Standard ay kumpleto, Off ang pinakamabilis.",
+      "thinking_light": "Light · Maikli"
     }
   },
   "tips": {

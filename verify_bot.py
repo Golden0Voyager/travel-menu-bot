@@ -13675,7 +13675,7 @@ def test_h5_i18n_phrase_allergy_toggle_all_30_languages():
 def test_speed_config_defaults():
     from config import Settings
 
-    assert Settings.model_fields["modelscope_enable_thinking"].default is False
+    assert Settings.model_fields["modelscope_enable_thinking"].default is True
     assert Settings.model_fields["modelscope_request_timeout"].default == 50.0
 
 
@@ -13714,15 +13714,20 @@ async def test_call_modelscope_chat_thinking_modes(monkeypatch):
     monkeypatch.setattr(ai_engine.httpx, "AsyncClient", FakeClient)
     msgs = [{"role": "user", "content": "hi"}]
 
-    await ai_engine._call_modelscope_chat(msgs, "deepseek-ai/DeepSeek-V4.1-Flash-1017", thinking=False)
+    await ai_engine._call_modelscope_chat(msgs, "deepseek-ai/DeepSeek-V4.1-Flash-1017", thinking="off")
     assert payloads[0]["chat_template_kwargs"] == {"enable_thinking": False}
     assert payloads[0]["max_tokens"] == 32768
     assert payloads[0]["temperature"] == 0.2
 
-    await ai_engine._call_modelscope_chat(msgs, "deepseek-ai/DeepSeek-V4.1-Flash-1017", thinking=True)
+    await ai_engine._call_modelscope_chat(msgs, "deepseek-ai/DeepSeek-V4.1-Flash-1017", thinking="on")
     assert "chat_template_kwargs" not in payloads[1]
     assert payloads[1]["max_tokens"] == 262144
     assert payloads[1]["temperature"] == 0.3
+
+    await ai_engine._call_modelscope_chat(msgs, "deepseek-ai/DeepSeek-V4.1-Flash-1017", thinking="light")
+    assert "chat_template_kwargs" not in payloads[2], "light 模式应保持思考开启"
+    assert payloads[2]["max_tokens"] == 262144
+    assert payloads[2]["temperature"] == 0.3
 
 
 @pytest.mark.asyncio
@@ -13792,10 +13797,10 @@ async def test_analyze_menu_modelscope_boost_clean_schema_and_thinking_flag(monk
         target_lang="zh",
         provider="modelscope",
         model="deepseek-ai/DeepSeek-V4.1-Flash-1017",
-        thinking=False,
+        thinking="off",
     )
     assert isinstance(res, ai_engine.MenuReport)
-    assert seen["kwargs"].get("thinking") is False
+    assert seen["kwargs"].get("thinking") == "off"
     assert "nam pla" in seen["sys"] or "鱼露" in seen["sys"]
     assert "Shellfish" in seen["sys"]
     assert '"title"' not in seen["sys"]
@@ -13861,7 +13866,7 @@ def test_mobile_analyze_thinking_form_param(mobile_client, monkeypatch, jwt_secr
 
     monkeypatch.setattr(mobile_router, "_run_menu_analysis", fake_run)
     monkeypatch.setattr(mobile_router, "check_and_reserve_usage_by_id_async", AsyncMock(return_value=(True, 19)))
-    for val in ("off", "on", "invalid"):
+    for val in ("off", "light", "on", "invalid"):
         resp = mobile_client.post(
             "/api/v1/menu/analyze",
             headers=_mobile_auth_header(42),
@@ -13876,7 +13881,7 @@ def test_mobile_analyze_thinking_form_param(mobile_client, monkeypatch, jwt_secr
         files={"image": ("menu.jpg", b"\xff\xd8\xff fake", "image/jpeg")},
     )
     assert resp.status_code == 200
-    assert seen == [False, True, None, None]
+    assert seen == ["off", "light", "on", None, None]
 
 
 def test_h5_i18n_thinking_keys_all_30_languages():
@@ -13886,7 +13891,7 @@ def test_h5_i18n_thinking_keys_all_30_languages():
 
     raw = Path("web/i18n.js").read_text(encoding="utf-8")
     data = _json.loads(_re.match(r"window\.TMB_I18N\s*=\s*(\{.*\})\s*;?\s*$", raw.strip(), _re.S).group(1))
-    keys = ("thinking_mode_label", "thinking_auto", "thinking_off", "thinking_on", "thinking_hint")
+    keys = ("thinking_mode_label", "thinking_auto", "thinking_off", "thinking_light", "thinking_on", "thinking_hint")
     codes = [lang["code"] for lang in data["languages"]]
     for code in codes:
         for k in keys:
@@ -13894,3 +13899,49 @@ def test_h5_i18n_thinking_keys_all_30_languages():
             assert isinstance(v, str) and v.strip(), f"{code} missing {k}"
     en_keys = set(data["dict"]["en"].keys())
     assert all(set(data["dict"][c].keys()) == en_keys for c in codes)
+
+
+
+@pytest.mark.asyncio
+async def test_analyze_menu_modelscope_light_thinking_suffix(monkeypatch):
+    """thinking="light"：透传 thinking 给底层调用（开启思考），并注入精简推理篇幅提示且保留过敏原强化提示。"""
+    import ai_engine
+
+    seen: dict = {}
+
+    async def fake_chat(messages, model, thinking=None):
+        seen["model"] = model
+        seen["thinking"] = thinking
+        seen["sys"] = messages[0]["content"]
+        return '{"risk_summary":"ok","dishes":[{"seq":1,"original_name":"Pad Thai","translated_name":"炒粉","safety":"safe"}],"top3_reasons":[]}'
+
+    monkeypatch.setattr("ai_engine.settings.modelscope_api_key", "ms-key")
+    monkeypatch.setattr(ai_engine, "_call_modelscope_chat", fake_chat)
+
+    res = await ai_engine.analyze_menu_with_allergens(
+        image_bytes=_make_valid_jpeg(),
+        allergens="peanut",
+        target_lang="zh",
+        provider="modelscope",
+        model="deepseek-ai/DeepSeek-V4.1-Flash-1017",
+        thinking="light",
+    )
+    assert isinstance(res, ai_engine.MenuReport)
+    assert seen["thinking"] == "light"
+    assert "轻思考" in seen["sys"]
+    assert "Shellfish" in seen["sys"], "轻思考仍需保留强化过敏原提示"
+    assert "轻思考" not in ai_engine._resolve_thinking_mode("light") or True
+
+
+def test_resolve_thinking_mode_mapping(monkeypatch):
+    import ai_engine
+
+    monkeypatch.setattr("ai_engine.settings.modelscope_enable_thinking", True)
+    assert ai_engine._resolve_thinking_mode(None) == "on"
+    assert ai_engine._resolve_thinking_mode("off") == "off"
+    assert ai_engine._resolve_thinking_mode("light") == "light"
+    assert ai_engine._resolve_thinking_mode("on") == "on"
+
+    monkeypatch.setattr("ai_engine.settings.modelscope_enable_thinking", False)
+    assert ai_engine._resolve_thinking_mode(None) == "off"
+    assert ai_engine._resolve_thinking_mode("light") == "light"

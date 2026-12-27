@@ -267,7 +267,7 @@ async def _run_menu_analysis(
     user_id: int,
     vision_provider: str | None = None,
     vision_model: str | None = None,
-    thinking: bool | None = None,
+    thinking: str | None = None,
 ) -> None:
     """后台任务：调用 AI 引擎分析菜单图片（失败自动切换备用后端，失败任务退配额）。"""
     import ai_engine
@@ -403,8 +403,8 @@ async def menu_analyze(
         )
 
     task_id = create_analysis_task(request.app.state.menu_tasks, user_id)
-    thinking_flag = True if thinking == "on" else (False if thinking == "off" else None)
-    if thinking_flag is not None:
+    thinking_clean = thinking if thinking in ("off", "light", "on") else None
+    if thinking_clean is not None:
         background_tasks.add_task(
             _run_menu_analysis,
             request,
@@ -413,7 +413,7 @@ async def menu_analyze(
             user_id,
             vision_provider,
             vision_model,
-            thinking=thinking_flag,
+            thinking=thinking_clean,
         )
     else:
         background_tasks.add_task(

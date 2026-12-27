@@ -64,14 +64,14 @@
   (no allergens forced in); `allergy_card` sits in a collapsible toggle (`phrase_allergy_toggle` in 30 langs),
   default collapsed and omitted when null. Live check: item `ขอผัดไทยหนึ่งจานครับ` pure, allergy in separate card.
 - Vision speed & thinking control (`feat/vision-speed`, delivered in PR with this note):
-  - `MODELSCOPE_ENABLE_THINKING` (default `False` = fast non-thinking via `chat_template_kwargs.enable_thinking=False`,
+  - `MODELSCOPE_ENABLE_THINKING` (server default `True` = standard full thinking; user override `off`/`light`/`on`;
     `max_tokens=32768`, `temperature=0.2`) + allergen checklist boost (`_ALLERGEN_CHECK_SUFFIX`) on ModelScope prompts
     (2-sample probe: ~8.7s → ~4.5s, allergen recall 83.3% → 100%). `MODELSCOPE_REQUEST_TIMEOUT` default 50s.
   - Clean prompt JSON schema (`_prompt_schema_json` drops redundant title/default, keeps descriptions).
   - Hard daily-quota 429 (`per day`) no longer retries in place; H5 fallback chain has `fallback_budget_s` (100s)
     budget with `asyncio.wait_for` so chain finishes before H5 polling ceiling (180 × 0.8s = 144s).
   - Small JPEG within `max_dim` skips re-encoding. H5 debug section adds `#thinking-select` (`""`/`off`/`on`,
-    persisted in `localStorage["tmb.thinking"]`, sent as form `thinking`, ModelScope-only), 5 i18n keys × 30 langs;
+    persisted in `localStorage["tmb.thinking"]`, values `""`/`off`/`light`/`on`, sent as form `thinking`, ModelScope-only; `light` = thinking on + concise-reasoning suffix (prompt-guided, native reasoning_effort/thinking_budget ignored on ModelScope 1017)), 6 i18n keys × 30 langs;
     phrase results cached in memory (`phraseCache` keyed by session/seq/uiLang/allergens).
 - Gemini fallback model evaluation (2026-12-26 15:05 after clean reset, Model Scout stayed stopped):
   - Keep `gemini-3-flash-preview` as Gemini fallback: 2/2 parsed, allergen recall 83.3%, hidden miss 1/2, avg **8.48s**

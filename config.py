@@ -28,7 +28,7 @@ class Settings(BaseSettings):
         "deepseek-ai/DeepSeek-V4.1-Flash-1214", description="ModelScope 视觉模型 ID"
     )
     modelscope_enable_thinking: bool = Field(
-        False, description="ModelScope 视觉请求默认是否开启思考链（False=快速非思考模式）"
+        True, description="ModelScope 视觉请求默认是否开启思考链（True=默认完整思考模式）"
     )
     modelscope_request_timeout: float = Field(50.0, description="ModelScope 单次 HTTP 请求超时秒数")
     sensenova_api_key: str | None = Field(None, description="商汤 SenseNova API Key（环境变量）")

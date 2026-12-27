@@ -274,6 +274,19 @@ _ALLERGEN_CHECK_SUFFIX = (
 )
 
 
+_LIGHT_THINKING_SUFFIX = (
+    "\n\n【轻思考效率要求】请精炼思考，内部分析控制在 200 字左右，不要反复自我推演；"
+    "但必须先对照一遍用户过敏原列表确认无遗漏，随后直接输出完整 JSON。"
+)
+
+
+def _resolve_thinking_mode(thinking: str | None = None) -> str:
+    """归一化思考档位：off（关思考）| light（轻思考）| on（标准思考）；未指定时读服务器配置。"""
+    if thinking in ("off", "light", "on"):
+        return thinking
+    return "on" if settings.modelscope_enable_thinking else "off"
+
+
 def _prompt_schema_json(schema: type[BaseModel]) -> str:
     """生成喂给模型的紧凑 JSON Schema（去掉冗余 title/default，保留 description 与结构）。"""
     def _clean(node: Any) -> Any:
@@ -314,7 +327,7 @@ def _extract_json_object(text: str) -> str:
 async def _call_modelscope_chat(
     messages: list[dict[str, Any]],
     model: str,
-    thinking: bool | None = None,
+    thinking: str | None = None,
 ) -> str:
     """调用 ModelScope OpenAI 兼容端点，返回助手消息文本。
 
@@ -324,7 +337,8 @@ async def _call_modelscope_chat(
     api_key = settings.modelscope_api_key
     if not api_key:
         raise RuntimeError("modelscope api key missing")
-    enable_thinking = settings.modelscope_enable_thinking if thinking is None else thinking
+    mode = _resolve_thinking_mode(thinking)
+    enable_thinking = mode != "off"
     payload: dict[str, Any] = {
         "model": model,
         "messages": messages,
@@ -386,19 +400,21 @@ async def _analyze_via_modelscope[ReportT: BaseModel](
     schema: type[ReportT],
     user_text: str,
     model: str | None,
-    thinking: bool | None = None,
+    thinking: str | None = None,
 ) -> ReportT | str:
     """走 ModelScope 后端并解析为已有契约模型；失败返回面向用户的友好字符串（与 Gemini 路径一致）。"""
     if not settings.modelscope_api_key:
         return "⚠️ AI 模型配置错误，请联系开发者。"
     effective_model = model if (model and "/" in model) else settings.modelscope_model
     schema_json = _prompt_schema_json(schema)
+    light_extra = _LIGHT_THINKING_SUFFIX if _resolve_thinking_mode(thinking) == "light" else ""
     messages: list[dict[str, Any]] = [
         {
             "role": "system",
             "content": (
                 system_prompt
                 + _ALLERGEN_CHECK_SUFFIX
+                + light_extra
                 + "\n\nOutput ONLY a valid JSON object conforming to this JSON Schema "
                 "(no markdown fences, no commentary):\n"
                 + schema_json
@@ -633,7 +649,7 @@ async def analyze_menu_with_allergens(
     model: str | None = None,
     max_dim: int | None = None,
     provider: str | None = None,
-    thinking: bool | None = None,
+    thinking: str | None = None,
 ) -> MenuReport | str:
     """分析菜单图片，返回结构化 MenuReport 对象。
 
@@ -833,7 +849,7 @@ async def _analyze_visual_once(
     prompt: str,
     model: str | None,
     provider: str | None,
-    thinking: bool | None = None,
+    thinking: str | None = None,
 ) -> VisualReport | str:
     """在单一后端上执行一次视觉分析并解析为 VisualReport，失败返回友好字符串。"""
     backend = _resolve_vision_backend(model, provider)
@@ -945,7 +961,7 @@ async def analyze_visual(
     max_dim: int | None = None,
     provider: str | None = None,
     allow_fallback: bool = False,
-    thinking: bool | None = None,
+    thinking: str | None = None,
     fallback_budget_s: float = 100.0,
 ) -> VisualReport | str:
     """统一图片入口：自动判别 menu / dish / bill / unknown，填对应子报告。
