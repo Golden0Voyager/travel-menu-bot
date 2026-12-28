@@ -14839,3 +14839,311 @@ def test_h5_network_failed_retry_key_all_30_languages():
         val = data["dict"][code].get("network_failed_retry")
         assert isinstance(val, str) and val.strip(), f"missing network_failed_retry for {code}"
     assert "换" not in data["dict"]["zh"]["network_failed_retry"] or "换张" not in data["dict"]["zh"]["network_failed_retry"]
+
+
+
+# ========== 多图合并识别测试（一次任务计一次额度，跨页合并为一份报告） ==========
+
+
+def test_openai_image_content_single_and_multi():
+    import ai_engine
+
+    single = ai_engine._openai_image_content("hello", [b"abc"])
+    assert len(single) == 2 and single[0] == {"type": "text", "text": "hello"}
+    assert single[1]["type"] == "image_url"
+
+    multi = ai_engine._openai_image_content("pages", [b"a", b"b", b"c"])
+    assert len(multi) == 4 and multi[0]["text"] == "pages"
+    import base64 as b64mod
+    for idx, raw in enumerate((b"a", b"b", b"c"), start=1):
+        assert multi[idx]["image_url"]["url"] == f"data:image/jpeg;base64,{b64mod.b64encode(raw).decode()}"
+
+
+@pytest.mark.asyncio
+async def test_analyze_via_backends_multi_image_content(monkeypatch):
+    import ai_engine
+    from ai_engine import ImageType, MenuReport, VisualReport
+
+    vr = VisualReport(
+        image_type=ImageType.MENU,
+        menu_report=MenuReport(risk_summary="ok", dishes=[], top3_reasons=[]),
+    )
+    vr_json = vr.model_dump_json()
+
+    monkeypatch.setattr(ai_engine.settings, "modelscope_api_key", "ms-key")
+    ms_chat = AsyncMock(return_value=vr_json)
+    monkeypatch.setattr(ai_engine, "_call_modelscope_chat", ms_chat)
+    r_ms = await ai_engine._analyze_via_modelscope(
+        b"img1", "sys", VisualReport, "合并多页", "deepseek-ai/DeepSeek-V4.1-Flash-1017",
+        thinking="off", extra_images=[b"img2", b"img3"],
+    )
+    assert r_ms is not None and not isinstance(r_ms, str)
+    sent_msgs = ms_chat.await_args.args[0]
+    assert len(sent_msgs[1]["content"]) == 4  # 1 text + 3 images
+
+    monkeypatch.setattr(ai_engine.settings, "sensenova_api_key", "sn-key")
+    sn_chat = AsyncMock(return_value=vr_json)
+    monkeypatch.setattr(ai_engine, "_call_sensenova_chat", sn_chat)
+    r_sn = await ai_engine._analyze_via_sensenova(
+        b"img1", "sys", VisualReport, "合并多页", "sensenova-6.9-flash", extra_images=[b"img2"],
+    )
+    assert r_sn is not None and not isinstance(r_sn, str)
+    sn_msgs = sn_chat.await_args.args[0]
+    assert len(sn_msgs[1]["content"]) == 3  # 1 text + 2 images
+
+
+@pytest.mark.asyncio
+async def test_analyze_visual_once_multi_image_all_backends(monkeypatch):
+    from types import SimpleNamespace
+
+    import ai_engine
+    from ai_engine import ImageType, MenuReport, VisualReport
+
+    vr = VisualReport(image_type=ImageType.MENU, menu_report=MenuReport(risk_summary="ok", dishes=[], top3_reasons=[]))
+
+    ms_mock = AsyncMock(return_value=vr)
+    monkeypatch.setattr(ai_engine, "_analyze_via_modelscope", ms_mock)
+    r1 = await ai_engine._analyze_visual_once(b"c1", "prompt", "deepseek-ai/DeepSeek-V4.1-Flash-1017", "modelscope", extra_images=[b"c2"])
+    assert r1 is vr
+    kw1 = ms_mock.await_args.kwargs
+    assert kw1.get("extra_images") == [b"c2"] and "ONE menu" in kw1.get("user_text", "") if "user_text" in kw1 else True
+    # user_text is positional arg index 3
+    assert "ONE menu" in ms_mock.await_args.args[3]
+
+    ms_mock.reset_mock()
+    r2 = await ai_engine._analyze_visual_once(
+        b"c1", "prompt", "deepseek-ai/DeepSeek-V4.1-Flash-1017", "modelscope", thinking="off", extra_images=[b"c2", b"c3"]
+    )
+    assert r2 is vr
+    assert ms_mock.await_args.kwargs.get("thinking") == "off"
+    assert ms_mock.await_args.kwargs.get("extra_images") == [b"c2", b"c3"]
+
+    sn_mock = AsyncMock(return_value=vr)
+    monkeypatch.setattr(ai_engine, "_analyze_via_sensenova", sn_mock)
+    r3 = await ai_engine._analyze_visual_once(b"c1", "prompt", "sensenova-6.9-flash", "sensenova", extra_images=[b"c2"])
+    assert r3 is vr
+    assert sn_mock.await_args.kwargs.get("extra_images") == [b"c2"]
+
+    monkeypatch.setattr(ai_engine.settings, "gemini_api_key", "gm-key")
+    gen_mock = AsyncMock(return_value=SimpleNamespace(text=vr.model_dump_json()))
+    fake_client = SimpleNamespace(aio=SimpleNamespace(models=SimpleNamespace(generate_content=gen_mock)))
+    monkeypatch.setattr(ai_engine, "_client", fake_client)
+    r4 = await ai_engine._analyze_visual_once(b"c1", "prompt", "gemini-3-flash-preview", "gemini", extra_images=[b"c2"])
+    assert r4 is not None and not isinstance(r4, str)
+    assert len(gen_mock.await_args.kwargs["contents"]) == 3  # 1 text + 2 Parts
+
+    # Single-image call keeps original modelscope positional signature without extra_images kwarg
+    ms_mock.reset_mock()
+    await ai_engine._analyze_visual_once(b"c1", "prompt", "deepseek-ai/DeepSeek-V4.1-Flash-1017", "modelscope")
+    assert "extra_images" not in ms_mock.await_args.kwargs
+
+
+@pytest.mark.asyncio
+async def test_analyze_visual_extra_images_compression_and_fallback(monkeypatch):
+    import ai_engine
+    from ai_engine import ImageType, MenuReport, VisualReport
+
+    vr = VisualReport(image_type=ImageType.MENU, menu_report=MenuReport(risk_summary="ok", dishes=[], top3_reasons=[]))
+    once = AsyncMock(return_value=vr)
+    monkeypatch.setattr(ai_engine, "_analyze_visual_once", once)
+
+    out = await ai_engine.analyze_visual(
+        image_bytes=_make_valid_jpeg(), allergens="", provider="modelscope",
+        allow_fallback=False, extra_images=[_make_valid_jpeg()],
+    )
+    assert out is vr
+    assert once.await_args.kwargs.get("extra_images") and len(once.await_args.kwargs["extra_images"]) == 1
+
+    # fallback=True path also forwards extra_images
+    once.reset_mock()
+    out2 = await ai_engine.analyze_visual(
+        image_bytes=_make_valid_jpeg(), allergens="", provider="modelscope",
+        allow_fallback=True, extra_images=[_make_valid_jpeg()],
+    )
+    assert out2 is vr
+    assert once.await_args.kwargs.get("extra_images") and len(once.await_args.kwargs["extra_images"]) == 1
+
+    # Single-image call keeps legacy kwargs (no extra_images key)
+    once.reset_mock()
+    await ai_engine.analyze_visual(image_bytes=_make_valid_jpeg(), allergens="", provider="modelscope", allow_fallback=False)
+    assert "extra_images" not in once.await_args.kwargs
+
+    # Bad extra image fails preprocessing cleanly
+    bad = await ai_engine.analyze_visual(
+        image_bytes=_make_valid_jpeg(), allergens="", provider="modelscope", extra_images=[b"not-an-image"],
+    )
+    assert isinstance(bad, str) and "图片格式" in bad
+
+
+@pytest.mark.usefixtures("db")
+def test_mobile_menu_analyze_multi_images_single_quota_and_dispatch(mobile_client, monkeypatch, jwt_secret):
+    import routers.mobile as mr
+
+    reserve = AsyncMock(return_value=(True, 18))
+    monkeypatch.setattr(mr, "check_and_reserve_usage_by_id_async", reserve)
+    seen: list = {}
+
+    async def fake_run(request, task_id, image_bytes, user_id, vision_provider=None, vision_model=None, thinking=None, extra_image_bytes=None):
+        seen["image_bytes"] = image_bytes
+        seen["extra"] = extra_image_bytes
+        seen["thinking"] = thinking
+
+    monkeypatch.setattr(mr, "_run_menu_analysis", fake_run)
+    b1 = _make_valid_jpeg()
+    b2 = _make_valid_jpeg()
+    resp = mobile_client.post(
+        "/api/v1/menu/analyze",
+        headers=_mobile_auth_header(42),
+        files=[("images", ("p1.jpg", b1, "image/jpeg")), ("images", ("p2.jpg", b2, "image/jpeg")), ("images", ("p3.jpg", b1, "image/jpeg"))],
+        data={"thinking": "off"},
+    )
+    assert resp.status_code == 200
+    assert reserve.await_count == 1, "一次多图任务只预扣一次每日额度"
+    assert seen["image_bytes"] == b1 and len(seen["extra"]) == 2
+    assert seen["thinking"] == "off"
+
+
+@pytest.mark.usefixtures("db")
+def test_mobile_menu_analyze_mixed_image_and_images_fields(mobile_client, monkeypatch, jwt_secret):
+    import routers.mobile as mr
+
+    monkeypatch.setattr(mr, "check_and_reserve_usage_by_id_async", AsyncMock(return_value=(True, 18)))
+    seen: dict = {}
+
+    async def fake_run(request, task_id, image_bytes, user_id, vision_provider=None, vision_model=None, thinking=None, extra_image_bytes=None):
+        seen["main"] = image_bytes
+        seen["extra"] = extra_image_bytes
+
+    monkeypatch.setattr(mr, "_run_menu_analysis", fake_run)
+    b0 = _make_valid_jpeg()
+    b1 = _make_valid_jpeg()
+    resp = mobile_client.post(
+        "/api/v1/menu/analyze",
+        headers=_mobile_auth_header(42),
+        files=[
+            ("image", ("main.jpg", b0, "image/jpeg")),
+            ("images", ("p2.jpg", b1, "image/jpeg")),
+        ],
+    )
+    assert resp.status_code == 200
+    assert seen["main"] == b0 and seen["extra"] == [b1]
+
+
+@pytest.mark.usefixtures("db")
+def test_mobile_menu_analyze_only_images_single_no_extra_kwarg(mobile_client, monkeypatch, jwt_secret):
+    import routers.mobile as mr
+
+    monkeypatch.setattr(mr, "check_and_reserve_usage_by_id_async", AsyncMock(return_value=(True, 18)))
+    seen: list = []
+
+    async def fake_run(request, task_id, image_bytes, user_id, vision_provider=None, vision_model=None, thinking=None):
+        seen.append(image_bytes)
+
+    monkeypatch.setattr(mr, "_run_menu_analysis", fake_run)
+    b1 = _make_valid_jpeg()
+    resp = mobile_client.post(
+        "/api/v1/menu/analyze",
+        headers=_mobile_auth_header(42),
+        files=[("images", ("p1.jpg", b1, "image/jpeg"))],
+    )
+    assert resp.status_code == 200 and seen == [b1]
+
+
+@pytest.mark.usefixtures("db")
+def test_mobile_menu_analyze_empty_or_too_many_files_rejected_before_quota(mobile_client, monkeypatch, jwt_secret):
+    import routers.mobile as mr
+
+    reserve = AsyncMock(return_value=(True, 18))
+    monkeypatch.setattr(mr, "check_and_reserve_usage_by_id_async", reserve)
+    hdr = _mobile_auth_header(42)
+
+    r_empty = mobile_client.post("/api/v1/menu/analyze", headers=hdr)
+    assert r_empty.status_code == 400
+
+    files7 = [("images", (f"{i}.jpg", _make_valid_jpeg(), "image/jpeg")) for i in range(7)]
+    r_many = mobile_client.post("/api/v1/menu/analyze", headers=hdr, files=files7)
+    assert r_many.status_code == 400
+    assert reserve.await_count == 0, "未传文件或超过张数上限时不应预扣配额"
+
+
+@pytest.mark.usefixtures("db")
+def test_mobile_menu_analyze_invalid_second_file_refunds_reserved_quota(mobile_client, monkeypatch, jwt_secret):
+    import routers.mobile as mr
+
+    monkeypatch.setattr(mr, "check_and_reserve_usage_by_id_async", AsyncMock(return_value=(True, 18)))
+    refund = AsyncMock(return_value=True)
+    monkeypatch.setattr(mr, "refund_usage_by_id_async", refund)
+    hdr = _mobile_auth_header(42)
+
+    files_bad_mime = [
+        ("images", ("p1.jpg", _make_valid_jpeg(), "image/jpeg")),
+        ("images", ("bad.txt", b"hello", "text/plain")),
+    ]
+    r1 = mobile_client.post("/api/v1/menu/analyze", headers=hdr, files=files_bad_mime)
+    assert r1.status_code == 400
+    assert refund.await_count == 1
+
+    # invalid magic bytes on second image
+    files_bad_magic = [
+        ("images", ("p1.jpg", _make_valid_jpeg(), "image/jpeg")),
+        ("images", ("p2.jpg", b"\x00\x00\x00\x00fake", "image/jpeg")),
+    ]
+    r2 = mobile_client.post("/api/v1/menu/analyze", headers=hdr, files=files_bad_magic)
+    assert r2.status_code == 400
+    assert refund.await_count == 2
+
+    # oversized second image
+    big = b"\xff\xd8\xff" + b"0" * (11 * 1024 * 1024)
+    files_big = [
+        ("images", ("p1.jpg", _make_valid_jpeg(), "image/jpeg")),
+        ("images", ("p2.jpg", big, "image/jpeg")),
+    ]
+    r3 = mobile_client.post("/api/v1/menu/analyze", headers=hdr, files=files_big)
+    assert r3.status_code == 413
+    assert refund.await_count == 3
+
+
+@pytest.mark.usefixtures("db")
+@pytest.mark.asyncio
+async def test_run_menu_analysis_passes_extra_images(monkeypatch):
+    import ai_engine as ai_mod
+    import routers.mobile as mobile_router
+    from ai_engine import ImageType, MenuReport, VisualReport
+
+    vr = VisualReport(image_type=ImageType.MENU, menu_report=MenuReport(risk_summary="ok", dishes=[], top3_reasons=[]))
+    av = AsyncMock(return_value=vr)
+    monkeypatch.setattr(ai_mod, "analyze_visual", av)
+    monkeypatch.setattr("renderer.render_visual_report", lambda r, lang: "ok")
+    monkeypatch.setattr("services.shared_core.persist_analysis_result", lambda *a, **kw: 123)
+    monkeypatch.setattr("services.push_service.send_push_to_user_async", AsyncMock())
+
+    menu_tasks = {"t_multi": {"status": "queued", "user_id": 42}}
+    mock_request = MagicMock()
+    mock_request.app.state.menu_tasks = menu_tasks
+
+    await mobile_router._run_menu_analysis(mock_request, "t_multi", b"img1", 42, extra_image_bytes=[b"img2"])
+    assert menu_tasks["t_multi"]["status"] == "completed"
+    assert av.await_args.kwargs.get("extra_images") == [b"img2"]
+
+    av.reset_mock()
+    menu_tasks["t_single"] = {"status": "queued", "user_id": 42}
+    await mobile_router._run_menu_analysis(mock_request, "t_single", b"img1", 42)
+    assert "extra_images" not in av.await_args.kwargs
+
+
+
+@pytest.mark.asyncio
+async def test_analyze_visual_fallback_passes_thinking_kwarg(monkeypatch):
+    """analyze_visual 降级链在显式 thinking 档位下透传给候选调用。"""
+    import ai_engine
+    from ai_engine import ImageType, MenuReport, VisualReport
+
+    vr = VisualReport(image_type=ImageType.MENU, menu_report=MenuReport(risk_summary="ok", dishes=[], top3_reasons=[]))
+    once = AsyncMock(return_value=vr)
+    monkeypatch.setattr(ai_engine, "_analyze_visual_once", once)
+    out = await ai_engine.analyze_visual(
+        image_bytes=_make_valid_jpeg(), allergens="", provider="modelscope",
+        allow_fallback=True, thinking="light",
+    )
+    assert out is vr
+    assert once.await_args.kwargs.get("thinking") == "light"

@@ -290,6 +290,25 @@ def _resolve_thinking_mode(thinking: str | None = None) -> str:
     return "on" if settings.modelscope_enable_thinking else "off"
 
 
+_MULTI_PAGE_USER_PROMPT = (
+    "These {count} images are pages or overlapping sections of ONE menu. Read ALL of them and merge "
+    "into ONE complete menu report: combine all dishes in page order, keep each dish's printed number "
+    "in original_number, deduplicate dishes repeated across overlapping photos/pages, and do not omit "
+    "dishes from any page."
+)
+
+
+def _openai_image_content(text: str, images: list[bytes]) -> list[dict[str, Any]]:
+    """构造 OpenAI 兼容的单次多图 user content（文本 + N 张 base64 JPEG image_url）。"""
+    return [{"type": "text", "text": text}] + [
+        {
+            "type": "image_url",
+            "image_url": {"url": f"data:image/jpeg;base64,{base64.b64encode(b).decode()}"},
+        }
+        for b in images
+    ]
+
+
 def _prompt_schema_json(schema: type[BaseModel]) -> str:
     """生成喂给模型的紧凑 JSON Schema（去掉冗余 title/default，保留 description 与结构）。"""
     def _clean(node: Any) -> Any:
@@ -395,6 +414,7 @@ async def _analyze_via_modelscope[ReportT: BaseModel](
     user_text: str,
     model: str | None,
     thinking: str | None = None,
+    extra_images: list[bytes] | None = None,
 ) -> ReportT | str:
     """走 ModelScope 后端并解析为已有契约模型；失败返回面向用户的友好字符串（与 Gemini 路径一致）。"""
     if not settings.modelscope_api_key:
@@ -416,13 +436,7 @@ async def _analyze_via_modelscope[ReportT: BaseModel](
         },
         {
             "role": "user",
-            "content": [
-                {"type": "text", "text": user_text},
-                {
-                    "type": "image_url",
-                    "image_url": {"url": f"data:image/jpeg;base64,{base64.b64encode(compressed).decode()}"},
-                },
-            ],
+            "content": _openai_image_content(user_text, [compressed] + list(extra_images or [])),
         },
     ]
     try:
@@ -501,6 +515,7 @@ async def _analyze_via_sensenova[ReportT: BaseModel](
     schema: type[ReportT],
     user_text: str,
     model: str | None,
+    extra_images: list[bytes] | None = None,
 ) -> ReportT | str:
     """走商汤 SenseNova 后端并解析为已有契约模型；失败返回面向用户的友好字符串。"""
     if not settings.sensenova_api_key:
@@ -519,13 +534,7 @@ async def _analyze_via_sensenova[ReportT: BaseModel](
         },
         {
             "role": "user",
-            "content": [
-                {"type": "text", "text": user_text},
-                {
-                    "type": "image_url",
-                    "image_url": {"url": f"data:image/jpeg;base64,{base64.b64encode(compressed).decode()}"},
-                },
-            ],
+            "content": _openai_image_content(user_text, [compressed] + list(extra_images or [])),
         },
     ]
     try:
@@ -842,20 +851,34 @@ async def _analyze_visual_once(
     model: str | None,
     provider: str | None,
     thinking: str | None = None,
+    extra_images: list[bytes] | None = None,
 ) -> VisualReport | str:
-    """在单一后端上执行一次视觉分析并解析为 VisualReport，失败返回友好字符串。"""
+    """在单一后端上执行一次视觉分析并解析为 VisualReport，失败返回友好字符串；支持同菜单多页合并。"""
     backend = _resolve_vision_backend(model, provider)
+    user_text = (
+        _MULTI_PAGE_USER_PROMPT.format(count=len(extra_images) + 1)
+        if extra_images
+        else "请分析这张图片。"
+    )
     if backend == "modelscope":
+        if extra_images:
+            return await _analyze_via_modelscope(
+                compressed, prompt, VisualReport, user_text, model, thinking=thinking, extra_images=extra_images
+            )
         if thinking is not None:
             return await _analyze_via_modelscope(
-                compressed, prompt, VisualReport, "请分析这张图片。", model, thinking=thinking
+                compressed, prompt, VisualReport, user_text, model, thinking=thinking
             )
         return await _analyze_via_modelscope(
-            compressed, prompt, VisualReport, "请分析这张图片。", model
+            compressed, prompt, VisualReport, user_text, model
         )
     if backend == "sensenova":
+        if extra_images:
+            return await _analyze_via_sensenova(
+                compressed, prompt, VisualReport, user_text, model, extra_images=extra_images
+            )
         return await _analyze_via_sensenova(
-            compressed, prompt, VisualReport, "请分析这张图片。", model
+            compressed, prompt, VisualReport, user_text, model
         )
 
     if not settings.gemini_api_key:
@@ -865,8 +888,11 @@ async def _analyze_visual_once(
         response = await _client.aio.models.generate_content(
             model=model or settings.gemini_model,
             contents=[
-                "请分析这张图片。",
-                types.Part.from_bytes(data=compressed, mime_type="image/jpeg"),
+                user_text,
+                *[
+                    types.Part.from_bytes(data=b, mime_type="image/jpeg")
+                    for b in [compressed] + list(extra_images or [])
+                ],
             ],  # type: ignore[arg-type]
             config=types.GenerateContentConfig(
                 system_instruction=prompt,
@@ -958,6 +984,7 @@ async def analyze_visual(
     allow_fallback: bool = False,
     thinking: str | None = None,
     fallback_budget_s: float = 100.0,
+    extra_images: list[bytes] | None = None,
 ) -> VisualReport | str:
     """统一图片入口：自动判别 menu / dish / bill / unknown，填对应子报告。
 
@@ -970,6 +997,11 @@ async def analyze_visual(
     """
     try:
         compressed = _compress_image(image_bytes) if max_dim is None else _compress_image(image_bytes, max_dim=max_dim)
+        compressed_extra = (
+            [_compress_image(b) if max_dim is None else _compress_image(b, max_dim=max_dim) for b in extra_images]
+            if extra_images
+            else []
+        )
     except Exception:
         logger.exception("image preprocess failed")
         return "⚠️ 图片格式无法识别，请重新拍摄一张清晰的照片。"
@@ -986,10 +1018,12 @@ async def analyze_visual(
         liked_flavors=liked_flavors,
     )
 
+    extra_kw: dict[str, Any] = {"extra_images": compressed_extra} if compressed_extra else {}
     if not allow_fallback:
+        once_kw = dict(extra_kw)
         if thinking is not None:
-            return await _analyze_visual_once(compressed, prompt, model, provider, thinking=thinking)
-        return await _analyze_visual_once(compressed, prompt, model, provider)
+            once_kw["thinking"] = thinking
+        return await _analyze_visual_once(compressed, prompt, model, provider, **once_kw)
 
     start_t = time.monotonic()
     last_error = "⚠️ AI 解析失败，请稍后重试。"
@@ -999,11 +1033,10 @@ async def analyze_visual(
             logger.warning("visual fallback budget exhausted after %.1fs, stop chain", fallback_budget_s)
             break
         try:
-            coro = (
-                _analyze_visual_once(compressed, prompt, cand_model, cand_provider, thinking=thinking)
-                if thinking is not None
-                else _analyze_visual_once(compressed, prompt, cand_model, cand_provider)
-            )
+            call_kw = dict(extra_kw)
+            if thinking is not None:
+                call_kw["thinking"] = thinking
+            coro = _analyze_visual_once(compressed, prompt, cand_model, cand_provider, **call_kw)
             result = await asyncio.wait_for(coro, timeout=min(remaining, 60.0))
         except TimeoutError:
             logger.warning("visual candidate timeout backend=%s model=%s", cand_provider, cand_model)

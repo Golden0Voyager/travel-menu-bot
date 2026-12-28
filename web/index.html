@@ -239,7 +239,7 @@ html[dir="rtl"] .back span[aria-hidden="true"]{display:inline-block;transform:sc
 </div>
 <div id="toast" class="toast" role="status" aria-live="polite"></div>
 <input type="file" id="file-camera" class="file-input" accept="image/*" aria-label="拍摄菜单照片" data-i18n-aria-label="camera_input_aria">
-<input type="file" id="file-album" class="file-input" accept="image/*" aria-label="从相册选择菜单照片" data-i18n-aria-label="album_input_aria">
+<input type="file" id="file-album" class="file-input" accept="image/*" multiple aria-label="从相册选择菜单照片（可多选合并）" data-i18n-aria-label="album_input_aria">
 <script src="/app/i18n.js"></script>
 <script>
 (function () {
@@ -1572,11 +1572,18 @@ html[dir="rtl"] .back span[aria-hidden="true"]{display:inline-block;transform:sc
     return err;
   }
 
+  var MAX_UPLOAD_IMAGES = 6;
+
   function onFile(file) {
     if (!file) return;
+    onFiles([file]);
+  }
+
+  function onFiles(files) {
+    if (!files || !files.length) return;
     clearError();
     showLoading();
-    upload(file).then(function (task) {
+    uploadFiles(files).then(function (task) {
       pollWait = true;
       $("#loading-steps").textContent = t("step_queued");
       return poll(task.task_id);
@@ -1599,9 +1606,13 @@ html[dir="rtl"] .back span[aria-hidden="true"]{display:inline-block;transform:sc
     });
   }
 
-  function uploadBlobOnce(blob, retriedAuth) {
+  function uploadBlobOnce(blobs, retriedAuth) {
     var fd = new FormData();
-    fd.append("image", blob, "menu.jpg");
+    if (blobs.length === 1) {
+      fd.append("image", blobs[0], "menu.jpg");
+    } else {
+      for (var i = 0; i < blobs.length; i++) fd.append("images", blobs[i], "menu.jpg");
+    }
     var backend = localStorage.getItem(PROVIDER_KEY);
     if (backend) {
       var parts = backend.split(":");
@@ -1627,7 +1638,7 @@ html[dir="rtl"] .back span[aria-hidden="true"]{display:inline-block;transform:sc
     return fetch("/api/v1/menu/analyze", init).then(function (resp) {
       clearUploadTimer();
       if (resp.status === 401 && !retriedAuth) {
-        return relogin().then(function () { return uploadBlobOnce(blob, true); });
+        return relogin().then(function () { return uploadBlobOnce(blobs, true); });
       }
       return resp.text().then(function (txt) {
         var data = null;
@@ -1646,19 +1657,23 @@ html[dir="rtl"] .back span[aria-hidden="true"]{display:inline-block;transform:sc
     });
   }
 
-  function uploadWithRetry(blob, netAttempt) {
-    return uploadBlobOnce(blob, false).catch(function (err) {
+  function uploadWithRetry(blobs, netAttempt) {
+    return uploadBlobOnce(blobs, false).catch(function (err) {
       if (err && err.isNetworkIssue && netAttempt < UPLOAD_MAX_NET_RETRIES) {
-        return sleep(2000).then(function () { return uploadWithRetry(blob, netAttempt + 1); });
+        return sleep(2000).then(function () { return uploadWithRetry(blobs, netAttempt + 1); });
       }
       throw err;
     });
   }
 
-  function upload(file) {
-    return compress(file).then(function (blob) {
-      return uploadWithRetry(blob, 0);
+  function uploadFiles(files) {
+    return Promise.all(files.map(function (f) { return compress(f); })).then(function (blobs) {
+      return uploadWithRetry(blobs, 0);
     });
+  }
+
+  function upload(file) {
+    return uploadFiles([file]);
   }
 
   function poll(taskId) {
@@ -2044,9 +2059,13 @@ html[dir="rtl"] .back span[aria-hidden="true"]{display:inline-block;transform:sc
     onFile(f);
   });
   $("#file-album").addEventListener("change", function (e) {
-    var f = e.target.files && e.target.files[0];
+    var files = e.target.files ? Array.prototype.slice.call(e.target.files) : [];
     e.target.value = "";
-    onFile(f);
+    if (files.length > MAX_UPLOAD_IMAGES) {
+      files = files.slice(0, MAX_UPLOAD_IMAGES);
+      toast(t("max_images_truncated", { max: MAX_UPLOAD_IMAGES }));
+    }
+    onFiles(files);
   });
   $("#btn-back").addEventListener("click", function () { switchTab(lastTab || "home"); });
   var providerSelect = $("#provider-select");

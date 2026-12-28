@@ -259,7 +259,15 @@ function makePage(options = {}) {
     const u = String(url);
     const method = (init.method || "GET").toUpperCase();
     const body = init.body && typeof init.body === "string" ? JSON.parse(init.body) : undefined;
-    requests.push({ url: u, method, body });
+    let formInfo = null;
+    if (init.body && typeof init.body.getAll === "function") {
+      formInfo = {
+        imageCount: init.body.getAll("image").length,
+        imagesCount: init.body.getAll("images").length,
+        hasThinking: typeof init.body.get === "function" && init.body.get("thinking") !== null,
+      };
+    }
+    requests.push({ url: u, method, body, formInfo });
     if (opts.networkDown) return Promise.reject(new TypeError("Failed to fetch"));
     if (failMode) {
       const mode = failMode;
@@ -434,6 +442,12 @@ function makePage(options = {}) {
     fireFile: () => {
       const input = get("#file-album");
       const ev = { target: { files: [{}], value: "x" }, preventDefault() {} };
+      for (const fn of input.listeners.change || []) fn(ev);
+    },
+    fireAlbumFiles: (n) => {
+      const input = get("#file-album");
+      const files = Array.from({ length: n }, (_, i) => ({ name: `p${i}.jpg` }));
+      const ev = { target: { files, value: "x" }, preventDefault() {} };
       for (const fn of input.listeners.change || []) fn(ev);
     },
     fireTimeout: (ms) => {
@@ -1411,6 +1425,62 @@ scenario("轮询遇到确定性 404 错误立即报错，不做无效轮询重�
   await driveUpload(p, { pollTicks: 5 });
   eq(countPollGets(p), 1, "404 确定性错误不应继续轮询重试");
   assert(p.get("#error-box").textContent.includes("任务不存在或已过期"), "应展示后端 404 detail");
+});
+
+scenario("相册支持 multiple 多选属性", () => {
+  const m = html.match(/<input[^>]*id="file-album"[^>]*>/);
+  assert(m && /\smultiple(\s|=|>|$)/.test(m[0]), "#file-album 应包含 multiple 属性: " + (m && m[0]));
+});
+
+scenario("相册一次选 3 张照片以多个 images 字段一次上传合并识别", async () => {
+  const p = makePage({
+    storedLang: "zh",
+    uploadPlan: [{ kind: "ok" }],
+    analyzeTask: { status: "completed", report: makeMenuReport(), result: "ok", session_id: 11 },
+    fakeTimers: true,
+  });
+  await p.flush();
+  p.fireAlbumFiles(3);
+  await driveUpload(p, { pollTicks: 2 });
+  const posts = p.requests.filter((r) => r.url === "/api/v1/menu/analyze" && r.method === "POST");
+  eq(posts.length, 1, "3 张照片应合并为一次上传请求");
+  assert(posts[0].formInfo, "上传应带 FormData");
+  eq(posts[0].formInfo.imagesCount, 3, "FormData 应含 3 个 images 文件字段");
+  eq(posts[0].formInfo.imageCount, 0, "多图模式不应再传单个 image 字段");
+  assert(p.get("#detail-body").innerHTML.includes("Nasi Goreng"), "多图合并报告应正常渲染");
+});
+
+scenario("相册只选 1 张仍走兼容的单 image 字段上传", async () => {
+  const p = makePage({
+    storedLang: "zh",
+    uploadPlan: [{ kind: "ok" }],
+    analyzeTask: { status: "completed", report: makeMenuReport(), result: "ok", session_id: 12 },
+    fakeTimers: true,
+  });
+  await p.flush();
+  p.fireAlbumFiles(1);
+  await driveUpload(p, { pollTicks: 2 });
+  const posts = p.requests.filter((r) => r.url === "/api/v1/menu/analyze" && r.method === "POST");
+  eq(posts.length, 1, "单张仍只发一次上传请求");
+  eq(posts[0].formInfo.imageCount, 1, "单图模式应继续传 image 字段");
+  eq(posts[0].formInfo.imagesCount, 0, "单图模式不应传 images 多图字段");
+});
+
+scenario("相册一次选超过上限的张数自动截断并 toast 提示", async () => {
+  const zhDict = I18N.dict.zh;
+  const p = makePage({
+    storedLang: "zh",
+    uploadPlan: [{ kind: "ok" }],
+    analyzeTask: { status: "completed", report: makeMenuReport(), result: "ok", session_id: 13 },
+    fakeTimers: true,
+  });
+  await p.flush();
+  p.fireAlbumFiles(9);
+  await driveUpload(p, { pollTicks: 2 });
+  const posts = p.requests.filter((r) => r.url === "/api/v1/menu/analyze" && r.method === "POST");
+  eq(posts.length, 1, "超限截断后仍合并为一次上传");
+  eq(posts[0].formInfo.imagesCount, 6, "最多上传 6 张照片");
+  assert(zhDict.max_images_truncated && p.get("#toast").textContent === zhDict.max_images_truncated.replace(/\{max\}/g, "6"), "超限时 toast 应显示截断提示文案");
 });
 
 let failures = 0;

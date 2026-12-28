@@ -2,7 +2,7 @@
 
 import json
 import logging
-from typing import Annotated
+from typing import Annotated, Any
 
 import jwt
 from fastapi import APIRouter, BackgroundTasks, Depends, File, Form, HTTPException, Request, UploadFile, status
@@ -268,6 +268,7 @@ async def _run_menu_analysis(
     vision_provider: str | None = None,
     vision_model: str | None = None,
     thinking: str | None = None,
+    extra_image_bytes: list[bytes] | None = None,
 ) -> None:
     """后台任务：调用 AI 引擎分析菜单图片（失败自动切换备用后端，失败任务退配额）。"""
     import ai_engine
@@ -281,16 +282,19 @@ async def _run_menu_analysis(
     destination_country = user.get("destination_country") if user else None
 
     try:
-        result = await ai_engine.analyze_visual(
-            image_bytes=image_bytes,
-            allergens=allergens,
-            target_lang=target_lang,
-            destination_country=destination_country,
-            provider=vision_provider,
-            model=vision_model,
-            allow_fallback=True,
-            thinking=thinking,
-        )
+        av_kwargs: dict[str, Any] = {
+            "image_bytes": image_bytes,
+            "allergens": allergens,
+            "target_lang": target_lang,
+            "destination_country": destination_country,
+            "provider": vision_provider,
+            "model": vision_model,
+            "allow_fallback": True,
+            "thinking": thinking,
+        }
+        if extra_image_bytes:
+            av_kwargs["extra_images"] = extra_image_bytes
+        result = await ai_engine.analyze_visual(**av_kwargs)
         if isinstance(result, str):
             update_analysis_task(menu_tasks, task_id, "failed", result)
             await _refund_usage_safely(user_id)
@@ -336,6 +340,7 @@ async def _run_menu_analysis(
 # 允许上传的图片格式（MIME 类型 + 文件头魔术字节）
 _ALLOWED_IMAGE_TYPES = {"image/jpeg", "image/png", "image/webp"}
 _MAX_IMAGE_SIZE = 10 * 1024 * 1024  # 10 MB
+_MAX_UPLOAD_IMAGES = 6  # 单次合并识别最多页数
 
 
 def _validate_image_content(image_bytes: bytes) -> bool:
@@ -358,12 +363,13 @@ async def menu_analyze(
     request: Request,
     background_tasks: BackgroundTasks,
     user_id: Annotated[int, Depends(get_current_user_id)],
-    image: Annotated[UploadFile, File(...)],
+    image: Annotated[UploadFile | None, File()] = None,
+    images: Annotated[list[UploadFile] | None, File()] = None,
     vision_provider: Annotated[str | None, Form()] = None,
     vision_model: Annotated[str | None, Form()] = None,
     thinking: Annotated[str | None, Form()] = None,
 ) -> AnalyzeResponse:
-    """上传菜单图片，启动异步分析任务。provider/model 仅调试选择，非法值按服务器默认。"""
+    """上传一张或多张同菜单图片合并识别（一次任务计一次额度）；兼容单文件 image 与多文件 images。"""
     if vision_provider not in ("gemini", "modelscope", "sensenova"):
         vision_provider = None
     is_ms_model = vision_model in ALLOWED_VISION_MODELS
@@ -372,6 +378,16 @@ async def menu_analyze(
         vision_model = None
     if vision_model:
         vision_provider = "sensenova" if is_sn_model else "modelscope"
+
+    upload_files: list[UploadFile] = ([image] if image is not None else []) + list(images or [])
+    if not upload_files:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="请上传至少一张菜单图片")
+    if len(upload_files) > _MAX_UPLOAD_IMAGES:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail=f"一次最多上传 {_MAX_UPLOAD_IMAGES} 张菜单图片",
+        )
+
     allowed, remaining = await check_and_reserve_usage_by_id_async(user_id, settings.daily_limit)
     if not allowed:
         raise HTTPException(
@@ -379,46 +395,42 @@ async def menu_analyze(
             detail="今日解析额度已用完，请明天再试",
         )
 
-    # 校验 MIME 类型
-    if image.content_type not in _ALLOWED_IMAGE_TYPES:
-        raise HTTPException(
-            status_code=status.HTTP_400_BAD_REQUEST,
-            detail=f"不支持的图片格式: {image.content_type}，仅支持 JPEG、PNG、WebP",
-        )
+    all_bytes: list[bytes] = []
+    try:
+        for f in upload_files:
+            if f.content_type not in _ALLOWED_IMAGE_TYPES:
+                raise HTTPException(
+                    status_code=status.HTTP_400_BAD_REQUEST,
+                    detail=f"不支持的图片格式: {f.content_type}，仅支持 JPEG、PNG、WebP",
+                )
+            raw = await f.read()
+            if len(raw) > _MAX_IMAGE_SIZE:
+                raise HTTPException(
+                    status_code=status.HTTP_413_REQUEST_ENTITY_TOO_LARGE,
+                    detail=f"图片过大，最大允许 {_MAX_IMAGE_SIZE // 1024 // 1024}MB",
+                )
+            if not _validate_image_content(raw):
+                raise HTTPException(
+                    status_code=status.HTTP_400_BAD_REQUEST,
+                    detail="文件内容不是有效的图片格式",
+                )
+            all_bytes.append(raw)
+    except HTTPException:
+        await _refund_usage_safely(user_id)
+        raise
 
-    image_bytes = await image.read()
-
-    # 校验文件大小
-    if len(image_bytes) > _MAX_IMAGE_SIZE:
-        raise HTTPException(
-            status_code=status.HTTP_413_REQUEST_ENTITY_TOO_LARGE,
-            detail=f"图片过大，最大允许 {_MAX_IMAGE_SIZE // 1024 // 1024}MB",
-        )
-
-    # 校验文件头（防 MIME 伪造）
-    if not _validate_image_content(image_bytes):
-        raise HTTPException(
-            status_code=status.HTTP_400_BAD_REQUEST,
-            detail="文件内容不是有效的图片格式",
-        )
-
+    main_bytes = all_bytes[0]
+    extra_bytes = all_bytes[1:]
     task_id = create_analysis_task(request.app.state.menu_tasks, user_id)
     thinking_clean = thinking if thinking in ("off", "light", "on") else None
+    run_kwargs: dict[str, Any] = {}
     if thinking_clean is not None:
-        background_tasks.add_task(
-            _run_menu_analysis,
-            request,
-            task_id,
-            image_bytes,
-            user_id,
-            vision_provider,
-            vision_model,
-            thinking=thinking_clean,
-        )
-    else:
-        background_tasks.add_task(
-            _run_menu_analysis, request, task_id, image_bytes, user_id, vision_provider, vision_model
-        )
+        run_kwargs["thinking"] = thinking_clean
+    if extra_bytes:
+        run_kwargs["extra_image_bytes"] = extra_bytes
+    background_tasks.add_task(
+        _run_menu_analysis, request, task_id, main_bytes, user_id, vision_provider, vision_model, **run_kwargs
+    )
 
     return AnalyzeResponse(task_id=task_id, status="queued")
 

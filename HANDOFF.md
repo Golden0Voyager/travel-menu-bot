@@ -39,6 +39,10 @@
   60s `AbortController` timeout) up to 2 extra times with 2s backoff reusing compressed blob (429/4xx not retried;
   401 relogin once kept separate); poll tolerates up to 5 consecutive transient network/503 errors and aborts immediately
   on 4xx (e.g. 404). Transient failures show existing `network_failed_retry` i18n (no misleading "retake clearer photo").
+- Multi-image menu merge: `POST /api/v1/menu/analyze` accepts legacy single `image` or multiple `images` (plus `image`);
+  max 6 images (`_MAX_UPLOAD_IMAGES=6`), one quota per merged task, validation failure refunds reservation. Engine passes
+  `extra_images` (compressed) in one model call (`extra_images` kwarg omitted on single-image path for compat); H5 album has
+  `multiple`, truncates >6 with `max_images_truncated` toast (30 langs), FormData sends `images` when >1 else `image`.
 - A1 cream-butter icon set: `web/icons/` served under `/app/icons`, `/favicon.ico`, `/apple-touch-icon.png`, `/apple-touch-icon{rest}.png`, `manifest.webmanifest`.
 
 ## Dead Code Cleanup Notes
