@@ -149,6 +149,11 @@ html[dir="rtl"] .back span[aria-hidden="true"]{display:inline-block;transform:sc
   .card,.dish,.pill,.allergen,.alg,select,.ghost-btn,.mini{border:1px solid ButtonText}
   .banner,.primary,.shoot-btn{border:1px solid ButtonText}
 }
+  .mini.shortlist-on { border-color: #0f766e; background: #ecfdf5; color: #0f766e; font-weight: 600; }
+  .shortlist-panel { background: #f0fdfa; border: 1px solid #99f6e4; border-radius: 14px; padding: 12px 14px; margin-bottom: 12px; }
+  .shortlist-bar-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
+  .shortlist-count { font-weight: 700; color: #0f766e; font-size: 15px; }
+  .phrase-error { display: flex; align-items: center; justify-content: space-between; gap: 8px; background: #fef2f2; border: 1px solid #fecaca; border-radius: 12px; padding: 10px 12px; color: #b91c1c; font-size: 14px; margin-top: 8px; flex-wrap: wrap; }
 </style>
 </head>
 <body>
@@ -1700,6 +1705,117 @@ html[dir="rtl"] .back span[aria-hidden="true"]{display:inline-block;transform:sc
     return step();
   }
 
+  var SHORTLIST_STORAGE_KEY = "tmb.shortlist";
+  var shortlistBatchCache = Object.create(null);
+  var shortlistBatchPending = Object.create(null);
+
+  function readShortlistMap() {
+    try {
+      var raw = localStorage.getItem(SHORTLIST_STORAGE_KEY);
+      if (!raw) return {};
+      var parsed = JSON.parse(raw);
+      return parsed && typeof parsed === "object" ? parsed : {};
+    } catch (e) {
+      return {};
+    }
+  }
+
+  function getShortlistSeqs(sessionId) {
+    if (!sessionId) return [];
+    var map = readShortlistMap();
+    var arr = map[String(sessionId)];
+    return Array.isArray(arr) ? arr.slice() : [];
+  }
+
+  function saveShortlistMap(map) {
+    try {
+      localStorage.setItem(SHORTLIST_STORAGE_KEY, JSON.stringify(map));
+    } catch (e) { /* storage unavailable */ }
+  }
+
+  function isInShortlist(sessionId, seq) {
+    return getShortlistSeqs(sessionId).indexOf(seq) !== -1;
+  }
+
+  function toggleShortlist(sessionId, seq) {
+    if (!sessionId) return false;
+    var map = readShortlistMap();
+    var arr = Array.isArray(map[String(sessionId)]) ? map[String(sessionId)].slice() : [];
+    var idx = arr.indexOf(seq);
+    if (idx >= 0) arr.splice(idx, 1);
+    else arr.push(seq);
+    arr.sort(function (a, b) { return a - b; });
+    map[String(sessionId)] = arr;
+    var keys = Object.keys(map);
+    while (keys.length > 20) delete map[keys.shift()];
+    saveShortlistMap(map);
+    return idx < 0;
+  }
+
+  function clearShortlist(sessionId) {
+    if (!sessionId) return;
+    var map = readShortlistMap();
+    delete map[String(sessionId)];
+    saveShortlistMap(map);
+  }
+
+  function paintShortlistBar() {
+    var el = $("#shortlist-bar");
+    if (!el) return;
+    if (!currentSessionId) { el.innerHTML = ""; return; }
+    var seqs = getShortlistSeqs(currentSessionId);
+    if (!seqs.length) { el.innerHTML = ""; return; }
+    el.innerHTML = '<div class="shortlist-panel"><div class="shortlist-bar-row"><span class="shortlist-count">🧺 ' +
+      esc(t("shortlist_selected_count", { count: seqs.length })) + '</span><div class="dish-actions" style="margin-top:0">' +
+      '<button type="button" class="mini shortlist-on" data-shortlist-generate="1">' + esc(t("shortlist_generate")) + '</button>' +
+      '<button type="button" class="mini" data-shortlist-clear="1">' + esc(t("shortlist_clear")) + "</button></div></div></div>";
+  }
+
+  function syncShortlistButtons() {
+    if (typeof document.querySelectorAll !== "function") return;
+    var nodes = document.querySelectorAll("[data-shortlist-toggle]") || [];
+    for (var i = 0; i < nodes.length; i++) {
+      var b = nodes[i];
+      var seq = Number(b.getAttribute("data-shortlist-toggle"));
+      var on = isInShortlist(currentSessionId, seq);
+      b.classList.toggle("shortlist-on", on);
+      b.textContent = t(on ? "shortlist_added" : "shortlist_add");
+    }
+  }
+
+  function shortlistBatchKey(sessionId, seqs) {
+    return sessionId + ":" + seqs.join(",") + ":" + uiLang;
+  }
+
+  function loadBatchPhrase() {
+    if (!currentSessionId) return;
+    var seqs = getShortlistSeqs(currentSessionId);
+    if (!seqs.length) return;
+    var sid = currentSessionId;
+    var reqKey = shortlistBatchKey(sid, seqs);
+    if (shortlistBatchCache[reqKey]) {
+      $("#shortlist-result").innerHTML = renderPhrase(shortlistBatchCache[reqKey]);
+      return;
+    }
+    if (shortlistBatchPending[reqKey]) return;
+    shortlistBatchPending[reqKey] = true;
+    $("#shortlist-result").innerHTML = '<div class="card"><div class="empty">' + esc(t("loading")) + "</div></div>";
+    api("/api/v1/dishes/" + sid + "/order-batch", { method: "POST", body: JSON.stringify({ seqs: seqs }) }).then(function (d) {
+      delete shortlistBatchPending[reqKey];
+      shortlistBatchCache[reqKey] = d;
+      if (currentSessionId === sid && shortlistBatchKey(currentSessionId, getShortlistSeqs(currentSessionId)) === reqKey) {
+        $("#shortlist-result").innerHTML = renderPhrase(d);
+      }
+    }, function (err) {
+      delete shortlistBatchPending[reqKey];
+      if (currentSessionId === sid && shortlistBatchKey(currentSessionId, getShortlistSeqs(currentSessionId)) === reqKey) {
+        var msg = err && err.message ? err.message : t("analysis_failed");
+        $("#shortlist-result").innerHTML = '<div class="phrase-error"><span>' + esc(msg) +
+          '</span><button type="button" class="mini" data-shortlist-retry="1">' + esc(t("dish_lore_retry")) + "</button></div>";
+      }
+    });
+  }
+
   function menuHtml(m, sessionId) {
     var dishes = m.dishes || [];
     var worst = "safe";
@@ -1746,8 +1862,11 @@ html[dir="rtl"] .back span[aria-hidden="true"]{display:inline-block;transform:sc
       html += "</div>";
     }
     if (sessionId) {
+      var inShort = isInShortlist(sessionId, d.seq);
       html += '<div class="dish-actions"><button type="button" class="mini" data-phrase="' + d.seq + '">' + esc(t("show_staff")) + '</button>';
-      html += '<button type="button" class="mini" data-lore="' + d.seq + '" aria-expanded="false" aria-controls="lore-' + sessionId + "-" + d.seq + '" aria-label="' + esc(t("dish_lore_show")) + '">📖 ' + esc(t("dish_lore_show")) + "</button></div>";
+      html += '<button type="button" class="mini" data-lore="' + d.seq + '" aria-expanded="false" aria-controls="lore-' + sessionId + "-" + d.seq + '" aria-label="' + esc(t("dish_lore_show")) + '">📖 ' + esc(t("dish_lore_show")) + "</button>";
+      html += '<button type="button" class="mini' + (inShort ? " shortlist-on" : "") + '" data-shortlist-toggle="' + d.seq + '">' +
+        esc(inShort ? t("shortlist_added") : t("shortlist_add")) + "</button></div>";
       html += '<div class="phrase-slot"></div>';
       html += '<div class="lore-slot" id="lore-' + sessionId + "-" + d.seq + '" hidden></div>';
     }
@@ -1803,8 +1922,10 @@ html[dir="rtl"] .back span[aria-hidden="true"]{display:inline-block;transform:sc
     else if (rep && rep.image_type === "bill" && rep.bill_report) html = billHtml(rep.bill_report);
     else html = '<div class="card"><pre class="raw">' + esc(data.result || (rep && rep.routing_note) || t("unrecognized")) + "</pre></div>";
     html += '<p class="disclaimer">' + esc(t("result_disclaimer")) + "</p>";
+    html = '<div id="shortlist-bar"></div><div id="shortlist-result"></div>' + html;
     $("#detail-body").innerHTML = html;
     switchTab("detail");
+    paintShortlistBar();
   }
 
   function loadHistory() {
@@ -2145,6 +2266,25 @@ html[dir="rtl"] .back span[aria-hidden="true"]{display:inline-block;transform:sc
   });
 
   $("#detail-body").addEventListener("click", function (e) {
+    var stToggle = e.target.closest("[data-shortlist-toggle]");
+    if (stToggle) {
+      var seq = Number(stToggle.getAttribute("data-shortlist-toggle"));
+      var added = toggleShortlist(currentSessionId, seq);
+      stToggle.classList.toggle("shortlist-on", added);
+      stToggle.textContent = t(added ? "shortlist_added" : "shortlist_add");
+      $("#shortlist-result").innerHTML = "";
+      paintShortlistBar();
+      return;
+    }
+    if (e.target.closest("[data-shortlist-generate]")) { loadBatchPhrase(); return; }
+    if (e.target.closest("[data-shortlist-clear]")) {
+      clearShortlist(currentSessionId);
+      $("#shortlist-result").innerHTML = "";
+      paintShortlistBar();
+      syncShortlistButtons();
+      return;
+    }
+    if (e.target.closest("[data-shortlist-retry]")) { loadBatchPhrase(); return; }
     var b = e.target.closest("[data-phrase]");
     if (b) { loadPhrase(b.closest(".dish"), b.dataset.phrase); return; }
     var allergyBtn = e.target.closest("[data-phrase-allergy]");
