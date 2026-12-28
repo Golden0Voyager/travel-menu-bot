@@ -136,6 +136,8 @@ function makePage(options = {}) {
     loreResponses: options.loreResponses,
     uploadPlan: options.uploadPlan ? options.uploadPlan.slice() : null,
     pollPlan: options.pollPlan ? options.pollPlan.slice() : null,
+    batchPhraseResponses: options.batchPhraseResponses ? options.batchPhraseResponses.slice() : null,
+    batchPhrase: options.batchPhrase,
   };
   const registry = new Map();
   const get = (sel) => {
@@ -149,6 +151,7 @@ function makePage(options = {}) {
   const i18nNodes = [];
   const placeholderNodes = [];
   const ariaNodes = [];
+  const toggleBtnRegistry = [];
   const tabs = [...html.matchAll(/<button([^>]*\sdata-tab="([^"]+)"[^>]*)>/g)].map((m) => {
     const el = new El("button");
     el.dataset.tab = m[2];
@@ -172,6 +175,7 @@ function makePage(options = {}) {
       if (sel === "[data-i18n]") return i18nNodes;
       if (sel === "[data-i18n-placeholder]") return placeholderNodes;
       if (sel === "[data-i18n-aria-label]") return ariaNodes;
+      if (sel === "[data-shortlist-toggle]") return toggleBtnRegistry;
       return [];
     },
     createElement: (tag) => {
@@ -301,6 +305,27 @@ function makePage(options = {}) {
       }
       return Promise.resolve(response(spec.status || 200, spec.data));
     }
+    if (u.includes("/order-batch")) {
+      let spec = opts.batchPhrase || {
+        phrase_text: "整桌话术",
+        local_language_code: "th",
+        local_language_name: "Thai",
+        user_language_code: "zh",
+        user_language_name: "中文",
+        items: [
+          { original_name: "Pad See Ew", local_text: "ขอผัดซีอิ๊ว", transliteration: "", english_text: "Pad See Ew", user_text: "酱油炒粉" },
+          { original_name: "Pad Thai", local_text: "ขอผัดไทย", transliteration: "", english_text: "Pad Thai", user_text: "泰式炒粉" },
+        ],
+        allergy_card: { local_text: "ไม่ใส่ถั่ว", transliteration: "", english_text: "no peanuts", user_text: "不要花生" },
+      };
+      if (Array.isArray(opts.batchPhraseResponses) && opts.batchPhraseResponses.length) {
+        spec = opts.batchPhraseResponses.shift();
+      }
+      if (spec && spec.status !== undefined && spec.data !== undefined) {
+        return Promise.resolve(response(spec.status, spec.data));
+      }
+      return Promise.resolve(response(200, spec));
+    }
     if (u.includes("/api/v1/dishes/")) {
       return Promise.resolve(response(200, opts.phraseResponse || { phrase_text: "phrase" }));
     }
@@ -410,6 +435,7 @@ function makePage(options = {}) {
     requests,
     tabs,
     confirmCalls,
+    addToggleButton: (el) => toggleBtnRegistry.push(el),
     flush: async () => {
       for (let i = 0; i < 10; i++) await new Promise((r) => setTimeout(r, 0));
     },
@@ -1481,6 +1507,182 @@ scenario("相册一次选超过上限的张数自动截断并 toast 提示", asy
   eq(posts.length, 1, "超限截断后仍合并为一次上传");
   eq(posts[0].formInfo.imagesCount, 6, "最多上传 6 张照片");
   assert(zhDict.max_images_truncated && p.get("#toast").textContent === zhDict.max_images_truncated.replace(/\{max\}/g, "6"), "超限时 toast 应显示截断提示文案");
+});
+
+function makeMultiDishSessionReport() {
+  return {
+    image_type: "menu",
+    menu_report: {
+      risk_summary: "风险总览",
+      cultural_note: "",
+      dishes: [
+        { seq: 1, original_number: "1", original_name: "Nasi Goreng", translated_name: "炒饭", safety: "safe", attributes: [], allergens: [] },
+        { seq: 2, original_number: "2", original_name: "Pad Thai", translated_name: "炒粉", safety: "safe", attributes: [], allergens: [] },
+        { seq: 3, original_number: "3", original_name: "Tom Yum", translated_name: "冬阴功", safety: "caution", attributes: [], allergens: [] },
+      ],
+    },
+  };
+}
+
+async function openShortlistPage(extra = {}) {
+  const p = makePage(Object.assign({
+    storedLang: "zh",
+    sessionDetail: { id: 77, report: makeMultiDishSessionReport(), result_text: "r" },
+    fakeTimers: true,
+  }, extra));
+  await p.flush();
+  p.openSession(77);
+  await p.flush();
+  return p;
+}
+function shortlistToggleBtn(seq) {
+  const b = new El("button");
+  b.setAttribute("data-shortlist-toggle", String(seq));
+  return b;
+}
+function storedShortlist(p, sid) {
+  const raw = p.store.get("tmb.shortlist");
+  const map = raw ? JSON.parse(raw) : {};
+  return map[String(sid)] || [];
+}
+function shortlistAttrBtn(attr) {
+  const b = new El("button");
+  b.setAttribute(attr, "1");
+  return b;
+}
+
+scenario("候选清单：菜品卡渲染加入清单按钮，勾选持久化并更新清单栏与按钮状态", async () => {
+  const zhDict = I18N.dict.zh;
+  const p = await openShortlistPage();
+  const html = p.get("#detail-body").innerHTML;
+  assert(html.includes('data-shortlist-toggle="1"') && html.includes('data-shortlist-toggle="2"'), "每道菜卡应有加入清单按钮");
+  assert(html.includes(zhDict.shortlist_add), "初始按钮显示加入清单文案");
+
+  const b1 = shortlistToggleBtn(1);
+  clickDetail(p, { "[data-shortlist-toggle]": b1 });
+  const b2 = shortlistToggleBtn(2);
+  clickDetail(p, { "[data-shortlist-toggle]": b2 });
+
+  assert(JSON.stringify(storedShortlist(p, 77)) === JSON.stringify([1, 2]), "localStorage 持久化已选 seqs: " + JSON.stringify(storedShortlist(p, 77)));
+  assert(p.get("#shortlist-bar").innerHTML.includes("2"), "清单栏显示已选 2 道");
+  eq(b1.textContent, zhDict.shortlist_added, "选中按钮文案更新为已加入");
+  assert(b1.classList.contains("shortlist-on"), "选中按钮添加 shortlist-on 高亮样式");
+});
+
+scenario("候选清单：取消勾选与清空按钮移除本地记录并重置按钮状态", async () => {
+  const p = await openShortlistPage();
+  clickDetail(p, { "[data-shortlist-toggle]": shortlistToggleBtn(1) });
+  clickDetail(p, { "[data-shortlist-toggle]": shortlistToggleBtn(2) });
+  // 取消 2
+  const b2 = shortlistToggleBtn(2);
+  clickDetail(p, { "[data-shortlist-toggle]": b2 });
+  assert(JSON.stringify(storedShortlist(p, 77)) === JSON.stringify([1]), "取消勾选移除对应 seq");
+  // 清空全部
+  clickDetail(p, { "[data-shortlist-clear]": shortlistAttrBtn("data-shortlist-clear") });
+  assert(JSON.stringify(storedShortlist(p, 77)) === JSON.stringify([]), "清空后当前会话清单为空");
+  eq(p.get("#shortlist-bar").innerHTML, "", "清单为空时隐藏清单操作栏");
+});
+
+scenario("候选清单：打开同一会话历史详情自动恢复已选清单", async () => {
+  const p = await openShortlistPage({ initialStore: { "tmb.shortlist": JSON.stringify({ 77: [3] }) } });
+  assert(p.get("#detail-body").innerHTML.includes(zhDictShortlistAdded()), "初始渲染应从 localStorage 恢复已选按钮状态");
+  assert(p.get("#shortlist-bar").innerHTML.includes("1"), "清单栏恢复显示已选数量");
+});
+function zhDictShortlistAdded() { return I18N.dict.zh.shortlist_added; }
+
+scenario("候选清单：一键生成整桌话术调用批量接口并渲染多道菜与合并过敏卡，支持缓存与失败重试", async () => {
+  const p = await openShortlistPage({
+    batchPhraseResponses: [
+      { status: 502, data: { detail: "服务繁忙" } },
+      { status: 200, data: {
+        phrase_text: "ok",
+        local_language_code: "th",
+        local_language_name: "Thai",
+        user_language_code: "zh",
+        user_language_name: "中文",
+        items: [
+          { original_name: "Pad Thai", local_text: "ขอผัดไทย", english_text: "Pad Thai", user_text: "泰式炒粉" },
+          { original_name: "Tom Yum", local_text: "ขอต้มยำ", english_text: "Tom Yum", user_text: "冬阴功" },
+        ],
+        allergy_card: { local_text: "ไม่ใส่ถั่ว", english_text: "no nuts", user_text: "不要坚果" },
+      } },
+    ],
+  });
+  clickDetail(p, { "[data-shortlist-toggle]": shortlistToggleBtn(3) });
+  clickDetail(p, { "[data-shortlist-toggle]": shortlistToggleBtn(2) });
+  // 第一次生成失败（502）-> 显示重试入口
+  clickDetail(p, { "[data-shortlist-generate]": shortlistAttrBtn("data-shortlist-generate") });
+  await p.flush();
+  assert(p.get("#shortlist-result").innerHTML.includes("data-shortlist-retry"), "失败时显示重试按钮: " + p.get("#shortlist-result").innerHTML);
+  const batchReqs1 = p.requests.filter((r) => r.url.includes("/order-batch"));
+  eq(batchReqs1.length, 1, "首次生成发出 1 次批量请求");
+  assert(JSON.stringify(batchReqs1[0].body.seqs) === JSON.stringify([2, 3]), "批量请求按 seq 升序传 seqs");
+
+  // 点重试 -> 成功渲染多道菜与过敏卡
+  clickDetail(p, { "[data-shortlist-retry]": shortlistAttrBtn("data-shortlist-retry") });
+  await p.flush();
+  const resHtml = p.get("#shortlist-result").innerHTML;
+  assert(resHtml.includes("ขอผัดไทย") && resHtml.includes("ขอต้มยำ"), "批量话术渲染全部选中菜");
+  assert(resHtml.includes("phrase-allergy-toggle"), "批量话术带可折叠过敏卡");
+  eq(p.requests.filter((r) => r.url.includes("/order-batch")).length, 2, "重试成功共 2 次请求");
+
+  // 同组合再点生成 -> 命中缓存不发新请求
+  clickDetail(p, { "[data-shortlist-generate]": shortlistAttrBtn("data-shortlist-generate") });
+  await p.flush();
+  eq(p.requests.filter((r) => r.url.includes("/order-batch")).length, 2, "相同组合缓存命中不重发请求");
+});
+
+scenario("候选清单：改选后清空旧结果并在下次生成新组合", async () => {
+  const p = await openShortlistPage();
+  clickDetail(p, { "[data-shortlist-toggle]": shortlistToggleBtn(1) });
+  clickDetail(p, { "[data-shortlist-generate]": shortlistAttrBtn("data-shortlist-generate") });
+  await p.flush();
+  assert(p.get("#shortlist-result").innerHTML.includes("phrase"), "首次生成有结果");
+  clickDetail(p, { "[data-shortlist-toggle]": shortlistToggleBtn(2) });
+  eq(p.get("#shortlist-result").innerHTML, "", "改选后清空旧话术结果避免误导");
+  clickDetail(p, { "[data-shortlist-generate]": shortlistAttrBtn("data-shortlist-generate") });
+  await p.flush();
+  eq(p.requests.filter((r) => r.url.includes("/order-batch")).length, 2, "新组合重新请求生成");
+});
+
+scenario("候选清单：损坏的 localStorage 数据自动容错为空白清单", async () => {
+  const p = await openShortlistPage({ initialStore: { "tmb.shortlist": "{broken-json" } });
+  assert(p.get("#shortlist-bar").innerHTML === "", "损坏 JSON 不应渲染已选栏或抛错");
+  clickDetail(p, { "[data-shortlist-toggle]": shortlistToggleBtn(2) });
+  assert(JSON.stringify(storedShortlist(p, 77)) === JSON.stringify([2]), "容错后可重新正常写入清单");
+});
+
+scenario("候选清单：pending 请求未返回前重复点击不并发重发，生成空清单不请求", async () => {
+  const p = await openShortlistPage();
+  // 空清单直接点生成不请求
+  clickDetail(p, { "[data-shortlist-generate]": shortlistAttrBtn("data-shortlist-generate") });
+  await p.flush();
+  eq(p.requests.filter((r) => r.url.includes("/order-batch")).length, 0, "空清单不应发起批量请求");
+
+  clickDetail(p, { "[data-shortlist-toggle]": shortlistToggleBtn(1) });
+  // pendingAnalyze 不支持批量，用可控延迟 promise：通过重复点击两次在未 flush 前检查
+  clickDetail(p, { "[data-shortlist-generate]": shortlistAttrBtn("data-shortlist-generate") });
+  clickDetail(p, { "[data-shortlist-generate]": shortlistAttrBtn("data-shortlist-generate") });
+  await p.flush();
+  eq(p.requests.filter((r) => r.url.includes("/order-batch")).length, 1, "同一组合 pending 期间重复点击只发一次请求");
+});
+
+scenario("候选清单：清空时通过 syncShortlistButtons 批量复位已渲染按钮文案与样式", async () => {
+  const zhDict = I18N.dict.zh;
+  const p = await openShortlistPage();
+  const btn = shortlistToggleBtn(1);
+  btn.textContent = zhDict.shortlist_added;
+  btn.classList.add("shortlist-on");
+  p.addToggleButton(btn);
+  clickDetail(p, { "[data-shortlist-toggle]": btn });
+  // 取消一次再点回加入（或直接初始加入）
+  const b2 = shortlistToggleBtn(1);
+  clickDetail(p, { "[data-shortlist-toggle]": b2 });
+  // 确保 btn 有 text 后点清空
+  btn.textContent = zhDict.shortlist_added;
+  clickDetail(p, { "[data-shortlist-clear]": shortlistAttrBtn("data-shortlist-clear") });
+  eq(btn.textContent, zhDict.shortlist_add, "清空后批量同步按钮文字为加入清单");
+  assert(!btn.classList.contains("shortlist-on"), "清空后批量复位按钮高亮 class");
 });
 
 let failures = 0;

@@ -301,7 +301,12 @@ window.TMB_I18N = {
       "thinking_on": "Standard thinking (full)",
       "thinking_hint": "ModelScope only. Light thinking shortens reasoning; Standard is full reasoning; Off is fastest.",
       "thinking_light": "Light thinking",
-      "max_images_truncated": "Up to {max} photos per upload; using the first {max}."
+      "max_images_truncated": "Up to {max} photos per upload; using the first {max}.",
+      "shortlist_add": "+ Add",
+      "shortlist_added": "✓ Added",
+      "shortlist_selected_count": "{count} selected",
+      "shortlist_generate": "Order phrases",
+      "shortlist_clear": "Clear"
     },
     "zh": {
       "doc_title": "看菜单 · 旅行翻译",
@@ -452,7 +457,12 @@ window.TMB_I18N = {
       "thinking_on": "标准思考 · 完整推理",
       "thinking_hint": "仅对 ModelScope 识图生效；轻思考精简推理篇幅，标准思考为完整推理，关闭思考最快并强化过敏原提示。",
       "thinking_light": "轻思考 · 精简推理",
-      "max_images_truncated": "一次最多上传 {max} 张，已自动选择前 {max} 张"
+      "max_images_truncated": "一次最多上传 {max} 张，已自动选择前 {max} 张",
+      "shortlist_add": "+ 加入清单",
+      "shortlist_added": "✓ 已加入",
+      "shortlist_selected_count": "已选 {count} 道",
+      "shortlist_generate": "生成点单话术",
+      "shortlist_clear": "清空"
     },
     "zh-tw": {
       "doc_title": "看菜單 · 旅行翻譯",
@@ -603,7 +613,12 @@ window.TMB_I18N = {
       "thinking_on": "標準思考 · 完整推理",
       "thinking_hint": "僅對 ModelScope 識圖生效；輕思考精簡推理篇幅，標準思考為完整推理，關閉思考最快並強化過敏原提示。",
       "thinking_light": "輕思考 · 精簡推理",
-      "max_images_truncated": "一次最多上傳 {max} 張，已自動選擇前 {max} 張"
+      "max_images_truncated": "一次最多上傳 {max} 張，已自動選擇前 {max} 張",
+      "shortlist_add": "+ 加入清單",
+      "shortlist_added": "✓ 已加入",
+      "shortlist_selected_count": "已選 {count} 道",
+      "shortlist_generate": "生成點單話術",
+      "shortlist_clear": "清空"
     },
     "ja": {
       "doc_title": "メニューを読む · 旅行翻訳",
@@ -754,7 +769,12 @@ window.TMB_I18N = {
       "thinking_on": "標準思考 · フル推理",
       "thinking_hint": "ModelScope 専用。軽思考は推論を短縮、標準は完全推論、オフは最速です。",
       "thinking_light": "軽思考 · 要約推理",
-      "max_images_truncated": "一度にアップロードできるのは最大 {max} 枚です。最初の {max} 枚を使用します。"
+      "max_images_truncated": "一度にアップロードできるのは最大 {max} 枚です。最初の {max} 枚を使用します。",
+      "shortlist_add": "+ リストに追加",
+      "shortlist_added": "✓ 追加済み",
+      "shortlist_selected_count": "{count} 品選択中",
+      "shortlist_generate": "注文フレーズを作成",
+      "shortlist_clear": "クリア"
     },
     "ko": {
       "doc_title": "메뉴 보기 · 여행 번역",
@@ -905,7 +925,12 @@ window.TMB_I18N = {
       "thinking_on": "표준 사고 · 전체 추론",
       "thinking_hint": "ModelScope 전용입니다. 가벼운 사고는 추론을 줄이고, 표준은 전체 추론, 끔은 가장 빠릅니다.",
       "thinking_light": "가벼운 사고 · 요약",
-      "max_images_truncated": "한 번에 최대 {max}장까지 업로드할 수 있어 앞의 {max}장을 사용합니다."
+      "max_images_truncated": "한 번에 최대 {max}장까지 업로드할 수 있어 앞의 {max}장을 사용합니다.",
+      "shortlist_add": "+ 목록에 추가",
+      "shortlist_added": "✓ 추가됨",
+      "shortlist_selected_count": "{count}개 선택됨",
+      "shortlist_generate": "주문 문구 만들기",
+      "shortlist_clear": "비우기"
     },
     "es": {
       "doc_title": "Ver menú · Traducción de viaje",
@@ -1056,7 +1081,12 @@ window.TMB_I18N = {
       "thinking_on": "Estándar · Completo",
       "thinking_hint": "Solo ModelScope. Ligero acorta el razonamiento; Estándar es completo; Sin razonamiento es lo más rápido.",
       "thinking_light": "Ligero · Reducido",
-      "max_images_truncated": "Máximo {max} fotos por envío; usando las primeras {max}."
+      "max_images_truncated": "Máximo {max} fotos por envío; usando las primeras {max}.",
+      "shortlist_add": "+ Añadir",
+      "shortlist_added": "✓ Añadido",
+      "shortlist_selected_count": "{count} seleccionados",
+      "shortlist_generate": "Crear frases para pedir",
+      "shortlist_clear": "Limpiar"
     },
     "de": {
       "doc_title": "View Menu · Speisekarte übersetzen",
@@ -1207,7 +1237,12 @@ window.TMB_I18N = {
       "thinking_on": "Standard · Vollständig",
       "thinking_hint": "Nur ModelScope. Leicht kürzt Denkprozess, Standard ist vollständig, Aus ist am schnellsten.",
       "thinking_light": "Leicht · Kurz",
-      "max_images_truncated": "Max. {max} Fotos pro Upload; die ersten {max} werden verwendet."
+      "max_images_truncated": "Max. {max} Fotos pro Upload; die ersten {max} werden verwendet.",
+      "shortlist_add": "+ Hinzufügen",
+      "shortlist_added": "✓ Ausgewählt",
+      "shortlist_selected_count": "{count} ausgewählt",
+      "shortlist_generate": "Bestellsätze erstellen",
+      "shortlist_clear": "Leeren"
     },
     "fr": {
       "doc_title": "View Menu · Traduction de menu en voyage",
@@ -1358,7 +1393,12 @@ window.TMB_I18N = {
       "thinking_on": "Standard · Complet",
       "thinking_hint": "ModelScope uniquement. Léger réduit la réflexion ; Standard est complet ; Sans réflexion est le plus rapide.",
       "thinking_light": "Léger · Réduit",
-      "max_images_truncated": "Jusqu'à {max} photos par envoi ; les {max} premières sont utilisées."
+      "max_images_truncated": "Jusqu'à {max} photos par envoi ; les {max} premières sont utilisées.",
+      "shortlist_add": "+ Ajouter",
+      "shortlist_added": "✓ Ajouté",
+      "shortlist_selected_count": "{count} sélectionné(s)",
+      "shortlist_generate": "Générer les phrases",
+      "shortlist_clear": "Effacer"
     },
     "ru": {
       "doc_title": "Меню · Перевод для путешествий",
@@ -1509,7 +1549,12 @@ window.TMB_I18N = {
       "thinking_on": "Стандарт · Полный",
       "thinking_hint": "Только ModelScope. Лёгкий сокращает рассуждения, Стандарт — полный, Выкл — самый быстрый.",
       "thinking_light": "Лёгкий · Краткий",
-      "max_images_truncated": "Не более {max} фото за раз; используются первые {max}."
+      "max_images_truncated": "Не более {max} фото за раз; используются первые {max}.",
+      "shortlist_add": "+ В список",
+      "shortlist_added": "✓ Добавлено",
+      "shortlist_selected_count": "Выбрано: {count}",
+      "shortlist_generate": "Составить фразы заказа",
+      "shortlist_clear": "Очистить"
     },
     "it": {
       "doc_title": "Vedi menu · Traduzione da viaggio",
@@ -1660,7 +1705,12 @@ window.TMB_I18N = {
       "thinking_on": "Standard · Completo",
       "thinking_hint": "Solo ModelScope. Leggero riduce il ragionamento; Standard completo; Off il più veloce.",
       "thinking_light": "Leggero · Ridotto",
-      "max_images_truncated": "Fino a {max} foto per caricamento; uso le prime {max}."
+      "max_images_truncated": "Fino a {max} foto per caricamento; uso le prime {max}.",
+      "shortlist_add": "+ Aggiungi",
+      "shortlist_added": "✓ Aggiunto",
+      "shortlist_selected_count": "{count} selezionati",
+      "shortlist_generate": "Genera frasi ordine",
+      "shortlist_clear": "Svuota"
     },
     "pt": {
       "doc_title": "Ver menu · Tradução de viagem",
@@ -1811,7 +1861,12 @@ window.TMB_I18N = {
       "thinking_on": "Padrão · Completo",
       "thinking_hint": "Apenas ModelScope. Leve reduz o raciocínio; Padrão é completo; Sem raciocínio é o mais rápido.",
       "thinking_light": "Leve · Resumido",
-      "max_images_truncated": "Até {max} fotos por envio; usando as primeiras {max}."
+      "max_images_truncated": "Até {max} fotos por envio; usando as primeiras {max}.",
+      "shortlist_add": "+ Adicionar",
+      "shortlist_added": "✓ Adicionado",
+      "shortlist_selected_count": "{count} selecionados",
+      "shortlist_generate": "Gerar frases de pedido",
+      "shortlist_clear": "Limpar"
     },
     "nl": {
       "doc_title": "View Menu · Menukaart vertalen",
@@ -1962,7 +2017,12 @@ window.TMB_I18N = {
       "thinking_on": "Standaard · Volledig",
       "thinking_hint": "Alleen ModelScope. Licht bekort redeneren; Standaard is volledig; Uit is het snelst.",
       "thinking_light": "Licht · Beknopt",
-      "max_images_truncated": "Maximaal {max} foto's per upload; de eerste {max} worden gebruikt."
+      "max_images_truncated": "Maximaal {max} foto's per upload; de eerste {max} worden gebruikt.",
+      "shortlist_add": "+ Toevoegen",
+      "shortlist_added": "✓ Toegevoegd",
+      "shortlist_selected_count": "{count} geselecteerd",
+      "shortlist_generate": "Bestelzinnen maken",
+      "shortlist_clear": "Wissen"
     },
     "pl": {
       "doc_title": "Zobacz menu · Tłumacz podróżny",
@@ -2113,7 +2173,12 @@ window.TMB_I18N = {
       "thinking_on": "Standard · Pełny",
       "thinking_hint": "Tylko ModelScope. Lekki skraca rozumowanie, Standard pełny, Wył. najszybszy.",
       "thinking_light": "Lekki · Zwięzły",
-      "max_images_truncated": "Maks. {max} zdjęć na raz; użyto pierwszych {max}."
+      "max_images_truncated": "Maks. {max} zdjęć na raz; użyto pierwszych {max}.",
+      "shortlist_add": "+ Dodaj",
+      "shortlist_added": "✓ Dodano",
+      "shortlist_selected_count": "Wybrano: {count}",
+      "shortlist_generate": "Ułóż zwroty do zamówienia",
+      "shortlist_clear": "Wyczyść"
     },
     "sv": {
       "doc_title": "View Menu · Översätt menyn",
@@ -2264,7 +2329,12 @@ window.TMB_I18N = {
       "thinking_on": "Standard · Full",
       "thinking_hint": "Endast ModelScope. Lätt kortar resonemanget, Standard är fullständigt, Av är snabbast.",
       "thinking_light": "Lätt · Kortfattat",
-      "max_images_truncated": "Max {max} foton per uppladdning; de första {max} används."
+      "max_images_truncated": "Max {max} foton per uppladdning; de första {max} används.",
+      "shortlist_add": "+ Lägg till",
+      "shortlist_added": "✓ Tillagd",
+      "shortlist_selected_count": "{count} valda",
+      "shortlist_generate": "Skapa beställningsfraser",
+      "shortlist_clear": "Rensa"
     },
     "da": {
       "doc_title": "View Menu · Oversæt menukortet",
@@ -2415,7 +2485,12 @@ window.TMB_I18N = {
       "thinking_on": "Standard · Fuld",
       "thinking_hint": "Kun ModelScope. Let forkorter tænkning; Standard er fuld; Fra er hurtigst.",
       "thinking_light": "Let · Kort",
-      "max_images_truncated": "Maks. {max} billeder pr. upload; de første {max} bruges."
+      "max_images_truncated": "Maks. {max} billeder pr. upload; de første {max} bruges.",
+      "shortlist_add": "+ Tilføj",
+      "shortlist_added": "✓ Tilføjet",
+      "shortlist_selected_count": "{count} valgt",
+      "shortlist_generate": "Lav bestillingsfraser",
+      "shortlist_clear": "Ryd"
     },
     "no": {
       "doc_title": "View Menu · Oversett menyen",
@@ -2566,7 +2641,12 @@ window.TMB_I18N = {
       "thinking_on": "Standard · Full",
       "thinking_hint": "Kun ModelScope. Lett forkorter tenkning; Standard er full; Av er raskest.",
       "thinking_light": "Lett · Kort",
-      "max_images_truncated": "Maks. {max} bilder per opplasting; de første {max} brukes."
+      "max_images_truncated": "Maks. {max} bilder per opplasting; de første {max} brukes.",
+      "shortlist_add": "+ Legg til",
+      "shortlist_added": "✓ Lagt til",
+      "shortlist_selected_count": "{count} valgt",
+      "shortlist_generate": "Lag bestillingsfraser",
+      "shortlist_clear": "Tøm"
     },
     "fi": {
       "doc_title": "Näytä menu · Matkakääntäjä",
@@ -2717,7 +2797,12 @@ window.TMB_I18N = {
       "thinking_on": "Vakio · Täysi",
       "thinking_hint": "Vain ModelScope. Kevyt lyhentää päättelyn, Vakio on täysi, Pois on nopein.",
       "thinking_light": "Kevyt · Tiivis",
-      "max_images_truncated": "Enintään {max} kuvaa kerralla; {max} ensimmäistä käytetään."
+      "max_images_truncated": "Enintään {max} kuvaa kerralla; {max} ensimmäistä käytetään.",
+      "shortlist_add": "+ Lisää",
+      "shortlist_added": "✓ Lisätty",
+      "shortlist_selected_count": "{count} valittu",
+      "shortlist_generate": "Luo tilauslauseet",
+      "shortlist_clear": "Tyhjennä"
     },
     "cs": {
       "doc_title": "Zobrazit menu · Cestovní překladač",
@@ -2868,7 +2953,12 @@ window.TMB_I18N = {
       "thinking_on": "Standard · Plný",
       "thinking_hint": "Jen ModelScope. Lehký zkracuje úvahy, Standard je plný, Vyp je nejrychlejší.",
       "thinking_light": "Lehký · Stručný",
-      "max_images_truncated": "Maximálně {max} fotek na nahrání; použije se prvních {max}."
+      "max_images_truncated": "Maximálně {max} fotek na nahrání; použije se prvních {max}.",
+      "shortlist_add": "+ Přidat",
+      "shortlist_added": "✓ Přidáno",
+      "shortlist_selected_count": "Vybráno: {count}",
+      "shortlist_generate": "Vytvořit objednávkové věty",
+      "shortlist_clear": "Vymazat"
     },
     "hu": {
       "doc_title": "Menü megtekintése · Utazási fordító",
@@ -3019,7 +3109,12 @@ window.TMB_I18N = {
       "thinking_on": "Szabvány · Teljes",
       "thinking_hint": "Csak ModelScope. Könnyű rövidíti a gondolkodást, Szabvány teljes, Ki a leggyorsabb.",
       "thinking_light": "Könnyű · Rövid",
-      "max_images_truncated": "Egyszerre legfeljebb {max} fotó tölthető fel; az első {max} kép lesz használva."
+      "max_images_truncated": "Egyszerre legfeljebb {max} fotó tölthető fel; az első {max} kép lesz használva.",
+      "shortlist_add": "+ Hozzáadás",
+      "shortlist_added": "✓ Hozzáadva",
+      "shortlist_selected_count": "{count} kiválasztva",
+      "shortlist_generate": "Rendelési mondatok",
+      "shortlist_clear": "Törlés"
     },
     "el": {
       "doc_title": "Δες μενού · Μεταφραστής ταξιδιού",
@@ -3170,7 +3265,12 @@ window.TMB_I18N = {
       "thinking_on": "Τυπική · Πλήρης",
       "thinking_hint": "Μόνο ModelScope. Ελαφριά συντομεύει τη σκέψη, Τυπική πλήρης, Ανενεργή η ταχύτερη.",
       "thinking_light": "Ελαφριά · Σύντομη",
-      "max_images_truncated": "Έως {max} φωτογραφίες ανά μεταφόρτωση· χρησιμοποιούνται οι πρώτες {max}."
+      "max_images_truncated": "Έως {max} φωτογραφίες ανά μεταφόρτωση· χρησιμοποιούνται οι πρώτες {max}.",
+      "shortlist_add": "+ Προσθήκη",
+      "shortlist_added": "✓ Προστέθηκε",
+      "shortlist_selected_count": "{count} επιλεγμένα",
+      "shortlist_generate": "Δημιουργία φράσεων παραγγελίας",
+      "shortlist_clear": "Καθαρισμός"
     },
     "tr": {
       "doc_title": "Menüyü gör · Seyahat çevirmeni",
@@ -3321,7 +3421,12 @@ window.TMB_I18N = {
       "thinking_on": "Standart · Tam",
       "thinking_hint": "Yalnızca ModelScope. Hafif akıl yürütmeyi kısaltır, Standart tamdır, Kapalı en hızlısıdır.",
       "thinking_light": "Hafif · Kısa",
-      "max_images_truncated": "Yüklemeye en fazla {max} fotoğraf eklenebilir; ilk {max} fotoğraf kullanılacak."
+      "max_images_truncated": "Yüklemeye en fazla {max} fotoğraf eklenebilir; ilk {max} fotoğraf kullanılacak.",
+      "shortlist_add": "+ Ekle",
+      "shortlist_added": "✓ Eklendi",
+      "shortlist_selected_count": "{count} seçildi",
+      "shortlist_generate": "Sipariş cümleleri oluştur",
+      "shortlist_clear": "Temizle"
     },
     "uk": {
       "doc_title": "Меню · Переклад для подорожей",
@@ -3472,7 +3577,12 @@ window.TMB_I18N = {
       "thinking_on": "Стандарт · Повне",
       "thinking_hint": "Лише ModelScope. Легке скорочує міркування, Стандарт повне, Вимк найшвидше.",
       "thinking_light": "Легке · Стисле",
-      "max_images_truncated": "Не більше {max} фото за раз; використовуються перші {max}."
+      "max_images_truncated": "Не більше {max} фото за раз; використовуються перші {max}.",
+      "shortlist_add": "+ Додати",
+      "shortlist_added": "✓ Додано",
+      "shortlist_selected_count": "Вибрано: {count}",
+      "shortlist_generate": "Створити фрази замовлення",
+      "shortlist_clear": "Очистити"
     },
     "ar": {
       "doc_title": "قائمة الطعام · ترجمة للسفر",
@@ -3623,7 +3733,12 @@ window.TMB_I18N = {
       "thinking_on": "قياسي · كامل",
       "thinking_hint": "لـ ModelScope فقط. الخفيف يختصر التفكير، القياسي كامل، والإيقاف هو الأسرع.",
       "thinking_light": "خفيف · مختصر",
-      "max_images_truncated": "الحد الأقصى {max} صور لكل رفع؛ سيتم استخدام أول {max} صور."
+      "max_images_truncated": "الحد الأقصى {max} صور لكل رفع؛ سيتم استخدام أول {max} صور.",
+      "shortlist_add": "+ إضافة",
+      "shortlist_added": "✓ مضاف",
+      "shortlist_selected_count": "تم اختيار {count}",
+      "shortlist_generate": "إنشاء عبارات الطلب",
+      "shortlist_clear": "مسح"
     },
     "he": {
       "doc_title": "תפריט · תרגום לטיולים",
@@ -3774,7 +3889,12 @@ window.TMB_I18N = {
       "thinking_on": "רגיל · מלא",
       "thinking_hint": "ל-ModelScope בלבד. קל מקצר חשיבה, רגיל מלא, כבוי הכי מהיר.",
       "thinking_light": "קל · מקוצר",
-      "max_images_truncated": "עד {max} תמונות לכל העלאה; ייעשה שימוש ב-{max} הראשונות."
+      "max_images_truncated": "עד {max} תמונות לכל העלאה; ייעשה שימוש ב-{max} הראשונות.",
+      "shortlist_add": "+ הוספה",
+      "shortlist_added": "✓ נוסף",
+      "shortlist_selected_count": "נבחרו {count}",
+      "shortlist_generate": "צור משפטי הזמנה",
+      "shortlist_clear": "נקה"
     },
     "hi": {
       "doc_title": "मेन्यू · यात्रा अनुवाद",
@@ -3925,7 +4045,12 @@ window.TMB_I18N = {
       "thinking_on": "मानक · पूरा",
       "thinking_hint": "केवल ModelScope के लिए। हल्का विचार छोटा करता है, मानक पूरा है, बंद सबसे तेज़ है।",
       "thinking_light": "हल्का · संक्षिप्त",
-      "max_images_truncated": "प्रति अपलोड अधिकतम {max} फ़ोटो; पहली {max} फ़ोटो का उपयोग होगा।"
+      "max_images_truncated": "प्रति अपलोड अधिकतम {max} फ़ोटो; पहली {max} फ़ोटो का उपयोग होगा।",
+      "shortlist_add": "+ सूची में जोड़ें",
+      "shortlist_added": "✓ जोड़ा गया",
+      "shortlist_selected_count": "{count} चयनित",
+      "shortlist_generate": "ऑर्डर वाक्य बनाएं",
+      "shortlist_clear": "साफ़ करें"
     },
     "vi": {
       "doc_title": "Xem thực đơn · Dịch khi du lịch",
@@ -4076,7 +4201,12 @@ window.TMB_I18N = {
       "thinking_on": "Tiêu chuẩn · Đầy đủ",
       "thinking_hint": "Chỉ ModelScope. Chế độ nhẹ rút gọn suy nghĩ, Tiêu chuẩn đầy đủ, Tắt là nhanh nhất.",
       "thinking_light": "Nhẹ · Rút gọn",
-      "max_images_truncated": "Tối đa {max} ảnh mỗi lần tải lên; sẽ dùng {max} ảnh đầu tiên."
+      "max_images_truncated": "Tối đa {max} ảnh mỗi lần tải lên; sẽ dùng {max} ảnh đầu tiên.",
+      "shortlist_add": "+ Thêm vào danh sách",
+      "shortlist_added": "✓ Đã thêm",
+      "shortlist_selected_count": "Đã chọn {count} món",
+      "shortlist_generate": "Tạo câu gọi món",
+      "shortlist_clear": "Xóa hết"
     },
     "th": {
       "doc_title": "ดูเมนู · แปลภาษาเพื่อการเดินทาง",
@@ -4227,7 +4357,12 @@ window.TMB_I18N = {
       "thinking_on": "มาตรฐาน · เต็มรูปแบบ",
       "thinking_hint": "เฉพาะ ModelScope เท่านั้น เบาช่วยย่อการคิด มาตรฐานคือการคิดเต็มรูปแบบ ปิดคือเร็วที่สุด",
       "thinking_light": "เบา · สั้นลง",
-      "max_images_truncated": "อัปโหลดได้สูงสุด {max} รูปต่อครั้ง จะใช้ {max} รูปแรก"
+      "max_images_truncated": "อัปโหลดได้สูงสุด {max} รูปต่อครั้ง จะใช้ {max} รูปแรก",
+      "shortlist_add": "+ เพิ่มในรายการ",
+      "shortlist_added": "✓ เพิ่มแล้ว",
+      "shortlist_selected_count": "เลือกแล้ว {count} รายการ",
+      "shortlist_generate": "สร้างประโยคสั่งอาหาร",
+      "shortlist_clear": "ล้าง"
     },
     "id": {
       "doc_title": "Lihat Menu · Terjemahan Perjalanan",
@@ -4378,7 +4513,12 @@ window.TMB_I18N = {
       "thinking_on": "Standar · Penuh",
       "thinking_hint": "Khusus ModelScope. Ringan mempersingkat pemikiran, Standar penuh, Mati paling cepat.",
       "thinking_light": "Ringan · Ringkas",
-      "max_images_truncated": "Maks. {max} foto per unggahan; {max} foto pertama akan digunakan."
+      "max_images_truncated": "Maks. {max} foto per unggahan; {max} foto pertama akan digunakan.",
+      "shortlist_add": "+ Tambah",
+      "shortlist_added": "✓ Ditambah",
+      "shortlist_selected_count": "{count} dipilih",
+      "shortlist_generate": "Buat kalimat pesanan",
+      "shortlist_clear": "Hapus"
     },
     "ms": {
       "doc_title": "Lihat Menu · Terjemahan Perjalanan",
@@ -4529,7 +4669,12 @@ window.TMB_I18N = {
       "thinking_on": "Standard · Penuh",
       "thinking_hint": "Hanya ModelScope. Ringan memendekkan pemikiran, Standard penuh, Mati paling laju.",
       "thinking_light": "Ringan · Ringkas",
-      "max_images_truncated": "Sehingga {max} foto setiap muat naik; {max} foto pertama digunakan."
+      "max_images_truncated": "Sehingga {max} foto setiap muat naik; {max} foto pertama digunakan.",
+      "shortlist_add": "+ Tambah",
+      "shortlist_added": "✓ Ditambah",
+      "shortlist_selected_count": "{count} dipilih",
+      "shortlist_generate": "Jana frasa pesanan",
+      "shortlist_clear": "Kosongkan"
     },
     "tl": {
       "doc_title": "Tingnan ang Menu · Pagsasalin sa Paglalakbay",
@@ -4680,7 +4825,12 @@ window.TMB_I18N = {
       "thinking_on": "Standard · Kumpleto",
       "thinking_hint": "Para lang sa ModelScope. Ang Light ay maikling pag-iisip, Standard ay kumpleto, Off ang pinakamabilis.",
       "thinking_light": "Light · Maikli",
-      "max_images_truncated": "Hanggang {max} larawan kada upload; gagamitin ang unang {max}."
+      "max_images_truncated": "Hanggang {max} larawan kada upload; gagamitin ang unang {max}.",
+      "shortlist_add": "+ Idagdag",
+      "shortlist_added": "✓ Naidagdag",
+      "shortlist_selected_count": "{count} napili",
+      "shortlist_generate": "Gumawa ng ordering phrases",
+      "shortlist_clear": "I-clear"
     }
   },
   "tips": {

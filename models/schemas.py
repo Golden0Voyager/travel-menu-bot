@@ -120,6 +120,10 @@ class PhraseItemResponse(PhraseBlockResponse):
     original_name: str = ""
 
 
+class BatchOrderPhraseRequest(BaseModel):
+    seqs: list[int]
+
+
 class OrderPhraseResponse(BaseModel):
     phrase_text: str
     local_language_code: str | None = None

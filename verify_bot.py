@@ -15147,3 +15147,142 @@ async def test_analyze_visual_fallback_passes_thinking_kwarg(monkeypatch):
     )
     assert out is vr
     assert once.await_args.kwargs.get("thinking") == "light"
+
+
+
+# ========== 候选清单批量整桌话术接口测试 ==========
+
+
+def _make_batch_phrase_result(allergy=True, items_count=2):
+    from services.phrase_generator import PhraseBlock, PhraseItem, PhraseResult
+
+    items = [
+        PhraseItem(
+            original_name=f"Dish {i}",
+            local_text=f"local {i}",
+            transliteration=f"trans {i}",
+            english_text=f"english {i}",
+            user_text=f"中文 {i}",
+        )
+        for i in range(1, items_count + 1)
+    ]
+    return PhraseResult(
+        local_language_code="th",
+        local_language_name="Thai",
+        user_language_code="zh",
+        user_language_name="Simplified Chinese",
+        items=items,
+        allergy_card=(
+            PhraseBlock(
+                local_text="ไม่ใส่ถั่ว",
+                transliteration="mai sai thua",
+                english_text="no peanut",
+                user_text="不要花生",
+            )
+            if allergy
+            else None
+        ),
+        phrase_text="combined batch phrase",
+    )
+
+
+@pytest.mark.usefixtures("db")
+def test_batch_order_phrase_success_sorted_dedup_and_mapping(mobile_client, monkeypatch, jwt_secret):
+    import database as db
+    import routers.mobile as mr
+
+    uid = db.upsert_user_by_provider(
+        "apple", "batch_phrase_ok", ui_language="zh", target_language="zh",
+        allergen_list="peanut, shellfish", destination_country="Thailand",
+    )
+    sid = db.create_menu_session(user_id=uid, image_type="menu", status="completed", result_text="r", report_json=None)
+    db.create_menu_dish(sid, 1, "1", "Tom Yum", "冬阴功", "safe", None, None)
+    db.create_menu_dish(sid, 2, "2", "Pad Thai", "泰式炒粉", "safe", None, None)
+    db.create_menu_dish(sid, 3, "3", "Mango Rice", "芒果糯米饭", "safe", None, None)
+
+    fake = AsyncMock(return_value=_make_batch_phrase_result(allergy=True, items_count=2))
+    monkeypatch.setattr(mr, "generate_ordering_phrases", fake)
+
+    # 乱序 + 重复 + 一个不存在的 seq=99 -> 应过滤并按 1,2 顺序传菜名
+    resp = mobile_client.post(
+        f"/api/v1/dishes/{sid}/order-batch",
+        json={"seqs": [2, 1, 2, 99]},
+        headers=_mobile_auth_header(uid),
+    )
+    assert resp.status_code == 200
+    data = resp.json()
+    assert data["phrase_text"] == "combined batch phrase"
+    assert len(data["items"]) == 2 and data["items"][1]["original_name"] == "Dish 2"
+    assert data["allergy_card"]["user_text"] == "不要花生"
+    assert data["local_language_code"] == "th"
+
+    fake.assert_awaited_once()
+    args, kwargs = fake.await_args
+    assert args[0] == ["Tom Yum", "Pad Thai"], f"dish_names 顺序应为菜单顺序: {args}"
+    assert kwargs["dish_translations"] == ["冬阴功", "泰式炒粉"]
+    assert kwargs["allergens"] == "peanut, shellfish"
+    assert kwargs["user_lang"] == "zh"
+    assert kwargs["destination_country"] == "Thailand"
+
+
+@pytest.mark.usefixtures("db")
+def test_batch_order_phrase_empty_selected_and_auth_errors(mobile_client, monkeypatch, jwt_secret):
+    import database as db
+    import routers.mobile as mr
+
+    uid = db.upsert_user_by_provider("apple", "batch_phrase_err", ui_language="en")
+    other_uid = db.upsert_user_by_provider("apple", "batch_phrase_other", ui_language="en")
+    sid = db.create_menu_session(user_id=uid, image_type="menu", status="completed", result_text="r", report_json=None)
+    db.create_menu_dish(sid, 1, "1", "Tom Yum", None, "safe", None, None)
+
+    fake = AsyncMock(return_value=_make_batch_phrase_result(allergy=False))
+    monkeypatch.setattr(mr, "generate_ordering_phrases", fake)
+
+    # 空 seqs -> 400
+    assert mobile_client.post(f"/api/v1/dishes/{sid}/order-batch", json={"seqs": []}, headers=_mobile_auth_header(uid)).status_code == 400
+    # 会话不存在 -> 404
+    assert mobile_client.post("/api/v1/dishes/999999/order-batch", json={"seqs": [1]}, headers=_mobile_auth_header(uid)).status_code == 404
+    # 他人会话 -> 403
+    assert mobile_client.post(f"/api/v1/dishes/{sid}/order-batch", json={"seqs": [1]}, headers=_mobile_auth_header(other_uid)).status_code == 403
+    # 全部 seq 不存在 -> 404
+    assert mobile_client.post(f"/api/v1/dishes/{sid}/order-batch", json={"seqs": [888]}, headers=_mobile_auth_header(uid)).status_code == 404
+
+    # 只选存在的 seq=1（translated_name 为 None -> "" 且 allergy_card=None），mock user 为 None 覆盖回退分支
+    monkeypatch.setattr(mr, "get_user_profile_by_id", lambda uid_arg: None)
+    r_ok = mobile_client.post(f"/api/v1/dishes/{sid}/order-batch", json={"seqs": [1]}, headers=_mobile_auth_header(uid))
+    assert r_ok.status_code == 200
+    d = r_ok.json()
+    assert d["allergy_card"] is None
+    assert fake.await_args.kwargs["dish_translations"] == [""]
+    assert fake.await_args.kwargs["allergens"] == ""
+    assert fake.await_args.kwargs["user_lang"] == "zh"
+
+    # items 为空时响应 items=None 分支 + 有 allergy_card 映射；ui_language 为空串回退
+    monkeypatch.setattr(mr, "get_user_profile_by_id", lambda uid_arg: {"allergen_list": "egg", "ui_language": "", "destination_country": None})
+    from services.phrase_generator import PhraseResult
+    fake.return_value = PhraseResult(phrase_text="plain text fallback", items=[], allergy_card=None)
+    r_plain = mobile_client.post(f"/api/v1/dishes/{sid}/order-batch", json={"seqs": [1]}, headers=_mobile_auth_header(uid))
+    assert r_plain.status_code == 200
+    assert r_plain.json()["items"] is None
+    assert r_plain.json()["phrase_text"] == "plain text fallback"
+    assert fake.await_args.kwargs["user_lang"] == "zh"
+
+
+
+def test_h5_shortlist_i18n_keys_all_30_languages():
+    """候选清单相关 5 个 i18n 键在全部 30 种界面语言中存在且非空。"""
+    import json as _json
+    import re as _re
+    from pathlib import Path
+
+    raw = (Path(__file__).resolve().parent / "web" / "i18n.js").read_text(encoding="utf-8")
+    m = _re.match(r"window\.TMB_I18N\s*=\s*(\{.*\})\s*;?\s*$", raw.strip(), _re.S)
+    assert m
+    data = _json.loads(m.group(1))
+    langs = [item["code"] for item in data["languages"]]
+    assert len(langs) == 30
+    keys = ("shortlist_add", "shortlist_added", "shortlist_selected_count", "shortlist_generate", "shortlist_clear")
+    for code in langs:
+        for k in keys:
+            assert isinstance(data["dict"][code].get(k), str) and data["dict"][code][k].strip(), f"{code} missing {k}"
+        assert "{count}" in data["dict"][code]["shortlist_selected_count"]

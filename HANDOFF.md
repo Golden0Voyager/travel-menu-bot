@@ -43,6 +43,10 @@
   max 6 images (`_MAX_UPLOAD_IMAGES=6`), one quota per merged task, validation failure refunds reservation. Engine passes
   `extra_images` (compressed) in one model call (`extra_images` kwarg omitted on single-image path for compat); H5 album has
   `multiple`, truncates >6 with `max_images_truncated` toast (30 langs), FormData sends `images` when >1 else `image`.
+- Shortlist & batch phrases: `POST /api/v1/dishes/{session_id}/order-batch` (`BatchOrderPhraseRequest.seqs`, checks session ownership
+  404/403, dedups/sorts `seqs`, filters missing seqs, calls `generate_ordering_phrases` with equal-length `dish_translations` using `""` fallback).
+  H5 stores per-session `seqs` in `localStorage["tmb.shortlist"]` (max 20 sessions), card `[data-shortlist-toggle]` + `#shortlist-bar`/`#shortlist-result`
+  in `#detail-body` (delegated clicks), renders via `renderPhrase(d)` with in-memory cache `shortlistBatchCache` keyed by sid+seqs+uiLang. 5 i18n keys × 30 langs.
 - A1 cream-butter icon set: `web/icons/` served under `/app/icons`, `/favicon.ico`, `/apple-touch-icon.png`, `/apple-touch-icon{rest}.png`, `manifest.webmanifest`.
 
 ## Dead Code Cleanup Notes

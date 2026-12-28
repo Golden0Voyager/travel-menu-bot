@@ -34,6 +34,7 @@ from database import (
 from dish_lore import LORE_UNAVAILABLE_TEXT, generate_dish_lore
 from models.schemas import (
     AnalyzeResponse,
+    BatchOrderPhraseRequest,
     BindPhoneRequest,
     DishLoreResponse,
     FavoriteResponse,
@@ -69,7 +70,7 @@ from services.mobile_service import (
     update_analysis_task,
     verify_phone_code,
 )
-from services.phrase_generator import generate_ordering_phrases
+from services.phrase_generator import PhraseResult, generate_ordering_phrases
 
 logger = logging.getLogger(__name__)
 
@@ -631,6 +632,11 @@ async def dish_order_phrase(
         dish_translations=dish_translations,
         destination_country=destination_country,
     )
+    return _phrase_to_response(result)
+
+
+def _phrase_to_response(result: PhraseResult) -> OrderPhraseResponse:
+    """将话术引擎 PhraseResult 统一转换为 REST OrderPhraseResponse。"""
     return OrderPhraseResponse(
         phrase_text=result.phrase_text,
         local_language_code=result.local_language_code or None,
@@ -642,6 +648,43 @@ async def dish_order_phrase(
             PhraseBlockResponse(**result.allergy_card.model_dump()) if result.allergy_card else None
         ),
     )
+
+
+@router.post("/dishes/{session_id}/order-batch", response_model=OrderPhraseResponse)
+async def dishes_batch_order_phrase(
+    session_id: int,
+    body: BatchOrderPhraseRequest,
+    user_id: Annotated[int, Depends(get_current_user_id)],
+) -> OrderPhraseResponse:
+    """为同一份菜单中选中的多道菜按菜单顺序生成合并点单话术与合并过敏规避卡。"""
+    seqs = sorted(set(body.seqs))
+    if not seqs:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="请至少选择一道菜")
+
+    session = get_menu_session_by_id(session_id)
+    if not session:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="记录不存在")
+    if session["user_id"] != user_id:
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="无权访问该记录")
+
+    dish_map = {d["seq"]: d for d in get_menu_dishes_by_session(session_id)}
+    chosen = [dish_map[s] for s in seqs if s in dish_map]
+    if not chosen:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="所选菜品不存在")
+
+    user = get_user_profile_by_id(user_id) or {}
+    allergens = user.get("allergen_list") or ""
+    destination_country = user.get("destination_country")
+    ui_lang = user.get("ui_language") or user.get("target_language") or "zh"
+
+    result = await generate_ordering_phrases(
+        [d["original_name"] for d in chosen],
+        allergens=allergens,
+        user_lang=ui_lang,
+        dish_translations=[d.get("translated_name") or "" for d in chosen],
+        destination_country=destination_country,
+    )
+    return _phrase_to_response(result)
 
 
 def _resolve_lore_lang(requested: str | None, user: dict | None) -> str:
